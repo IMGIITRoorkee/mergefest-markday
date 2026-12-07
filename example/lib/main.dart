@@ -37,7 +37,7 @@ class _ExamplePageState extends State<ExamplePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('markday example (preview test)')),
+      appBar: AppBar(title: const Text('markday example (preview test 2)')),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
