@@ -4,6 +4,10 @@ A Flutter month calendar that puts a coloured dot under each day that has events
 
 [Try the example in your browser](https://imgiitroorkee.github.io/markday/)
 
+## Where it's going
+
+markday is being built to show upcoming tests, online assessments and interviews in IIT Roorkee's placement app, made by IMG. The better it gets during MergeFest, the sooner students going through placements will be using what you built.
+
 ## Usage
 
 ```yaml

@@ -1,5 +1,7 @@
 # Contributing
 
+What you build here is meant for IIT Roorkee's placement app, so think about how it will look to a student checking their next OA.
+
 ## Setup
 
 You need Flutter 3.24 or newer.
@@ -20,7 +22,9 @@ Comment on an open issue to ask for it, and wait to be assigned before starting.
 
 ## Pull requests
 
-- One issue per pull request, from a branch in your fork.
+- One issue per pull request, from a branch in your fork. The pull request must close that issue (`Closes #12`), and you must be assigned to it.
+- The title says what the pull request does, e.g. "Add a Today button to the header". It becomes the commit message when merged, so leave out issue numbers and prefixes like `feat:`.
+- If it isn't finished yet, open it as a draft. You still get a preview link.
 - Add or update tests in `test/` if you change how the calendar behaves.
 - Run `dart format .`, `flutter analyze` and `flutter test` before pushing.
 

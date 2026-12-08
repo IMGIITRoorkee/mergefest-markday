@@ -1,6 +1,5 @@
 name: Bug report
 description: Something in markday looks or behaves wrong.
-labels: [bug]
 body:
   - type: textarea
     id: what-happened
