@@ -1,4 +1,4 @@
-<!-- Title: say what this PR does, e.g. "Add a Today button to the header". It becomes the commit message. -->
+<!-- Title: say what this PR does, e.g. "Add a Today button to the header". It becomes the commit message, so leave out issue numbers and prefixes like "feat:". -->
 
 Closes #
 
@@ -8,7 +8,7 @@ Closes #
 
 <!-- In your own words: how you did it and why this way. Mention anything you tried that didn't work. -->
 
-## Screenshots
+## Screenshots or output
 
 <!-- Required. Add a before and after if you changed existing UI. -->
 
@@ -24,8 +24,9 @@ Closes #
 ## Checklist
 
 - [ ] This PR closes exactly one issue, and I'm assigned to it
-- [ ] `dart format .`, `flutter analyze` and `flutter test` pass
+- [ ] `dart format .`, `flutter analyze` and `flutter test` pass locally
 - [ ] Added or updated tests if behaviour changed
+- [ ] I've read [CONTRIBUTING.md](https://github.com/IMGIITRoorkee/mergefest-markday/blob/main/CONTRIBUTING.md) and filled in every section above
 - [ ] Checked the preview link
 
 ## AI tools used
