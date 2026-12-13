@@ -57,7 +57,7 @@ Branch from an up-to-date `main`.
 - Add or update tests in `test/` if you change how the calendar behaves.
 - Run the checks above before pushing.
 - Add screenshots of your change (before and after, if you changed existing UI), and a screen recording if it involves tapping, swiping or animation. Screenshots from a phone, emulator or browser are all fine.
-- Fill in every section of the pull request template.
+- Fill in every section of the pull request template: a **Summary** that shows the change as a diff, tree or diagram, **Evidence** as a before and after, and the **Merge Danger** (can a revert undo it, and what could break).
 
 A bot comments a preview link on your pull request a few minutes after you open it.
 It's the example app built from your branch, so check that your change shows up there.
