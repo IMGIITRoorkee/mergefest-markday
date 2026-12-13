@@ -1,8 +1,8 @@
 name: markday
 description: A Flutter month calendar that marks the days your events fall on.
 version: 0.1.0
-repository: https://github.com/IMGIITRoorkee/markday
-issue_tracker: https://github.com/IMGIITRoorkee/markday/issues
+repository: https://github.com/IMGIITRoorkee/mergefest-markday
+issue_tracker: https://github.com/IMGIITRoorkee/mergefest-markday/issues
 topics:
   - calendar
   - events

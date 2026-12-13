@@ -2,7 +2,7 @@
 
 A Flutter month calendar that puts a coloured dot under each day that has events, such as tests, online assessments and interviews.
 
-[Try the example in your browser](https://imgiitroorkee.github.io/markday/)
+[Try the example in your browser](https://imgiitroorkee.github.io/mergefest-markday/)
 
 ## Where it's going
 
@@ -13,7 +13,7 @@ markday is being built to show upcoming tests, online assessments and interviews
 ```yaml
 dependencies:
   markday:
-    git: https://github.com/IMGIITRoorkee/markday
+    git: https://github.com/IMGIITRoorkee/mergefest-markday
 ```
 
 ```dart
