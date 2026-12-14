@@ -50,7 +50,10 @@ class DayCell extends StatelessWidget {
                   ? Border.all(color: colors.primary)
                   : null,
             ),
-            child: Text('${day.day}', style: TextStyle(color: textColor)),
+            child: Text(
+              MaterialLocalizations.of(context).formatDecimal(day.day),
+              style: TextStyle(color: textColor),
+            ),
           ),
           const SizedBox(height: 4),
           EventMarkers(events: events),

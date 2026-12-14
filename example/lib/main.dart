@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:markday/markday.dart';
 
 import 'sample_events.dart';
@@ -13,6 +14,15 @@ class ExampleApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'markday example',
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // English comes first so that other languages fall back to it.
+      supportedLocales: const [
+        Locale('en'),
+        Locale('ar'),
+        Locale('fa'),
+        Locale('he'),
+        Locale('ur'),
+      ],
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B435E)),
       ),
