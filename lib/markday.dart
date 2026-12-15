@@ -2,5 +2,6 @@
 library;
 
 export 'src/markday_event.dart';
+export 'src/widgets/markday_agenda.dart';
 export 'src/widgets/markday_calendar.dart';
 export 'src/widgets/markday_day_events.dart';
