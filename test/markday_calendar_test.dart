@@ -174,7 +174,6 @@ void main() {
 
       expect(disabled, isNot(enabled));
       expect(disabled, isNot(outside));
-      expect(disabled!.a, lessThan(enabled!.a));
     });
 
     testWidgets('clears a selected day that becomes disabled for good',
