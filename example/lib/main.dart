@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:markday/markday.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'sample_events.dart';
 
@@ -58,10 +59,47 @@ class _ExamplePageState extends State<ExamplePage> {
               if (_selectedDay == null)
                 const Text('Tap a day to see its events.')
               else
-                MarkdayDayEvents(day: _selectedDay!, events: _selectedEvents),
+                MarkdayDayEvents(
+                  day: _selectedDay!,
+                  events: _selectedEvents,
+                  eventBuilder: _buildEventTile,
+                ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildEventTile(BuildContext context, MarkdayEvent event) {
+    final time = MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
+
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: CircleAvatar(
+        radius: 6,
+        backgroundColor: event.color ?? Theme.of(context).colorScheme.primary,
+      ),
+      title: Text(event.title),
+      subtitle: Text(
+        [time, if (event.description != null) event.description!].join(' · '),
+      ),
+      trailing: PopupMenuButton<Uri>(
+        tooltip: 'Add to calendar',
+        icon: const Icon(Icons.event_available),
+        onSelected: (uri) =>
+            launchUrl(uri, mode: LaunchMode.externalApplication),
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            value: googleCalendarLink(event),
+            child: const Text('Add to Google Calendar'),
+          ),
+          PopupMenuItem(
+            value: outlookCalendarLink(event),
+            child: const Text('Add to Outlook'),
+          ),
+        ],
       ),
     );
   }
