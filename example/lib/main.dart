@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:markday/markday.dart';
 
+import 'ics_download.dart';
 import 'sample_events.dart';
 
 void main() => runApp(const ExampleApp());
@@ -34,10 +35,27 @@ class _ExamplePageState extends State<ExamplePage> {
   DateTime? _selectedDay;
   List<MarkdayEvent> _selectedEvents = [];
 
+  void _exportIcs() {
+    final ics = eventsToIcs(_events);
+    downloadIcsFile('placement-events.ics', ics);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('markday example')),
+      appBar: AppBar(
+        title: const Text('markday example'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: FilledButton.tonalIcon(
+              onPressed: _exportIcs,
+              icon: const Icon(Icons.download),
+              label: const Text('Export .ics'),
+            ),
+          ),
+        ],
+      ),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
