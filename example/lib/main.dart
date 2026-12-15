@@ -31,6 +31,7 @@ class ExamplePage extends StatefulWidget {
 class _ExamplePageState extends State<ExamplePage> {
   final _events = sampleEvents(DateTime.now());
 
+  bool _disableSundays = false;
   DateTime? _selectedDay;
   List<MarkdayEvent> _selectedEvents = [];
 
@@ -47,12 +48,28 @@ class _ExamplePageState extends State<ExamplePage> {
             children: [
               MarkdayCalendar(
                 events: _events,
+                isDayEnabled: (day) =>
+                    !_disableSundays || day.weekday != DateTime.sunday,
                 onDaySelected: (day, events) {
                   setState(() {
                     _selectedDay = day;
                     _selectedEvents = events;
                   });
                 },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Disable Sundays'),
+                value: _disableSundays,
+                onChanged: (value) => setState(() {
+                  _disableSundays = value;
+                  // The calendar drops a selection that is now disabled, so
+                  // drop the details shown for it too.
+                  if (value && _selectedDay?.weekday == DateTime.sunday) {
+                    _selectedDay = null;
+                    _selectedEvents = [];
+                  }
+                }),
               ),
               const Divider(height: 32),
               if (_selectedDay == null)
