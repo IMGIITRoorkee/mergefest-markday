@@ -63,6 +63,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       locale: const Locale('fa'),
       supportedLocales: const [Locale('fa')],
+      // ignore: deprecated_member_use
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: Scaffold(body: MarkdayCalendar(initialMonth: DateTime(2026, 12))),
     ));
