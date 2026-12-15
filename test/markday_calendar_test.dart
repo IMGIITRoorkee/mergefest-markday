@@ -68,4 +68,182 @@ void main() {
     expect(tappedDay, DateTime(2026, 12, 10));
     expect(tappedEvents!.map((e) => e.title), ['OA']);
   });
+
+  group('isDayEnabled', () {
+    // December 2026 starts on a Tuesday, so its grid runs from Monday
+    // 30 November to Sunday 3 January. Sundays fall on 6, 13, 20 and 27.
+    bool noSundays(DateTime day) => day.weekday != DateTime.sunday;
+
+    Color? colorOf(WidgetTester tester, Finder day) =>
+        tester.widget<Text>(day).style?.color;
+
+    Finder selectedDays(WidgetTester tester) {
+      final onPrimary = Theme.of(
+        tester.element(find.byType(MarkdayCalendar)),
+      ).colorScheme.onPrimary;
+      return find.byWidgetPredicate(
+        (w) => w is Text && w.style?.color == onPrimary,
+      );
+    }
+
+    testWidgets('does not select or report a disabled day', (tester) async {
+      final tapped = <DateTime>[];
+
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          isDayEnabled: noSundays,
+          onDaySelected: (day, events) => tapped.add(day),
+        )),
+      );
+
+      await tester.tap(find.text('13'));
+      await tester.pump();
+      expect(tapped, isEmpty);
+      expect(selectedDays(tester), findsNothing);
+
+      await tester.tap(find.text('10'));
+      await tester.pump();
+      expect(tapped, [DateTime(2026, 12, 10)]);
+      expect(selectedDays(tester), findsOneWidget);
+    });
+
+    testWidgets('does not select a disabled day outside the month',
+        (tester) async {
+      DateTime? tapped;
+
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          isDayEnabled: (day) => day.month == 12,
+          onDaySelected: (day, events) => tapped = day,
+        )),
+      );
+
+      // The first '30' is Monday 30 November, shown before the 1st.
+      await tester.tap(find.text('30').first);
+      await tester.pump();
+
+      expect(tapped, isNull);
+      expect(find.text('December 2026'), findsOneWidget);
+    });
+
+    testWidgets('lets every day be selected when it is null', (tester) async {
+      final tapped = <DateTime>[];
+
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          onDaySelected: (day, events) => tapped.add(day),
+        )),
+      );
+
+      await tester.tap(find.text('13'));
+      await tester.pump();
+
+      expect(tapped, [DateTime(2026, 12, 13)]);
+    });
+
+    testWidgets('keeps the dots on a disabled day', (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          isDayEnabled: noSundays,
+          events: [
+            MarkdayEvent(title: 'OA', date: DateTime(2026, 12, 13, 9)),
+            MarkdayEvent(title: 'Test', date: DateTime(2026, 12, 13, 14)),
+          ],
+        )),
+      );
+
+      expect(find.byType(MarkerDot), findsNWidgets(2));
+    });
+
+    testWidgets('fades a disabled day apart from enabled and outside days',
+        (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          isDayEnabled: noSundays,
+        )),
+      );
+
+      final enabled = colorOf(tester, find.text('10'));
+      final disabled = colorOf(tester, find.text('13'));
+      final outside = colorOf(tester, find.text('30').first);
+
+      expect(disabled, isNot(enabled));
+      expect(disabled, isNot(outside));
+      expect(disabled!.a, lessThan(enabled!.a));
+    });
+
+    testWidgets('clears a selected day that becomes disabled for good',
+        (tester) async {
+      Widget calendar(bool Function(DateTime) isDayEnabled) => wrap(
+            MarkdayCalendar(
+              initialMonth: DateTime(2026, 12),
+              isDayEnabled: isDayEnabled,
+            ),
+          );
+
+      await tester.pumpWidget(calendar((_) => true));
+      await tester.tap(find.text('10'));
+      await tester.pump();
+      expect(selectedDays(tester), findsOneWidget);
+
+      await tester.pumpWidget(calendar((day) => day.day != 10));
+      expect(selectedDays(tester), findsNothing);
+
+      // Enabling it again does not bring the selection back.
+      await tester.pumpWidget(calendar((_) => true));
+      expect(selectedDays(tester), findsNothing);
+    });
+
+    testWidgets('keeps the selection while its day stays enabled',
+        (tester) async {
+      Widget calendar(bool Function(DateTime) isDayEnabled) => wrap(
+            MarkdayCalendar(
+              initialMonth: DateTime(2026, 12),
+              isDayEnabled: isDayEnabled,
+            ),
+          );
+
+      await tester.pumpWidget(calendar((_) => true));
+      await tester.tap(find.text('10'));
+      await tester.pump();
+
+      await tester.pumpWidget(calendar(noSundays));
+      expect(selectedDays(tester), findsOneWidget);
+    });
+
+    testWidgets('still marks today when today is disabled', (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(isDayEnabled: (_) => false)),
+      );
+
+      // Today is the only day drawn with a border.
+      final todayRing = find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration! as BoxDecoration).border != null,
+      );
+      expect(todayRing, findsOneWidget);
+    });
+
+    testWidgets('still changes months when every day is disabled',
+        (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          isDayEnabled: (_) => false,
+        )),
+      );
+
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pump();
+
+      expect(find.text('January 2027'), findsOneWidget);
+    });
+  });
 }
