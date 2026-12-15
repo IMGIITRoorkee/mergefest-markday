@@ -9,6 +9,7 @@ class DayCell extends StatelessWidget {
     required this.events,
     required this.isOutsideMonth,
     required this.isToday,
+    required this.isEnabled,
     required this.isSelected,
     required this.onTap,
   });
@@ -17,6 +18,7 @@ class DayCell extends StatelessWidget {
   final List<MarkdayEvent> events;
   final bool isOutsideMonth;
   final bool isToday;
+  final bool isEnabled;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -25,7 +27,10 @@ class DayCell extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     final Color textColor;
-    if (isSelected) {
+    if (!isEnabled) {
+      // Material's disabled-text opacity (38%).
+      textColor = colors.onSurface.withAlpha(97);
+    } else if (isSelected) {
       textColor = colors.onPrimary;
     } else if (isOutsideMonth) {
       textColor = colors.outline;
@@ -34,7 +39,7 @@ class DayCell extends StatelessWidget {
     }
 
     return InkWell(
-      onTap: onTap,
+      onTap: isEnabled ? onTap : null,
       customBorder: const CircleBorder(),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
