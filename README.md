@@ -45,6 +45,58 @@ MarkdayDayEvents(
 )
 ```
 
+Export events as an RFC 5545 `.ics` string:
+
+```dart
+final ics = eventsToIcs(events);
+```
+
+Or build an "Add to Google Calendar" / "Add to Outlook" link for a single event (defaults to 1 hour via `defaultEventDuration`):
+
+```dart
+final googleUri = googleCalendarLink(event);
+final outlookUri = outlookCalendarLink(event);
+```
+
+For a scrolling list of upcoming events grouped by day, use `MarkdayAgenda`:
+
+```dart
+MarkdayAgenda(
+  events: events,
+)
+```
+
+To repeat an event, give it a `recurrence`:
+
+```dart
+MarkdayEvent(
+  title: 'Class test',
+  date: DateTime(2027, 1, 5, 9), // the first one
+  recurrence: MarkdayRecurrence(
+    frequency: MarkdayFrequency.weekly,
+    weekdays: {DateTime.tuesday, DateTime.thursday},
+    until: DateTime(2027, 4, 30), // inclusive; or use count
+    skipDates: {DateTime(2027, 3, 4)},
+  ),
+)
+```
+
+`onDaySelected` gives you the same event object for every occurrence, so `event.date` is the start of the series and `day` is the date of the occurrence.
+
+`MarkdayRecurrence.fromRRule('FREQ=WEEKLY;BYDAY=TU,TH;COUNT=10', start: date)` reads the same rules from iCalendar's RRULE format.
+
+To read or change the visible month and selected day from code, pass a `MarkdayController`:
+
+```dart
+final controller = MarkdayController(initialMonth: DateTime(2026, 12));
+
+MarkdayCalendar(controller: controller, events: events);
+
+// Jump to another month or select a day programmatically:
+controller.showMonth(DateTime(2027, 1));
+controller.selectDay(DateTime(2027, 1, 15));
+```
+
 Requires Flutter 3.24 or newer.
 
 ## Contributing

@@ -63,6 +63,18 @@ void main() {
       expect(uri.query, contains('%25'));
       expect(uri.query, contains('%3F'));
     });
+
+    test('omits details when description is empty', () {
+      final event = MarkdayEvent(
+        title: 'Pre-placement talk',
+        date: DateTime.utc(2026, 12, 18, 16),
+        description: '',
+      );
+
+      final uri = googleCalendarLink(event);
+
+      expect(uri.queryParameters.containsKey('details'), isFalse);
+    });
   });
 
   group('outlookCalendarLink', () {
@@ -125,6 +137,18 @@ void main() {
       expect(uri.query, contains('%25'));
       expect(uri.query, contains('%3F'));
       expect(uri.query, contains('%23'));
+    });
+
+    test('omits body when description is empty', () {
+      final event = MarkdayEvent(
+        title: 'Pre-placement talk',
+        date: DateTime.utc(2026, 12, 20, 16),
+        description: '',
+      );
+
+      final uri = outlookCalendarLink(event);
+
+      expect(uri.queryParameters.containsKey('body'), isFalse);
     });
   });
 }

@@ -9,18 +9,20 @@ const Duration defaultEventDuration = Duration(hours: 1);
 /// [defaultEventDuration] (1 hour) unless [duration] is provided.
 /// Times are formatted in UTC so Google Calendar opens the event at the right
 /// instant regardless of the device's time zone.
+/// For a recurring event, uses [MarkdayEvent.date] (the first occurrence).
 Uri googleCalendarLink(
   MarkdayEvent event, {
   Duration duration = defaultEventDuration,
 }) {
   final start = event.date.toUtc();
-  final end = event.date.add(duration).toUtc();
+  final end = start.add(duration);
+  final description = event.description;
 
   return Uri.https('calendar.google.com', '/calendar/render', {
     'action': 'TEMPLATE',
     'text': event.title,
     'dates': '${_formatGoogleUtc(start)}/${_formatGoogleUtc(end)}',
-    if (event.description != null) 'details': event.description!,
+    if (description != null && description.isNotEmpty) 'details': description,
   });
 }
 
@@ -30,12 +32,14 @@ Uri googleCalendarLink(
 /// [defaultEventDuration] (1 hour) unless [duration] is provided.
 /// Times are formatted in UTC so Outlook opens the event at the right
 /// instant regardless of the device's time zone.
+/// For a recurring event, uses [MarkdayEvent.date] (the first occurrence).
 Uri outlookCalendarLink(
   MarkdayEvent event, {
   Duration duration = defaultEventDuration,
 }) {
   final start = event.date.toUtc();
-  final end = event.date.add(duration).toUtc();
+  final end = start.add(duration);
+  final description = event.description;
 
   return Uri.https('outlook.live.com', '/calendar/0/deeplink/compose', {
     'path': '/calendar/action/compose',
@@ -43,7 +47,7 @@ Uri outlookCalendarLink(
     'subject': event.title,
     'startdt': _formatIsoUtc(start),
     'enddt': _formatIsoUtc(end),
-    if (event.description != null) 'body': event.description!,
+    if (description != null && description.isNotEmpty) 'body': description,
   });
 }
 
