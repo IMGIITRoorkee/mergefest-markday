@@ -13,7 +13,7 @@ markday is being built to show upcoming tests, online assessments and interviews
 ```yaml
 dependencies:
   markday:
-    git: https://github.com/IMGIITRoorkee/mergefest-markday
+    git: [https://github.com/IMGIITRoorkee/mergefest-markday](https://github.com/IMGIITRoorkee/mergefest-markday)
 ```
 
 ```dart
@@ -30,6 +30,18 @@ MarkdayCalendar(
   onDaySelected: (day, events) {
     // show the day's events
   },
+)
+```
+
+To list the selected day's events, pass what `onDaySelected` gives you to `MarkdayDayEvents`:
+
+```dart
+MarkdayDayEvents(
+  day: selectedDay,
+  events: selectedEvents,
+  // Optional: draw your own rows and empty state.
+  eventBuilder: (context, event) => Text(event.title),
+  emptyState: const Text('No tests today.'),
 )
 ```
 
