@@ -185,7 +185,8 @@ class _ExamplePageState extends State<ExamplePage> {
                 child: MarkdayAgenda(
                   events: _events,
                   padding: const EdgeInsets.all(16),
-                  eventBuilder: _buildEventTile,
+                  eventBuilder: (context, event, day) =>
+                      _buildEventTile(context, event, day: day),
                 ),
               ),
             ),

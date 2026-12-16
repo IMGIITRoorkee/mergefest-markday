@@ -18,7 +18,7 @@ Uri googleCalendarLink(
   final end = start.add(duration);
   final description = event.description;
 
-  return Uri.https('calendar.google.com', '/calendar/render', {
+  return _buildHttpsUri('calendar.google.com', '/calendar/render', {
     'action': 'TEMPLATE',
     'text': event.title,
     'dates': '${_formatGoogleUtc(start)}/${_formatGoogleUtc(end)}',
@@ -41,7 +41,7 @@ Uri outlookCalendarLink(
   final end = start.add(duration);
   final description = event.description;
 
-  return Uri.https('outlook.live.com', '/calendar/0/deeplink/compose', {
+  return _buildHttpsUri('outlook.live.com', '/calendar/0/deeplink/compose', {
     'path': '/calendar/action/compose',
     'rru': 'addevent',
     'subject': event.title,
@@ -49,6 +49,20 @@ Uri outlookCalendarLink(
     'enddt': _formatIsoUtc(end),
     if (description != null && description.isNotEmpty) 'body': description,
   });
+}
+
+/// Builds an HTTPS URI using percent-encoding (`%20` for spaces instead of `+`)
+/// so Outlook and Google Calendar preserve spaces across redirects.
+Uri _buildHttpsUri(
+  String host,
+  String path,
+  Map<String, String> queryParameters,
+) {
+  final query = queryParameters.entries
+      .map((e) =>
+          '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}')
+      .join('&');
+  return Uri(scheme: 'https', host: host, path: path, query: query);
 }
 
 String _twoDigits(int n) => n.toString().padLeft(2, '0');

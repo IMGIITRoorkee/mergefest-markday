@@ -131,6 +131,8 @@ void main() {
 
       expect(uri.queryParameters['subject'], event.title);
       expect(uri.queryParameters['body'], event.description);
+      expect(uri.query, contains('%20'));
+      expect(uri.query, isNot(contains('+')));
       expect(uri.query, contains('%26'));
       expect(uri.query, contains('%3D'));
       expect(uri.query, contains('%2B'));
