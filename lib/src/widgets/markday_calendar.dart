@@ -1,6 +1,7 @@
 import '../date_utils.dart';
 import '../markday_event.dart';
 import '../material.dart';
+import '../recurrence.dart';
 import 'month_grid.dart';
 import 'month_header.dart';
 
@@ -19,6 +20,10 @@ class MarkdayCalendar extends StatefulWidget {
   /// Defaults to the current month.
   final DateTime? initialMonth;
 
+  /// Called with the tapped day and its events, as the objects in [events].
+  ///
+  /// A recurring event keeps the date its series started on, so use the day
+  /// for the date of the occurrence.
   final void Function(DateTime day, List<MarkdayEvent> events)? onDaySelected;
 
   /// Decides whether [day] can be selected. Disabled days look faded, ignore
@@ -58,9 +63,12 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
 
   @override
   Widget build(BuildContext context) {
+    final days = monthGridDays(_month);
     final eventsByDay = <DateTime, List<MarkdayEvent>>{};
     for (final event in widget.events) {
-      eventsByDay.putIfAbsent(dateOnly(event.date), () => []).add(event);
+      for (final date in occurrencesBetween(event, days.first, days.last)) {
+        eventsByDay.putIfAbsent(dateOnly(date), () => []).add(event);
+      }
     }
     List<MarkdayEvent> eventsOn(DateTime day) =>
         eventsByDay[dateOnly(day)] ?? const [];

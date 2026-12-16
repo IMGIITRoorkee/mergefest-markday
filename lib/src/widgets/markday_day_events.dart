@@ -1,7 +1,8 @@
+import '../date_utils.dart';
 import '../markday_event.dart';
 import '../material.dart';
 
-/// The list of one day's events, earliest first.
+/// The list of one day's events, by time of day.
 class MarkdayDayEvents extends StatelessWidget {
   const MarkdayDayEvents({
     super.key,
@@ -25,7 +26,9 @@ class MarkdayDayEvents extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final localizations = MaterialLocalizations.of(context);
-    final sorted = [...events]..sort((a, b) => a.date.compareTo(b.date));
+    // Not by the full date, as a recurring event keeps the date it started on.
+    final sorted = [...events]
+      ..sort((a, b) => compareTimeOfDay(a.date, b.date));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
