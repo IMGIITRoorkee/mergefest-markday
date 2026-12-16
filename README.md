@@ -45,6 +45,14 @@ MarkdayDayEvents(
 )
 ```
 
+For a scrolling list of upcoming events grouped by day, use `MarkdayAgenda`:
+
+```dart
+MarkdayAgenda(
+  events: events,
+)
+```
+
 To repeat an event, give it a `recurrence`:
 
 ```dart
@@ -63,7 +71,6 @@ MarkdayEvent(
 `onDaySelected` gives you the same event object for every occurrence, so `event.date` is the start of the series and `day` is the date of the occurrence.
 
 `MarkdayRecurrence.fromRRule('FREQ=WEEKLY;BYDAY=TU,TH;COUNT=10', start: date)` reads the same rules from iCalendar's RRULE format.
-
 To read or change the visible month and selected day from code, pass a `MarkdayController`:
 
 ```dart

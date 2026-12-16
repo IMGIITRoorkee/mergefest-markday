@@ -112,6 +112,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
 
   void _handleControllerChanged() {
     setState(() {});
+    _scheduleClearDisabledSelection();
   }
 
   void _handleDayTap(DateTime day, List<MarkdayEvent> events) {

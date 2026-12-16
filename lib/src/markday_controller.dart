@@ -33,7 +33,7 @@ class MarkdayController extends ChangeNotifier {
   ///
   /// The controller does not enforce [MarkdayCalendar.isDayEnabled] on its own;
   /// if attached to a calendar where [day] is disabled, the calendar clears the
-  /// selection on the next frame.
+  /// selection on the next frame even if the parent widget does not rebuild.
   void selectDay(DateTime day) {
     final targetDay = dateOnly(day);
     final targetMonth = firstOfMonth(targetDay);

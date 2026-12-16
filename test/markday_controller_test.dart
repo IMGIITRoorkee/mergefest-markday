@@ -135,6 +135,29 @@ void main() {
       controller.dispose();
     },
   );
+
+  testWidgets(
+    'controller.selectDay on a disabled day clears selection even without parent rebuild',
+    (tester) async {
+      final controller = MarkdayController(initialMonth: DateTime(2026, 12));
+
+      await tester.pumpWidget(
+        wrap(
+          MarkdayCalendar(
+            controller: controller,
+            isDayEnabled: (day) => day.weekday != DateTime.sunday,
+          ),
+        ),
+      );
+
+      // Dec 6, 2026 is a Sunday (disabled); parent widget never rebuilds.
+      controller.selectDay(DateTime(2026, 12, 6));
+      await tester.pumpAndSettle();
+
+      expect(controller.selectedDay, isNull);
+      controller.dispose();
+    },
+  );
 }
 
 class _DisableSundaysHost extends StatefulWidget {
