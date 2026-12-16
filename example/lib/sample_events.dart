@@ -62,6 +62,37 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
       date: day(8, 14),
       color: testColor,
     ),
+    // A busy day with more events than dots.
+    MarkdayEvent(
+      title: 'Stark Industries resume deadline',
+      date: day(10, 8),
+      color: deadlineColor,
+    ),
+    MarkdayEvent(
+      title: 'Stark Industries aptitude test',
+      date: day(10, 10),
+      color: testColor,
+    ),
+    MarkdayEvent(
+      title: 'Wayne Enterprises online assessment',
+      date: day(10, 12),
+      color: assessmentColor,
+    ),
+    MarkdayEvent(
+      title: 'Wayne Enterprises coding round',
+      date: day(10, 14, 30),
+      color: testColor,
+    ),
+    MarkdayEvent(
+      title: 'Stark Industries interviews',
+      date: day(10, 16),
+      color: interviewColor,
+    ),
+    MarkdayEvent(
+      title: 'Wayne Enterprises interviews',
+      date: day(10, 18),
+      color: interviewColor,
+    ),
     MarkdayEvent(
       title: 'Globex interviews',
       date: day(12, 10),
