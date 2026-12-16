@@ -1,6 +1,7 @@
 /// A Flutter month calendar that marks the days your events fall on.
 library;
 
+export 'src/ics.dart';
 export 'src/markday_controller.dart';
 export 'src/markday_event.dart';
 export 'src/markday_recurrence.dart';

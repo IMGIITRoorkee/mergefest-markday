@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:markday/markday.dart';
 
+import 'ics_download.dart';
 import 'sample_events.dart';
 
 void main() => runApp(const ExampleApp());
@@ -93,6 +94,11 @@ class _ExamplePageState extends State<ExamplePage> {
     _controller.selectDay(nextDay);
   }
 
+  void _exportIcs() {
+    final ics = eventsToIcs(_events);
+    downloadIcsFile('placement-events.ics', ics);
+  }
+
   @override
   Widget build(BuildContext context) {
     final selectedDay = _controller.selectedDay;
@@ -102,6 +108,16 @@ class _ExamplePageState extends State<ExamplePage> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('markday example'),
+          actions: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: FilledButton.tonalIcon(
+                onPressed: _exportIcs,
+                icon: const Icon(Icons.download),
+                label: const Text('Export .ics'),
+              ),
+            ),
+          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Calendar'),

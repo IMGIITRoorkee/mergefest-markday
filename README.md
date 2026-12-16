@@ -45,6 +45,12 @@ MarkdayDayEvents(
 )
 ```
 
+Export events as an RFC 5545 `.ics` string:
+
+```dart
+final ics = eventsToIcs(events);
+```
+
 For a scrolling list of upcoming events grouped by day, use `MarkdayAgenda`:
 
 ```dart
