@@ -16,6 +16,9 @@ class EventMarkers extends StatelessWidget {
     final fallback = theme.colorScheme.primary;
     final extra = events.length - maxDots;
 
+    // FittedBox asserts on a zero-width child in Flutter 3.24.
+    if (events.isEmpty) return const SizedBox(height: MarkerDot.size);
+
     // The row keeps the dots' height. A narrow cell scales it down instead of
     // overflowing.
     return SizedBox(
