@@ -42,10 +42,57 @@ class ExamplePage extends StatefulWidget {
 
 class _ExamplePageState extends State<ExamplePage> {
   final _events = sampleEvents(DateTime.now());
+  late final MarkdayController _controller;
 
   bool _disableSundays = false;
-  DateTime? _selectedDay;
-  List<MarkdayEvent> _selectedEvents = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = MarkdayController()..addListener(_onControllerChanged);
+  }
+
+  @override
+  void dispose() {
+    _controller
+      ..removeListener(_onControllerChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onControllerChanged() => setState(() {});
+
+  List<MarkdayEvent> _eventsFor(DateTime day) {
+    final target = DateTime(day.year, day.month, day.day);
+    return _events
+        .where((e) => occurrencesBetween(e, target, target).isNotEmpty)
+        .toList();
+  }
+
+  void _jumpToNextUpcomingEvent() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final horizon = DateTime(today.year + 1, today.month, today.day);
+    final upcomingDays = _events
+        .expand((e) => occurrencesBetween(e, today, horizon))
+        .map((d) => DateTime(d.year, d.month, d.day))
+        .where((day) => !_disableSundays || day.weekday != DateTime.sunday)
+        .toSet()
+        .toList()
+      ..sort();
+
+    if (upcomingDays.isEmpty) return;
+
+    final current = _controller.selectedDay;
+    final nextDay = current == null
+        ? upcomingDays.first
+        : upcomingDays.firstWhere(
+            (day) => day.isAfter(current),
+            orElse: () => upcomingDays.first,
+          );
+
+    _controller.selectDay(nextDay);
+  }
 
   void _exportIcs() {
     final ics = eventsToIcs(_events);
@@ -54,6 +101,8 @@ class _ExamplePageState extends State<ExamplePage> {
 
   @override
   Widget build(BuildContext context) {
+    final selectedDay = _controller.selectedDay;
+
     return DefaultTabController(
       length: 2,
       child: Scaffold(
@@ -85,16 +134,26 @@ class _ExamplePageState extends State<ExamplePage> {
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        FilledButton.tonal(
+                          onPressed: _jumpToNextUpcomingEvent,
+                          child: const Text('Next upcoming event'),
+                        ),
+                        if (selectedDay != null)
+                          OutlinedButton(
+                            onPressed: _controller.clearSelection,
+                            child: const Text('Clear selection'),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
                     MarkdayCalendar(
                       events: _events,
+                      controller: _controller,
                       isDayEnabled: (day) =>
                           !_disableSundays || day.weekday != DateTime.sunday,
-                      onDaySelected: (day, events) {
-                        setState(() {
-                          _selectedDay = day;
-                          _selectedEvents = events;
-                        });
-                      },
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -102,21 +161,15 @@ class _ExamplePageState extends State<ExamplePage> {
                       value: _disableSundays,
                       onChanged: (value) => setState(() {
                         _disableSundays = value;
-                        // The calendar drops a selection that is now disabled, so
-                        // drop the details shown for it too.
-                        if (value && _selectedDay?.weekday == DateTime.sunday) {
-                          _selectedDay = null;
-                          _selectedEvents = [];
-                        }
                       }),
                     ),
                     const Divider(height: 32),
-                    if (_selectedDay == null)
-                      const Text('Tap a day to see its events.')
+                    if (selectedDay == null)
+                      const Text('Tap a day or jump to the next event.')
                     else
                       MarkdayDayEvents(
-                        day: _selectedDay!,
-                        events: _selectedEvents,
+                        day: selectedDay,
+                        events: _eventsFor(selectedDay),
                       ),
                   ],
                 ),

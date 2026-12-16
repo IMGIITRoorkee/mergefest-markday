@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'markday_event.dart';
 
 /// Serializes [events] into an RFC 5545 compliant iCalendar (`.ics`) string.
+///
+/// Recurring events currently export only their first date.
 String eventsToIcs(
   List<MarkdayEvent> events, {
   DateTime? now,

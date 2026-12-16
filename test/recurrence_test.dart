@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
-import 'package:markday/src/recurrence.dart';
 
 List<DateTime> occurrences(
   DateTime start,
