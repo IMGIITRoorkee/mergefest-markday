@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
-import 'package:markday/src/recurrence.dart';
 
 /// The days of [rule] from [start] to [to], after checking each occurrence
 /// keeps the start's time of day.

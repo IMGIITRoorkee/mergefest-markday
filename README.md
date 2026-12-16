@@ -71,6 +71,19 @@ MarkdayEvent(
 `onDaySelected` gives you the same event object for every occurrence, so `event.date` is the start of the series and `day` is the date of the occurrence.
 
 `MarkdayRecurrence.fromRRule('FREQ=WEEKLY;BYDAY=TU,TH;COUNT=10', start: date)` reads the same rules from iCalendar's RRULE format.
+
+To read or change the visible month and selected day from code, pass a `MarkdayController`:
+
+```dart
+final controller = MarkdayController(initialMonth: DateTime(2026, 12));
+
+MarkdayCalendar(controller: controller, events: events);
+
+// Jump to another month or select a day programmatically:
+controller.showMonth(DateTime(2027, 1));
+controller.selectDay(DateTime(2027, 1, 15));
+```
+
 Requires Flutter 3.24 or newer.
 
 ## Contributing
