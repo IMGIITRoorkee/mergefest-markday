@@ -13,6 +13,7 @@ class DayCell extends StatelessWidget {
     required this.isSelected,
     required this.isWeekend,
     required this.onTap,
+    this.barsAreaHeight = 0,
   });
 
   final DateTime day;
@@ -23,6 +24,7 @@ class DayCell extends StatelessWidget {
   final bool isSelected;
   final bool isWeekend;
   final VoidCallback onTap;
+  final double barsAreaHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -44,10 +46,13 @@ class DayCell extends StatelessWidget {
 
     return InkWell(
       onTap: isEnabled ? onTap : null,
-      customBorder: const CircleBorder(),
+      customBorder: barsAreaHeight > 0
+          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
+          : const CircleBorder(),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.start,
         children: [
+          const SizedBox(height: 5),
           Container(
             width: 32,
             height: 32,

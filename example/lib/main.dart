@@ -62,11 +62,32 @@ class _ExamplePageState extends State<ExamplePage> {
 
   void _onControllerChanged() => setState(() {});
 
+  bool _coversDay(MarkdayEvent event, DateTime target) {
+    final end = event.end;
+    if (end == null || !end.isAfter(event.date)) {
+      return occurrencesBetween(event, target, target).isNotEmpty;
+    }
+    final isEndMidnight = end.hour == 0 &&
+        end.minute == 0 &&
+        end.second == 0 &&
+        end.millisecond == 0 &&
+        end.microsecond == 0;
+    final startDay =
+        DateTime.utc(event.date.year, event.date.month, event.date.day);
+    final endDay = DateTime.utc(end.year, end.month, end.day);
+    final lastOffset =
+        endDay.difference(startDay).inDays - (isEndMidnight ? 1 : 0);
+    if (lastOffset <= 0) {
+      return occurrencesBetween(event, target, target).isNotEmpty;
+    }
+    final queryStart =
+        DateTime(target.year, target.month, target.day - lastOffset);
+    return occurrencesBetween(event, queryStart, target).isNotEmpty;
+  }
+
   List<MarkdayEvent> _eventsFor(DateTime day) {
     final target = DateTime(day.year, day.month, day.day);
-    return _events
-        .where((e) => occurrencesBetween(e, target, target).isNotEmpty)
-        .toList();
+    return _events.where((e) => _coversDay(e, target)).toList();
   }
 
   void _jumpToNextUpcomingEvent() {

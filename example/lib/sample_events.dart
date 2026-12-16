@@ -95,5 +95,36 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
         skipDates: {day(15)},
       ),
     ),
+    MarkdayEvent(
+      title: 'Initech hiring drive',
+      date: day(1, 9),
+      end: day(3, 18),
+      color: interviewColor,
+      description: '3-day campus hiring drive',
+    ),
+    MarkdayEvent(
+      title: 'Globex bootcamp',
+      date: day(2, 10),
+      end: day(5, 17),
+      color: assessmentColor,
+    ),
+    MarkdayEvent(
+      title: 'Umbrella hackathon',
+      date: day(2, 14),
+      end: day(4, 20),
+      color: testColor,
+    ),
+    MarkdayEvent(
+      title: 'Acme sprint',
+      date: day(12, 9),
+      end: day(18, 18),
+      color: deadlineColor,
+    ),
+    MarkdayEvent(
+      title: 'Winter camp',
+      date: DateTime(today.year, today.month + 1, 0, 9),
+      end: DateTime(today.year, today.month + 1, 3, 18),
+      color: const Color(0xFF00796B),
+    ),
   ];
 }
