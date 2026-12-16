@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:markday/markday.dart';
 
 import 'sample_events.dart';
@@ -13,6 +14,16 @@ class ExampleApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'markday example',
+      // ignore: deprecated_member_use
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // English comes first so that other languages fall back to it.
+      supportedLocales: const [
+        Locale('en'),
+        Locale('ar'),
+        Locale('fa'),
+        Locale('he'),
+        Locale('ur'),
+      ],
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B435E)),
       ),
@@ -31,6 +42,8 @@ class ExamplePage extends StatefulWidget {
 class _ExamplePageState extends State<ExamplePage> {
   final _events = sampleEvents(DateTime.now());
   late final MarkdayController _controller;
+
+  bool _disableSundays = false;
 
   @override
   void initState() {
@@ -65,6 +78,7 @@ class _ExamplePageState extends State<ExamplePage> {
     final upcomingDays = _events
         .map((e) => DateTime(e.date.year, e.date.month, e.date.day))
         .where((day) => !day.isBefore(today))
+        .where((day) => !_disableSundays || day.weekday != DateTime.sunday)
         .toSet()
         .toList()
       ..sort();
@@ -110,7 +124,20 @@ class _ExamplePageState extends State<ExamplePage> {
                 ],
               ),
               const SizedBox(height: 12),
-              MarkdayCalendar(events: _events, controller: _controller),
+              MarkdayCalendar(
+                events: _events,
+                controller: _controller,
+                isDayEnabled: (day) =>
+                    !_disableSundays || day.weekday != DateTime.sunday,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Disable Sundays'),
+                value: _disableSundays,
+                onChanged: (value) => setState(() {
+                  _disableSundays = value;
+                }),
+              ),
               const Divider(height: 32),
               if (selectedDay == null)
                 const Text('Tap a day or jump to the next event.')

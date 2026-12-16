@@ -13,6 +13,7 @@ class MarkdayCalendar extends StatefulWidget {
     this.initialMonth,
     this.controller,
     this.onDaySelected,
+    this.isDayEnabled,
   });
 
   final List<MarkdayEvent> events;
@@ -23,11 +24,14 @@ class MarkdayCalendar extends StatefulWidget {
   /// Optional controller to read or update the visible month and selected day.
   final MarkdayController? controller;
 
-  /// Called when the user taps a day on the calendar.
-  ///
-  /// This is not called when [MarkdayController.selectDay] is invoked from
-  /// code, preventing feedback loops if a listener updates the controller.
+  /// Called when the user taps an enabled day (not when [MarkdayController.selectDay] is called).
   final void Function(DateTime day, List<MarkdayEvent> events)? onDaySelected;
+
+  /// Decides whether [day] can be selected. Disabled days look faded, ignore
+  /// taps and never call [onDaySelected], but still show their event dots.
+  /// If the selected day becomes disabled, the selection is cleared and does
+  /// not come back when the day is enabled again.
+  final bool Function(DateTime day)? isDayEnabled;
 
   @override
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
@@ -39,14 +43,16 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   MarkdayController get _effectiveController =>
       widget.controller ?? _internalController!;
 
+  bool _isEnabled(DateTime day) => widget.isDayEnabled?.call(day) ?? true;
+
   @override
   void initState() {
     super.initState();
     if (widget.controller == null) {
-      _internalController = MarkdayController(
-        initialMonth: widget.initialMonth,
-      );
+      _internalController =
+          MarkdayController(initialMonth: widget.initialMonth);
     }
+    _clearDisabledSelection();
     _effectiveController.addListener(_handleControllerChanged);
   }
 
@@ -69,6 +75,15 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
 
       _effectiveController.addListener(_handleControllerChanged);
     }
+
+    _clearDisabledSelection();
+  }
+
+  void _clearDisabledSelection() {
+    final selected = _effectiveController.selectedDay;
+    if (selected != null && !_isEnabled(selected)) {
+      _effectiveController.clearSelection();
+    }
   }
 
   @override
@@ -83,6 +98,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   }
 
   void _handleDayTap(DateTime day, List<MarkdayEvent> events) {
+    if (!_isEnabled(day)) return;
     _effectiveController.selectDay(day);
     widget.onDaySelected?.call(day, events);
   }
@@ -111,6 +127,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           today: DateTime.now(),
           selectedDay: controller.selectedDay,
           eventsOn: eventsOn,
+          isDayEnabled: _isEnabled,
           onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
         ),
       ],
