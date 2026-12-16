@@ -10,6 +10,7 @@ class MonthGrid extends StatelessWidget {
     required this.today,
     required this.selectedDay,
     required this.eventsOn,
+    required this.isDayEnabled,
     required this.onDayTap,
   });
 
@@ -17,6 +18,7 @@ class MonthGrid extends StatelessWidget {
   final DateTime today;
   final DateTime? selectedDay;
   final List<MarkdayEvent> Function(DateTime day) eventsOn;
+  final bool Function(DateTime day) isDayEnabled;
   final ValueChanged<DateTime> onDayTap;
 
   static const double rowHeight = 52;
@@ -44,6 +46,7 @@ class MonthGrid extends StatelessWidget {
                       events: eventsOn(day),
                       isOutsideMonth: day.month != month.month,
                       isToday: isSameDay(day, today),
+                      isEnabled: isDayEnabled(day),
                       isSelected: isSameDay(day, selectedDay),
                       onTap: () => onDayTap(day),
                     ),
