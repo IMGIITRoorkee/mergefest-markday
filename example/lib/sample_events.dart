@@ -37,6 +37,11 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
       color: assessmentColor,
     ),
     MarkdayEvent(
+      title: 'Globex resume deadline',
+      date: day(3, 23, 59),
+      color: deadlineColor,
+    ),
+    MarkdayEvent(
       title: 'Initech pre-placement talk',
       date: day(5, 16),
       color: testColor,
