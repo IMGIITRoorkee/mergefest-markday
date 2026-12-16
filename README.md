@@ -33,6 +33,18 @@ MarkdayCalendar(
 )
 ```
 
+To list the selected day's events, pass what `onDaySelected` gives you to `MarkdayDayEvents`:
+
+```dart
+MarkdayDayEvents(
+  day: selectedDay,
+  events: selectedEvents,
+  // Optional: draw your own rows and empty state.
+  eventBuilder: (context, event) => Text(event.title),
+  emptyState: const Text('No tests today.'),
+)
+```
+
 Requires Flutter 3.24 or newer.
 
 ## Contributing
