@@ -23,9 +23,6 @@ class MarkdayCalendar extends StatefulWidget {
 
   /// Decides whether [day] can be selected. Disabled days look faded, ignore
   /// taps and never call [onDaySelected], but still show their event dots.
-  /// Every day is enabled when this is null.
-  ///
-  /// It is called for every day in the grid on each build, so keep it cheap.
   /// If the selected day becomes disabled, the selection is cleared and does
   /// not come back when the day is enabled again.
   final bool Function(DateTime day)? isDayEnabled;
