@@ -11,6 +11,7 @@ class DayCell extends StatelessWidget {
     required this.isToday,
     required this.isEnabled,
     required this.isSelected,
+    this.isFocused = false,
     required this.onTap,
   });
 
@@ -20,6 +21,7 @@ class DayCell extends StatelessWidget {
   final bool isToday;
   final bool isEnabled;
   final bool isSelected;
+  final bool isFocused;
   final VoidCallback onTap;
 
   @override
@@ -39,25 +41,35 @@ class DayCell extends StatelessWidget {
     }
 
     return InkWell(
+      canRequestFocus: false,
       onTap: isEnabled ? onTap : null,
       customBorder: const CircleBorder(),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 32,
-            height: 32,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isSelected ? colors.primary : null,
-              border: isToday && !isSelected
-                  ? Border.all(color: colors.primary)
-                  : null,
-            ),
-            child: Text(
-              MaterialLocalizations.of(context).formatDecimal(day.day),
-              style: TextStyle(color: textColor),
+            width: 34,
+            height: 34,
+            padding: const EdgeInsets.all(2),
+            decoration: isFocused
+                ? BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.primary, width: 2),
+                  )
+                : null,
+            child: Container(
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isSelected ? colors.primary : null,
+                border: isToday && !isSelected
+                    ? Border.all(color: colors.primary)
+                    : null,
+              ),
+              child: Text(
+                MaterialLocalizations.of(context).formatDecimal(day.day),
+                style: TextStyle(color: textColor),
+              ),
             ),
           ),
           const SizedBox(height: 4),

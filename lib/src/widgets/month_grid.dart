@@ -9,6 +9,7 @@ class MonthGrid extends StatelessWidget {
     required this.month,
     required this.today,
     required this.selectedDay,
+    this.focusedDay,
     required this.eventsOn,
     required this.isDayEnabled,
     required this.onDayTap,
@@ -17,6 +18,7 @@ class MonthGrid extends StatelessWidget {
   final DateTime month;
   final DateTime today;
   final DateTime? selectedDay;
+  final DateTime? focusedDay;
   final List<MarkdayEvent> Function(DateTime day) eventsOn;
   final bool Function(DateTime day) isDayEnabled;
   final ValueChanged<DateTime> onDayTap;
@@ -33,7 +35,7 @@ class MonthGrid extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _WeekdayLabels(),
+        const _WeekdayLabels(),
         for (final week in weeks)
           SizedBox(
             height: rowHeight,
@@ -48,6 +50,7 @@ class MonthGrid extends StatelessWidget {
                       isToday: isSameDay(day, today),
                       isEnabled: isDayEnabled(day),
                       isSelected: isSameDay(day, selectedDay),
+                      isFocused: isSameDay(day, focusedDay),
                       onTap: () => onDayTap(day),
                     ),
                   ),
@@ -60,6 +63,8 @@ class MonthGrid extends StatelessWidget {
 }
 
 class _WeekdayLabels extends StatelessWidget {
+  const _WeekdayLabels();
+
   @override
   Widget build(BuildContext context) {
     // narrowWeekdays starts on Sunday; the grid starts on Monday.
