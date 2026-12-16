@@ -12,6 +12,7 @@ class MarkdayCalendar extends StatefulWidget {
     this.events = const [],
     this.initialMonth,
     this.onDaySelected,
+    this.isDayEnabled,
   });
 
   final List<MarkdayEvent> events;
@@ -25,6 +26,12 @@ class MarkdayCalendar extends StatefulWidget {
   /// for the date of the occurrence.
   final void Function(DateTime day, List<MarkdayEvent> events)? onDaySelected;
 
+  /// Decides whether [day] can be selected. Disabled days look faded, ignore
+  /// taps and never call [onDaySelected], but still show their event dots.
+  /// If the selected day becomes disabled, the selection is cleared and does
+  /// not come back when the day is enabled again.
+  final bool Function(DateTime day)? isDayEnabled;
+
   @override
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
 }
@@ -37,7 +44,19 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     setState(() => _month = addMonths(_month, offset));
   }
 
+  bool _isEnabled(DateTime day) => widget.isDayEnabled?.call(day) ?? true;
+
+  @override
+  void didUpdateWidget(MarkdayCalendar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Forget a selection that can no longer be made, for good. No setState
+    // needed: this runs just before build.
+    final selected = _selectedDay;
+    if (selected != null && !_isEnabled(selected)) _selectedDay = null;
+  }
+
   void _selectDay(DateTime day, List<MarkdayEvent> events) {
+    if (!_isEnabled(day)) return;
     setState(() => _selectedDay = day);
     widget.onDaySelected?.call(day, events);
   }
@@ -67,6 +86,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           today: DateTime.now(),
           selectedDay: _selectedDay,
           eventsOn: eventsOn,
+          isDayEnabled: _isEnabled,
           onDayTap: (day) => _selectDay(day, eventsOn(day)),
         ),
       ],
