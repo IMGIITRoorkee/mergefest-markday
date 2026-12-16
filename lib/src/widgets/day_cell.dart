@@ -12,6 +12,7 @@ class DayCell extends StatelessWidget {
     required this.isEnabled,
     required this.isSelected,
     this.isFocused = false,
+    required this.isWeekend,
     required this.onTap,
   });
 
@@ -22,6 +23,7 @@ class DayCell extends StatelessWidget {
   final bool isEnabled;
   final bool isSelected;
   final bool isFocused;
+  final bool isWeekend;
   final VoidCallback onTap;
 
   @override
@@ -36,6 +38,8 @@ class DayCell extends StatelessWidget {
       textColor = colors.onPrimary;
     } else if (isOutsideMonth) {
       textColor = colors.outline;
+    } else if (isWeekend) {
+      textColor = colors.error;
     } else {
       textColor = colors.onSurface;
     }

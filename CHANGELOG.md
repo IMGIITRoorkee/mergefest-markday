@@ -9,3 +9,4 @@
 - Events can repeat daily, weekly or monthly with `MarkdayRecurrence`.
 - `MarkdayAgenda` lists upcoming events grouped by day.
 - `MarkdayController` controls the visible month and selected day from code.
+- `highlightWeekends` colours Saturdays and Sundays, on by default.
