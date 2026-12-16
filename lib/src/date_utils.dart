@@ -26,3 +26,36 @@ List<DateTime> monthGridDays(DateTime month) {
     (i) => DateTime(first.year, first.month, 1 - leadingDays + i),
   );
 }
+
+/// Days since 1 January 1970. Counted in UTC, where every day has 24 hours.
+int dayNumber(DateTime date) =>
+    DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch ~/
+    Duration.millisecondsPerDay;
+
+/// The inverse of [dayNumber], as midnight in UTC.
+DateTime dayFromNumber(int number) => DateTime.utc(1970, 1, 1 + number);
+
+/// [day] at the time of day of [time], in the same zone as [time].
+DateTime atTimeOf(DateTime time, DateTime day) =>
+    (time.isUtc ? DateTime.utc : DateTime.new)(
+      day.year,
+      day.month,
+      day.day,
+      time.hour,
+      time.minute,
+      time.second,
+      time.millisecond,
+      time.microsecond,
+    );
+
+/// Orders by time of day, ignoring the date.
+int compareTimeOfDay(DateTime a, DateTime b) =>
+    _timeOfDay(a).compareTo(_timeOfDay(b));
+
+Duration _timeOfDay(DateTime date) => Duration(
+      hours: date.hour,
+      minutes: date.minute,
+      seconds: date.second,
+      milliseconds: date.millisecond,
+      microseconds: date.microsecond,
+    );

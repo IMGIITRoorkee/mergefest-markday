@@ -2,6 +2,7 @@ import '../date_utils.dart';
 import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
+import '../recurrence.dart';
 import 'month_grid.dart';
 import 'month_header.dart';
 
@@ -24,7 +25,10 @@ class MarkdayCalendar extends StatefulWidget {
   /// Optional controller to read or update the visible month and selected day.
   final MarkdayController? controller;
 
-  /// Called when the user taps an enabled day.
+  /// Called with the tapped day and its events, as the objects in [events].
+  ///
+  /// A recurring event keeps the date its series started on, so use the day
+  /// for the date of the occurrence.
   ///
   /// Not called when code changes the selection through [MarkdayController]
   /// (such as [MarkdayController.selectDay] or [MarkdayController.clearSelection]),
@@ -118,14 +122,16 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
 
   @override
   Widget build(BuildContext context) {
+    final controller = _effectiveController;
+    final days = monthGridDays(controller.month);
     final eventsByDay = <DateTime, List<MarkdayEvent>>{};
     for (final event in widget.events) {
-      eventsByDay.putIfAbsent(dateOnly(event.date), () => []).add(event);
+      for (final date in occurrencesBetween(event, days.first, days.last)) {
+        eventsByDay.putIfAbsent(dateOnly(date), () => []).add(event);
+      }
     }
     List<MarkdayEvent> eventsOn(DateTime day) =>
         eventsByDay[dateOnly(day)] ?? const [];
-
-    final controller = _effectiveController;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
