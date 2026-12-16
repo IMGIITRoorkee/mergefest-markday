@@ -13,7 +13,7 @@ markday is being built to show upcoming tests, online assessments and interviews
 ```yaml
 dependencies:
   markday:
-    git: [https://github.com/IMGIITRoorkee/mergefest-markday](https://github.com/IMGIITRoorkee/mergefest-markday)
+    git: https://github.com/IMGIITRoorkee/mergefest-markday
 ```
 
 ```dart

@@ -44,7 +44,7 @@ String _buildUid(MarkdayEvent event) {
   final payload =
       '${event.title}\x00${startUtc.millisecondsSinceEpoch}\x00${event.description ?? ''}';
   final h1 = _fnv1a32(payload, 0x811c9dc5);
-  final h2 = _fnv1a32(payload, 0x01000193);
+  final h2 = _fnv1a32(payload, 0x010003);
   final hex =
       '${h1.toRadixString(16).padLeft(8, '0')}${h2.toRadixString(16).padLeft(8, '0')}';
   return '$start-$hex@markday.imgiitroorkee.in';
@@ -54,7 +54,7 @@ int _fnv1a32(String input, int offsetBasis) {
   var hash = offsetBasis;
   for (final byte in utf8.encode(input)) {
     hash ^= byte;
-    hash = (hash * 0x01000193).toUnsigned(32);
+    hash = (hash * 0x010003).toUnsigned(32);
   }
   return hash.toUnsigned(32);
 }

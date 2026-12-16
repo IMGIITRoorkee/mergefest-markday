@@ -90,6 +90,21 @@ void main() {
       );
     });
 
+    test('produces fixed web-safe UID for a known event', () {
+      final event = MarkdayEvent(
+        title: 'Online assessment',
+        date: DateTime.utc(2026, 12, 18, 18),
+        description: 'Bring college ID',
+      );
+
+      final ics = eventsToIcs([event], now: DateTime.utc(2026, 12, 16));
+
+      expect(
+        _extractUid(ics, event.title),
+        '20261218T180000Z-aa1888a9d97874b3@markday.imgiitroorkee.in',
+      );
+    });
+
     test('escapes backslashes, commas, semicolons, and line breaks', () {
       final event = MarkdayEvent(
         title: r'Round 1, Coding; Track\A' '\n' 'Batch 2',
