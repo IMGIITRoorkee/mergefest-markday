@@ -12,6 +12,7 @@ class MarkdayCalendar extends StatefulWidget {
     this.initialMonth,
     this.onDaySelected,
     this.isDayEnabled,
+    this.highlightWeekends = true,
   });
 
   final List<MarkdayEvent> events;
@@ -26,6 +27,11 @@ class MarkdayCalendar extends StatefulWidget {
   /// If the selected day becomes disabled, the selection is cleared and does
   /// not come back when the day is enabled again.
   final bool Function(DateTime day)? isDayEnabled;
+
+  /// Colours Saturday and Sunday, their numbers and their weekday labels,
+  /// with the theme's error colour. Selected days and days outside the
+  /// month keep their usual look.
+  final bool highlightWeekends;
 
   @override
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
@@ -80,6 +86,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           eventsOn: eventsOn,
           isDayEnabled: _isEnabled,
           onDayTap: (day) => _selectDay(day, eventsOn(day)),
+          highlightWeekends: widget.highlightWeekends,
         ),
       ],
     );

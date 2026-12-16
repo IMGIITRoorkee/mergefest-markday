@@ -245,4 +245,38 @@ void main() {
       expect(find.text('January 2027'), findsOneWidget);
     });
   });
+
+  testWidgets('colours weekend numbers and labels, unless turned off',
+      (tester) async {
+    Color? colorOf(Finder finder) => tester.widget<Text>(finder).style?.color;
+
+    await tester.pumpWidget(
+      wrap(MarkdayCalendar(initialMonth: DateTime(2026, 12))),
+    );
+    final colors = Theme.of(tester.element(find.text('12'))).colorScheme;
+
+    // 12 December is a Saturday, 13 a Sunday, 11 a Friday.
+    expect(colorOf(find.text('12')), colors.error);
+    expect(colorOf(find.text('13')), colors.error);
+    expect(colorOf(find.text('11')), colors.onSurface);
+    // Both S labels.
+    for (final label in tester.widgetList<Text>(find.text('S'))) {
+      expect(label.style?.color, colors.error);
+    }
+    // 3 January, a Sunday from the next month, stays faded.
+    expect(colorOf(find.text('3').last), colors.outline);
+
+    // A selected weekend day keeps the readable selected style.
+    await tester.tap(find.text('12'));
+    await tester.pump();
+    expect(colorOf(find.text('12')), colors.onPrimary);
+
+    await tester.pumpWidget(
+      wrap(MarkdayCalendar(
+        initialMonth: DateTime(2026, 12),
+        highlightWeekends: false,
+      )),
+    );
+    expect(colorOf(find.text('13')), colors.onSurface);
+  });
 }
