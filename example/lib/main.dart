@@ -30,12 +30,62 @@ class ExamplePage extends StatefulWidget {
 
 class _ExamplePageState extends State<ExamplePage> {
   final _events = sampleEvents(DateTime.now());
+  late final MarkdayController _controller;
 
-  DateTime? _selectedDay;
-  List<MarkdayEvent> _selectedEvents = [];
+  @override
+  void initState() {
+    super.initState();
+    _controller = MarkdayController()..addListener(_onControllerChanged);
+  }
+
+  @override
+  void dispose() {
+    _controller
+      ..removeListener(_onControllerChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onControllerChanged() => setState(() {});
+
+  List<MarkdayEvent> _eventsFor(DateTime day) {
+    return _events
+        .where(
+          (e) =>
+              e.date.year == day.year &&
+              e.date.month == day.month &&
+              e.date.day == day.day,
+        )
+        .toList();
+  }
+
+  void _jumpToNextUpcomingEvent() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final upcomingDays = _events
+        .map((e) => DateTime(e.date.year, e.date.month, e.date.day))
+        .where((day) => !day.isBefore(today))
+        .toSet()
+        .toList()
+      ..sort();
+
+    if (upcomingDays.isEmpty) return;
+
+    final current = _controller.selectedDay;
+    final nextDay = current == null
+        ? upcomingDays.first
+        : upcomingDays.firstWhere(
+            (day) => day.isAfter(current),
+            orElse: () => upcomingDays.first,
+          );
+
+    _controller.selectDay(nextDay);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final selectedDay = _controller.selectedDay;
+
     return Scaffold(
       appBar: AppBar(title: const Text('markday example')),
       body: Align(
@@ -45,20 +95,30 @@ class _ExamplePageState extends State<ExamplePage> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              MarkdayCalendar(
-                events: _events,
-                onDaySelected: (day, events) {
-                  setState(() {
-                    _selectedDay = day;
-                    _selectedEvents = events;
-                  });
-                },
+              Wrap(
+                spacing: 8,
+                children: [
+                  FilledButton.tonal(
+                    onPressed: _jumpToNextUpcomingEvent,
+                    child: const Text('Next upcoming event'),
+                  ),
+                  if (selectedDay != null)
+                    OutlinedButton(
+                      onPressed: _controller.clearSelection,
+                      child: const Text('Clear selection'),
+                    ),
+                ],
               ),
+              const SizedBox(height: 12),
+              MarkdayCalendar(events: _events, controller: _controller),
               const Divider(height: 32),
-              if (_selectedDay == null)
-                const Text('Tap a day to see its events.')
+              if (selectedDay == null)
+                const Text('Tap a day or jump to the next event.')
               else
-                MarkdayDayEvents(day: _selectedDay!, events: _selectedEvents),
+                MarkdayDayEvents(
+                  day: selectedDay,
+                  events: _eventsFor(selectedDay),
+                ),
             ],
           ),
         ),

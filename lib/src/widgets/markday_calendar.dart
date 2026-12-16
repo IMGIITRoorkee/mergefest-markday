@@ -1,4 +1,5 @@
 import '../date_utils.dart';
+import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
 import 'month_grid.dart';
@@ -10,14 +11,22 @@ class MarkdayCalendar extends StatefulWidget {
     super.key,
     this.events = const [],
     this.initialMonth,
+    this.controller,
     this.onDaySelected,
   });
 
   final List<MarkdayEvent> events;
 
-  /// Defaults to the current month.
+  /// Defaults to the current month. Ignored when [controller] is provided.
   final DateTime? initialMonth;
 
+  /// Optional controller to read or update the visible month and selected day.
+  final MarkdayController? controller;
+
+  /// Called when the user taps a day on the calendar.
+  ///
+  /// This is not called when [MarkdayController.selectDay] is invoked from
+  /// code, preventing feedback loops if a listener updates the controller.
   final void Function(DateTime day, List<MarkdayEvent> events)? onDaySelected;
 
   @override
@@ -25,15 +34,56 @@ class MarkdayCalendar extends StatefulWidget {
 }
 
 class _MarkdayCalendarState extends State<MarkdayCalendar> {
-  late DateTime _month = firstOfMonth(widget.initialMonth ?? DateTime.now());
-  DateTime? _selectedDay;
+  MarkdayController? _internalController;
 
-  void _showMonth(int offset) {
-    setState(() => _month = addMonths(_month, offset));
+  MarkdayController get _effectiveController =>
+      widget.controller ?? _internalController!;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.controller == null) {
+      _internalController = MarkdayController(
+        initialMonth: widget.initialMonth,
+      );
+    }
+    _effectiveController.addListener(_handleControllerChanged);
   }
 
-  void _selectDay(DateTime day, List<MarkdayEvent> events) {
-    setState(() => _selectedDay = day);
+  @override
+  void didUpdateWidget(covariant MarkdayCalendar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      final oldController = oldWidget.controller ?? _internalController!;
+      oldController.removeListener(_handleControllerChanged);
+
+      if (widget.controller == null) {
+        _internalController ??= MarkdayController(
+          initialMonth: oldController.month,
+          initialSelectedDay: oldController.selectedDay,
+        );
+      } else {
+        _internalController?.dispose();
+        _internalController = null;
+      }
+
+      _effectiveController.addListener(_handleControllerChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    _effectiveController.removeListener(_handleControllerChanged);
+    _internalController?.dispose();
+    super.dispose();
+  }
+
+  void _handleControllerChanged() {
+    setState(() {});
+  }
+
+  void _handleDayTap(DateTime day, List<MarkdayEvent> events) {
+    _effectiveController.selectDay(day);
     widget.onDaySelected?.call(day, events);
   }
 
@@ -46,20 +96,22 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     List<MarkdayEvent> eventsOn(DateTime day) =>
         eventsByDay[dateOnly(day)] ?? const [];
 
+    final controller = _effectiveController;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         MonthHeader(
-          month: _month,
-          onPrevious: () => _showMonth(-1),
-          onNext: () => _showMonth(1),
+          month: controller.month,
+          onPrevious: controller.previousMonth,
+          onNext: controller.nextMonth,
         ),
         MonthGrid(
-          month: _month,
+          month: controller.month,
           today: DateTime.now(),
-          selectedDay: _selectedDay,
+          selectedDay: controller.selectedDay,
           eventsOn: eventsOn,
-          onDayTap: (day) => _selectDay(day, eventsOn(day)),
+          onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
         ),
       ],
     );
