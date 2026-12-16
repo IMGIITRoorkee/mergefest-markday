@@ -24,7 +24,11 @@ class MarkdayCalendar extends StatefulWidget {
   /// Optional controller to read or update the visible month and selected day.
   final MarkdayController? controller;
 
-  /// Called when the user taps an enabled day (not when [MarkdayController.selectDay] is called).
+  /// Called when the user taps an enabled day.
+  ///
+  /// Not called when code changes the selection through [MarkdayController]
+  /// (such as [MarkdayController.selectDay] or [MarkdayController.clearSelection]),
+  /// so programmatic updates do not trigger user tap callbacks or feedback loops.
   final void Function(DateTime day, List<MarkdayEvent> events)? onDaySelected;
 
   /// Decides whether [day] can be selected. Disabled days look faded, ignore
@@ -52,8 +56,8 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       _internalController =
           MarkdayController(initialMonth: widget.initialMonth);
     }
-    _clearDisabledSelection();
     _effectiveController.addListener(_handleControllerChanged);
+    _scheduleClearDisabledSelection();
   }
 
   @override
@@ -76,14 +80,23 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       _effectiveController.addListener(_handleControllerChanged);
     }
 
-    _clearDisabledSelection();
+    _scheduleClearDisabledSelection();
   }
 
-  void _clearDisabledSelection() {
+  void _scheduleClearDisabledSelection() {
     final selected = _effectiveController.selectedDay;
-    if (selected != null && !_isEnabled(selected)) {
+    if (selected == null || _isEnabled(selected)) return;
+    if (widget.controller == null) {
       _effectiveController.clearSelection();
+      return;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final current = _effectiveController.selectedDay;
+      if (current != null && !_isEnabled(current)) {
+        _effectiveController.clearSelection();
+      }
+    });
   }
 
   @override

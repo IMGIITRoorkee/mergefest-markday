@@ -28,7 +28,12 @@ class MarkdayController extends ChangeNotifier {
 
   void previousMonth() => showMonth(addMonths(_month, -1));
 
-  /// Selects [day] and switches to its month without calling [MarkdayCalendar.onDaySelected].
+  /// Selects [day] and switches to its month without calling
+  /// [MarkdayCalendar.onDaySelected].
+  ///
+  /// The controller does not enforce [MarkdayCalendar.isDayEnabled] on its own;
+  /// if attached to a calendar where [day] is disabled, the calendar clears the
+  /// selection on the next frame.
   void selectDay(DateTime day) {
     final targetDay = dateOnly(day);
     final targetMonth = firstOfMonth(targetDay);

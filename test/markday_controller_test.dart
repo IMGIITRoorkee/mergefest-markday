@@ -110,4 +110,81 @@ void main() {
       await tester.pumpWidget(wrap(const SizedBox.shrink()));
     },
   );
+
+  testWidgets(
+    'disabling the selected day clears selection without setState during build',
+    (tester) async {
+      final controller = MarkdayController(initialMonth: DateTime(2026, 12));
+      await tester
+          .pumpWidget(wrap(_DisableSundaysHost(controller: controller)));
+
+      // Dec 6, 2026 is a Sunday.
+      await tester.tap(find.text('6'));
+      await tester.pump();
+      expect(controller.selectedDay, DateTime(2026, 12, 6));
+      expect(find.text('Selected: 6'), findsOneWidget);
+
+      // Turning on Disable Sundays must clear selection after build without throwing.
+      await tester.tap(find.text('Disable Sundays'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(controller.selectedDay, isNull);
+      expect(find.text('No day selected'), findsOneWidget);
+
+      controller.dispose();
+    },
+  );
+}
+
+class _DisableSundaysHost extends StatefulWidget {
+  const _DisableSundaysHost({required this.controller});
+
+  final MarkdayController controller;
+
+  @override
+  State<_DisableSundaysHost> createState() => _DisableSundaysHostState();
+}
+
+class _DisableSundaysHostState extends State<_DisableSundaysHost> {
+  bool _disableSundays = false;
+  DateTime? _selectedDay;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  void _onControllerChanged() {
+    setState(() => _selectedDay = widget.controller.selectedDay);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        MarkdayCalendar(
+          controller: widget.controller,
+          isDayEnabled: (day) =>
+              !_disableSundays || day.weekday != DateTime.sunday,
+        ),
+        TextButton(
+          onPressed: () => setState(() => _disableSundays = true),
+          child: const Text('Disable Sundays'),
+        ),
+        Text(
+          _selectedDay == null
+              ? 'No day selected'
+              : 'Selected: ${_selectedDay!.day}',
+        ),
+      ],
+    );
+  }
 }
