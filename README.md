@@ -45,6 +45,14 @@ MarkdayDayEvents(
 )
 ```
 
+For a scrolling list of upcoming events grouped by day, use `MarkdayAgenda`:
+
+```dart
+MarkdayAgenda(
+  events: events,
+)
+```
+
 Requires Flutter 3.24 or newer.
 
 ## Contributing

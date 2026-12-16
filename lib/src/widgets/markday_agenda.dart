@@ -4,6 +4,10 @@ import '../material.dart';
 import 'markday_day_events.dart';
 
 /// A scrolling list of upcoming events, grouped under a heading for each day.
+///
+/// Scrolls by itself using a [ListView], so give it a bounded height (such as
+/// inside an [Expanded] or [SizedBox]) when placing it inside a [Column] or
+/// another scrolling list.
 class MarkdayAgenda extends StatelessWidget {
   const MarkdayAgenda({
     super.key,
@@ -59,18 +63,15 @@ Map<DateTime, List<MarkdayEvent>> _groupUpcomingEvents(
   List<MarkdayEvent> events,
   DateTime start,
 ) {
-  final upcoming = events.indexed
-      .where((entry) => !dateOnly(entry.$2.date).isBefore(start))
+  final upcoming = events
+      .where((event) => !dateOnly(event.date).isBefore(start))
       .toList()
-    ..sort((a, b) {
-      final byDate = a.$2.date.compareTo(b.$2.date);
-      return byDate != 0 ? byDate : a.$1.compareTo(b.$1);
-    });
+    ..sort((a, b) => a.date.compareTo(b.date));
 
   final grouped = <DateTime, List<MarkdayEvent>>{};
-  for (final entry in upcoming) {
-    final day = dateOnly(entry.$2.date);
-    grouped.putIfAbsent(day, () => []).add(entry.$2);
+  for (final event in upcoming) {
+    final day = dateOnly(event.date);
+    grouped.putIfAbsent(day, () => []).add(event);
   }
   return grouped;
 }
