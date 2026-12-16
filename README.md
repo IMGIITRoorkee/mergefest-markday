@@ -53,6 +53,24 @@ MarkdayAgenda(
 )
 ```
 
+To repeat an event, give it a `recurrence`:
+
+```dart
+MarkdayEvent(
+  title: 'Class test',
+  date: DateTime(2027, 1, 5, 9), // the first one
+  recurrence: MarkdayRecurrence(
+    frequency: MarkdayFrequency.weekly,
+    weekdays: {DateTime.tuesday, DateTime.thursday},
+    until: DateTime(2027, 4, 30), // inclusive; or use count
+    skipDates: {DateTime(2027, 3, 4)},
+  ),
+)
+```
+
+`onDaySelected` gives you the same event object for every occurrence, so `event.date` is the start of the series and `day` is the date of the occurrence.
+
+`MarkdayRecurrence.fromRRule('FREQ=WEEKLY;BYDAY=TU,TH;COUNT=10', start: date)` reads the same rules from iCalendar's RRULE format.
 Requires Flutter 3.24 or newer.
 
 ## Contributing

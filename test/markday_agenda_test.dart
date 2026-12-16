@@ -158,4 +158,38 @@ void main() {
     );
     expect(find.text('Custom: Event 19'), findsOneWidget);
   });
+
+  testWidgets('expands recurring events from startDate and sorts by time',
+      (tester) async {
+    final events = [
+      MarkdayEvent(
+        title: 'Weekly test',
+        date: DateTime(2026, 12, 3, 9), // Thursday before startDate
+        recurrence: MarkdayRecurrence(
+          frequency: MarkdayFrequency.weekly,
+          count: 3, // Dec 3, Dec 10, Dec 17
+        ),
+      ),
+      MarkdayEvent(
+        title: 'Afternoon OA',
+        date: DateTime(2026, 12, 10, 14),
+      ),
+    ];
+
+    await tester.pumpWidget(
+      wrap(MarkdayAgenda(
+        events: events,
+        startDate: DateTime(2026, 12, 10),
+      )),
+    );
+
+    expect(find.text('Thursday, December 3, 2026'), findsNothing);
+    expect(find.text('Thursday, December 10, 2026'), findsOneWidget);
+    expect(find.text('Thursday, December 17, 2026'), findsOneWidget);
+    expect(find.text('Weekly test'), findsNWidgets(2));
+    expect(
+      tester.getTopLeft(find.text('Weekly test').first).dy,
+      lessThan(tester.getTopLeft(find.text('Afternoon OA')).dy),
+    );
+  });
 }
