@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:markday/markday.dart';
 
+import 'ics_download.dart';
 import 'sample_events.dart';
 
 void main() => runApp(const ExampleApp());
@@ -41,54 +42,150 @@ class ExamplePage extends StatefulWidget {
 
 class _ExamplePageState extends State<ExamplePage> {
   final _events = sampleEvents(DateTime.now());
+  late final MarkdayController _controller;
 
   bool _disableSundays = false;
-  DateTime? _selectedDay;
-  List<MarkdayEvent> _selectedEvents = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = MarkdayController()..addListener(_onControllerChanged);
+  }
+
+  @override
+  void dispose() {
+    _controller
+      ..removeListener(_onControllerChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onControllerChanged() => setState(() {});
+
+  List<MarkdayEvent> _eventsFor(DateTime day) {
+    final target = DateTime(day.year, day.month, day.day);
+    return _events
+        .where((e) => occurrencesBetween(e, target, target).isNotEmpty)
+        .toList();
+  }
+
+  void _jumpToNextUpcomingEvent() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final horizon = DateTime(today.year + 1, today.month, today.day);
+    final upcomingDays = _events
+        .expand((e) => occurrencesBetween(e, today, horizon))
+        .map((d) => DateTime(d.year, d.month, d.day))
+        .where((day) => !_disableSundays || day.weekday != DateTime.sunday)
+        .toSet()
+        .toList()
+      ..sort();
+
+    if (upcomingDays.isEmpty) return;
+
+    final current = _controller.selectedDay;
+    final nextDay = current == null
+        ? upcomingDays.first
+        : upcomingDays.firstWhere(
+            (day) => day.isAfter(current),
+            orElse: () => upcomingDays.first,
+          );
+
+    _controller.selectDay(nextDay);
+  }
+
+  void _exportIcs() {
+    final ics = eventsToIcs(_events);
+    downloadIcsFile('placement-events.ics', ics);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('markday example')),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              MarkdayCalendar(
-                events: _events,
-                isDayEnabled: (day) =>
-                    !_disableSundays || day.weekday != DateTime.sunday,
-                onDaySelected: (day, events) {
-                  setState(() {
-                    _selectedDay = day;
-                    _selectedEvents = events;
-                  });
-                },
+    final selectedDay = _controller.selectedDay;
+
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('markday example'),
+          actions: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: FilledButton.tonalIcon(
+                onPressed: _exportIcs,
+                icon: const Icon(Icons.download),
+                label: const Text('Export .ics'),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Disable Sundays'),
-                value: _disableSundays,
-                onChanged: (value) => setState(() {
-                  _disableSundays = value;
-                  // The calendar drops a selection that is now disabled, so
-                  // drop the details shown for it too.
-                  if (value && _selectedDay?.weekday == DateTime.sunday) {
-                    _selectedDay = null;
-                    _selectedEvents = [];
-                  }
-                }),
-              ),
-              const Divider(height: 32),
-              if (_selectedDay == null)
-                const Text('Tap a day to see its events.')
-              else
-                MarkdayDayEvents(day: _selectedDay!, events: _selectedEvents),
+            ),
+          ],
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Calendar'),
+              Tab(text: 'Agenda'),
             ],
           ),
+        ),
+        body: TabBarView(
+          children: [
+            Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        FilledButton.tonal(
+                          onPressed: _jumpToNextUpcomingEvent,
+                          child: const Text('Next upcoming event'),
+                        ),
+                        if (selectedDay != null)
+                          OutlinedButton(
+                            onPressed: _controller.clearSelection,
+                            child: const Text('Clear selection'),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    MarkdayCalendar(
+                      events: _events,
+                      controller: _controller,
+                      isDayEnabled: (day) =>
+                          !_disableSundays || day.weekday != DateTime.sunday,
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Disable Sundays'),
+                      value: _disableSundays,
+                      onChanged: (value) => setState(() {
+                        _disableSundays = value;
+                      }),
+                    ),
+                    const Divider(height: 32),
+                    if (selectedDay == null)
+                      const Text('Tap a day or jump to the next event.')
+                    else
+                      MarkdayDayEvents(
+                        day: selectedDay,
+                        events: _eventsFor(selectedDay),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: MarkdayAgenda(
+                  events: _events,
+                  padding: const EdgeInsets.all(16),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
