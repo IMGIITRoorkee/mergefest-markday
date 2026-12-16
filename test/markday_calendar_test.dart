@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
 import 'package:markday/src/material.dart';
+import 'package:markday/src/widgets/day_cell.dart';
 import 'package:markday/src/widgets/event_markers.dart';
 
 Widget wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
@@ -67,6 +68,110 @@ void main() {
 
     expect(tappedDay, DateTime(2026, 12, 10));
     expect(tappedEvents!.map((e) => e.title), ['OA']);
+  });
+
+  testWidgets('shows events at 9 AM on the last day of the grid',
+      (tester) async {
+    List<MarkdayEvent>? tappedEvents;
+    await tester.pumpWidget(
+      wrap(MarkdayCalendar(
+        // The grid ends on Sunday 3 January.
+        initialMonth: DateTime(2026, 12),
+        events: [
+          MarkdayEvent(title: 'One-off', date: DateTime(2027, 1, 3, 9)),
+          MarkdayEvent(
+            title: 'Weekly',
+            date: DateTime(2026, 12, 27, 9),
+            recurrence: MarkdayRecurrence(frequency: MarkdayFrequency.weekly),
+          ),
+        ],
+        onDaySelected: (day, events) => tappedEvents = events,
+      )),
+    );
+
+    // One on 27 December and two on 3 January.
+    expect(find.byType(MarkerDot), findsNWidgets(3));
+    await tester.tap(find.text('3').last);
+    expect(tappedEvents!.map((e) => e.title), ['One-off', 'Weekly']);
+  });
+
+  testWidgets('marks a recurring event in each month', (tester) async {
+    await tester.pumpWidget(
+      wrap(MarkdayCalendar(
+        initialMonth: DateTime(2027, 1),
+        events: [
+          MarkdayEvent(
+            title: 'Test',
+            date: DateTime(2027, 1, 15, 9),
+            recurrence: MarkdayRecurrence(
+              frequency: MarkdayFrequency.monthly,
+              monthDays: {15, 20},
+              count: 3,
+            ),
+          ),
+        ],
+      )),
+    );
+    expect(find.byType(MarkerDot), findsNWidgets(2));
+
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pump();
+    expect(find.byType(MarkerDot), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pump();
+    expect(find.byType(MarkerDot), findsNothing);
+  });
+
+  testWidgets('reports the original event for a later occurrence',
+      (tester) async {
+    final event = _CompanyEvent(
+      company: 'Acme Corp',
+      title: 'Class test',
+      date: DateTime(2026, 11, 5, 9),
+      recurrence: MarkdayRecurrence(frequency: MarkdayFrequency.weekly),
+    );
+    DateTime? tappedDay;
+    List<MarkdayEvent>? tappedEvents;
+    await tester.pumpWidget(
+      wrap(MarkdayCalendar(
+        initialMonth: DateTime(2026, 12),
+        events: [event],
+        onDaySelected: (day, events) {
+          tappedDay = day;
+          tappedEvents = events;
+        },
+      )),
+    );
+
+    await tester.tap(find.text('10'));
+
+    expect(tappedDay, DateTime(2026, 12, 10));
+    expect(tappedEvents!.single, same(event));
+  });
+
+  testWidgets('shows an event added to the same list', (tester) async {
+    final events = <MarkdayEvent>[];
+    late StateSetter setState;
+    await tester.pumpWidget(
+      wrap(StatefulBuilder(builder: (context, setter) {
+        setState = setter;
+        return MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          events: events,
+        );
+      })),
+    );
+    expect(find.byType(MarkerDot), findsNothing);
+
+    setState(
+      () => events.add(
+        MarkdayEvent(title: 'OA', date: DateTime(2026, 12, 10, 9)),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(MarkerDot), findsOneWidget);
   });
 
   group('isDayEnabled', () {
@@ -159,6 +264,54 @@ void main() {
       expect(find.byType(MarkerDot), findsNWidgets(2));
     });
 
+    testWidgets('keeps a recurring event on a disabled day', (tester) async {
+      final event = MarkdayEvent(
+        title: 'Coding round',
+        date: DateTime(2026, 12, 5, 9),
+        recurrence: MarkdayRecurrence(
+          frequency: MarkdayFrequency.weekly,
+          weekdays: {DateTime.saturday, DateTime.sunday},
+          count: 4,
+        ),
+      );
+      final tapped = <DateTime>[];
+      List<MarkdayEvent>? tappedEvents;
+
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          isDayEnabled: noSundays,
+          events: [event],
+          onDaySelected: (day, events) {
+            tapped.add(day);
+            tappedEvents = events;
+          },
+        )),
+      );
+
+      // On 5, 6, 12 and 13 December: the disabled Sundays keep their dots and
+      // their place in the count, so there is nothing on the 19th.
+      Finder dotsOn(String day) => find.descendant(
+            of: find.widgetWithText(DayCell, day),
+            matching: find.byType(MarkerDot),
+          );
+      for (final day in ['12', '13']) {
+        expect(dotsOn(day), findsOneWidget);
+      }
+      expect(dotsOn('19'), findsNothing);
+      expect(find.byType(MarkerDot), findsNWidgets(4));
+
+      await tester.tap(find.text('13'));
+      await tester.pump();
+      expect(tapped, isEmpty);
+      expect(selectedDays(tester), findsNothing);
+
+      await tester.tap(find.text('12'));
+      await tester.pump();
+      expect(tapped, [DateTime(2026, 12, 12)]);
+      expect(tappedEvents!.single, same(event));
+    });
+
     testWidgets('fades a disabled day apart from enabled and outside days',
         (tester) async {
       await tester.pumpWidget(
@@ -245,4 +398,15 @@ void main() {
       expect(find.text('January 2027'), findsOneWidget);
     });
   });
+}
+
+class _CompanyEvent extends MarkdayEvent {
+  const _CompanyEvent({
+    required this.company,
+    required super.title,
+    required super.date,
+    super.recurrence,
+  });
+
+  final String company;
 }
