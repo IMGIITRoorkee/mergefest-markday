@@ -1,4 +1,3 @@
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:markday/markday.dart';
 
@@ -47,7 +46,7 @@ class _ExamplePageState extends State<ExamplePage> {
         title: const Text('markday example'),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsetsDirectional.only(end: 8),
             child: FilledButton.tonalIcon(
               onPressed: _exportIcs,
               icon: const Icon(Icons.download),

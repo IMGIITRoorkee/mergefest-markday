@@ -5,6 +5,19 @@ import 'package:markday/markday.dart';
 
 String _unfold(String ics) => ics.replaceAll('\r\n ', '');
 
+String _extractUid(String ics, String summary) {
+  final lines = _unfold(ics).split('\r\n');
+  String? currentUid;
+  for (final line in lines) {
+    if (line.startsWith('UID:')) {
+      currentUid = line.substring(4);
+    } else if (line == 'SUMMARY:$summary' && currentUid != null) {
+      return currentUid;
+    }
+  }
+  throw StateError('UID not found for $summary');
+}
+
 void main() {
   group('eventsToIcs', () {
     test('produces valid VCALENDAR wrapper with CRLF line endings', () {
@@ -22,13 +35,12 @@ void main() {
       expect(lines.last, 'END:VCALENDAR');
     });
 
-    test('formats DTSTAMP, DTSTART, and DTEND in UTC', () {
+    test('formats DTSTAMP and DTSTART in UTC and omits DTEND', () {
       final localEvent = MarkdayEvent(
         title: 'Online assessment',
         date: DateTime(2026, 12, 18, 18, 30),
       );
       final expectedStartUtc = localEvent.date.toUtc();
-      final expectedEndUtc = expectedStartUtc.add(const Duration(hours: 1));
 
       String fmt(DateTime d) => '${d.year.toString().padLeft(4, '0')}'
           '${d.month.toString().padLeft(2, '0')}'
@@ -45,7 +57,37 @@ void main() {
 
       expect(lines, contains('DTSTAMP:20261215T075500Z'));
       expect(lines, contains('DTSTART:${fmt(expectedStartUtc)}'));
-      expect(lines, contains('DTEND:${fmt(expectedEndUtc)}'));
+      expect(ics.contains('DTEND:'), isFalse);
+    });
+
+    test('keeps UID deterministic across exports and list insertions', () {
+      final target = MarkdayEvent(
+        title: 'Acme Corp online assessment',
+        date: DateTime.utc(2026, 12, 16, 12, 30),
+        description: 'HackerRank link in email',
+      );
+      final otherBefore = MarkdayEvent(
+        title: 'Resume deadline',
+        date: DateTime.utc(2026, 12, 12, 18, 29),
+      );
+      final otherAfter = MarkdayEvent(
+        title: 'Hooli interviews',
+        date: DateTime.utc(2027, 1, 10, 4, 0),
+      );
+
+      final firstExport = eventsToIcs(
+        [target],
+        now: DateTime.utc(2026, 12, 15, 8, 0),
+      );
+      final secondExport = eventsToIcs(
+        [otherBefore, target, otherAfter],
+        now: DateTime.utc(2026, 12, 16, 9, 30),
+      );
+
+      expect(
+        _extractUid(secondExport, target.title),
+        equals(_extractUid(firstExport, target.title)),
+      );
     });
 
     test('escapes backslashes, commas, semicolons, and line breaks', () {

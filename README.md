@@ -33,6 +33,12 @@ MarkdayCalendar(
 )
 ```
 
+Export events as an RFC 5545 `.ics` string:
+
+```dart
+final ics = eventsToIcs(events);
+```
+
 Requires Flutter 3.24 or newer.
 
 ## Contributing

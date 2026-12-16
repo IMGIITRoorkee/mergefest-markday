@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'markday_event.dart';
 
+/// Serializes [events] into an RFC 5545 compliant iCalendar (`.ics`) string.
 String eventsToIcs(
   List<MarkdayEvent> events, {
   DateTime? now,
@@ -16,16 +17,13 @@ String eventsToIcs(
     'METHOD:PUBLISH',
   ];
 
-  for (var i = 0; i < events.length; i++) {
-    final event = events[i];
+  for (final event in events) {
     final startUtc = event.date.toUtc();
-    final endUtc = startUtc.add(const Duration(hours: 1));
 
     lines.add('BEGIN:VEVENT');
-    lines.add(_foldLine('UID:${_buildUid(event, i)}'));
+    lines.add(_foldLine('UID:${_buildUid(event)}'));
     lines.add('DTSTAMP:${_formatUtc(stamp)}');
     lines.add('DTSTART:${_formatUtc(startUtc)}');
-    lines.add('DTEND:${_formatUtc(endUtc)}');
     lines.add(_foldLine('SUMMARY:${_escapeText(event.title)}'));
 
     final description = event.description;
@@ -40,15 +38,25 @@ String eventsToIcs(
   return '${lines.join('\r\n')}\r\n';
 }
 
-String _buildUid(MarkdayEvent event, int index) {
-  final start = _formatUtc(event.date.toUtc());
-  final hash = Object.hash(
-    event.title,
-    event.date.toUtc().millisecondsSinceEpoch,
-    event.description,
-    index,
-  ).toUnsigned(32).toRadixString(16);
-  return '$start-$index-$hash@markday.imgiitroorkee.in';
+String _buildUid(MarkdayEvent event) {
+  final startUtc = event.date.toUtc();
+  final start = _formatUtc(startUtc);
+  final payload =
+      '${event.title}\x00${startUtc.millisecondsSinceEpoch}\x00${event.description ?? ''}';
+  final h1 = _fnv1a32(payload, 0x811c9dc5);
+  final h2 = _fnv1a32(payload, 0x01000193);
+  final hex =
+      '${h1.toRadixString(16).padLeft(8, '0')}${h2.toRadixString(16).padLeft(8, '0')}';
+  return '$start-$hex@markday.imgiitroorkee.in';
+}
+
+int _fnv1a32(String input, int offsetBasis) {
+  var hash = offsetBasis;
+  for (final byte in utf8.encode(input)) {
+    hash ^= byte;
+    hash = (hash * 0x01000193).toUnsigned(32);
+  }
+  return hash.toUnsigned(32);
 }
 
 String _formatUtc(DateTime utc) {
