@@ -48,47 +48,75 @@ class _ExamplePageState extends State<ExamplePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('markday example')),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              MarkdayCalendar(
-                events: _events,
-                isDayEnabled: (day) =>
-                    !_disableSundays || day.weekday != DateTime.sunday,
-                onDaySelected: (day, events) {
-                  setState(() {
-                    _selectedDay = day;
-                    _selectedEvents = events;
-                  });
-                },
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Disable Sundays'),
-                value: _disableSundays,
-                onChanged: (value) => setState(() {
-                  _disableSundays = value;
-                  // The calendar drops a selection that is now disabled, so
-                  // drop the details shown for it too.
-                  if (value && _selectedDay?.weekday == DateTime.sunday) {
-                    _selectedDay = null;
-                    _selectedEvents = [];
-                  }
-                }),
-              ),
-              const Divider(height: 32),
-              if (_selectedDay == null)
-                const Text('Tap a day to see its events.')
-              else
-                MarkdayDayEvents(day: _selectedDay!, events: _selectedEvents),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('markday example'),
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Calendar'),
+              Tab(text: 'Agenda'),
             ],
           ),
+        ),
+        body: TabBarView(
+          children: [
+            Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    MarkdayCalendar(
+                      events: _events,
+                      isDayEnabled: (day) =>
+                          !_disableSundays || day.weekday != DateTime.sunday,
+                      onDaySelected: (day, events) {
+                        setState(() {
+                          _selectedDay = day;
+                          _selectedEvents = events;
+                        });
+                      },
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Disable Sundays'),
+                      value: _disableSundays,
+                      onChanged: (value) => setState(() {
+                        _disableSundays = value;
+                        // The calendar drops a selection that is now disabled, so
+                        // drop the details shown for it too.
+                        if (value && _selectedDay?.weekday == DateTime.sunday) {
+                          _selectedDay = null;
+                          _selectedEvents = [];
+                        }
+                      }),
+                    ),
+                    const Divider(height: 32),
+                    if (_selectedDay == null)
+                      const Text('Tap a day to see its events.')
+                    else
+                      MarkdayDayEvents(
+                        day: _selectedDay!,
+                        events: _selectedEvents,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: MarkdayAgenda(
+                  events: _events,
+                  padding: const EdgeInsets.all(16),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

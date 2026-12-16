@@ -59,6 +59,28 @@ void main() {
     expect(find.byType(ListTile), findsNothing);
   });
 
+  testWidgets('sorts by time of day, not by when a series started',
+      (tester) async {
+    await tester.pumpWidget(
+      wrap(MarkdayDayEvents(
+        day: day,
+        events: [
+          MarkdayEvent(
+            title: 'Coding round',
+            date: DateTime(2026, 11, 1, 20),
+            recurrence: MarkdayRecurrence(frequency: MarkdayFrequency.daily),
+          ),
+          MarkdayEvent(title: 'OA', date: DateTime(2026, 12, 10, 9)),
+        ],
+      )),
+    );
+
+    expect(
+      tester.getTopLeft(find.text('OA')).dy,
+      lessThan(tester.getTopLeft(find.text('Coding round')).dy),
+    );
+  });
+
   testWidgets('shows the default empty state', (tester) async {
     await tester.pumpWidget(
       wrap(MarkdayDayEvents(day: day, events: const [])),
