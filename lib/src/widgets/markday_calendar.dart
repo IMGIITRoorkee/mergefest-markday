@@ -14,6 +14,8 @@ class MarkdayCalendar extends StatefulWidget {
     super.key,
     this.events = const [],
     this.initialMonth,
+    this.firstMonth,
+    this.lastMonth,
     this.controller,
     this.onDaySelected,
     this.isDayEnabled,
@@ -23,7 +25,21 @@ class MarkdayCalendar extends StatefulWidget {
   final List<MarkdayEvent> events;
 
   /// Defaults to the current month. Ignored when [controller] is provided.
+  /// If it is outside [firstMonth] and [lastMonth], the nearest month inside
+  /// them is shown instead.
   final DateTime? initialMonth;
+
+  /// The earliest month the user can move to. Only its month and year count.
+  /// There is no limit when it is null. A [controller] that shows an earlier
+  /// month is moved to this one. Days of earlier months that the grid shows
+  /// look disabled and can't be selected.
+  final DateTime? firstMonth;
+
+  /// The latest month the user can move to. Only its month and year count.
+  /// There is no limit when it is null. A [controller] that shows a later
+  /// month is moved to this one. Days of later months that the grid shows look
+  /// disabled and can't be selected.
+  final DateTime? lastMonth;
 
   /// Optional controller to read or update the visible month and selected day.
   final MarkdayController? controller;
@@ -58,11 +74,29 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   final FocusNode _gridFocusNode = FocusNode(debugLabel: 'MarkdayCalendarGrid');
   DateTime? _focusedDay;
   bool _hasGridFocus = false;
+  bool _showFocusRing = false;
 
   MarkdayController get _effectiveController =>
       widget.controller ?? _internalController!;
 
-  bool _isEnabled(DateTime day) => widget.isDayEnabled?.call(day) ?? true;
+  bool _isInVisibleMonth(DateTime day) {
+    final month = _effectiveController.month;
+    return day.year == month.year && day.month == month.month;
+  }
+
+  /// A day from a month outside [firstMonth] and [lastMonth] (the grid shows a
+  /// few) counts as disabled, so it can't be selected or reported.
+  bool _isEnabled(DateTime day) =>
+      _effectiveController.canShowMonth(day) &&
+      (widget.isDayEnabled?.call(day) ?? true);
+
+  bool _canShow(int offset) => _effectiveController
+      .canShowMonth(addMonths(_effectiveController.month, offset));
+
+  /// Hands the limits to the controller, which keeps itself inside them.
+  void _applyMonthLimits() {
+    _effectiveController.setMonthLimits(widget.firstMonth, widget.lastMonth);
+  }
 
   @override
   void initState() {
@@ -71,6 +105,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       _internalController =
           MarkdayController(initialMonth: widget.initialMonth);
     }
+    _applyMonthLimits();
     _effectiveController.addListener(_handleControllerChanged);
     _scheduleClearDisabledSelection();
   }
@@ -81,6 +116,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     if (oldWidget.controller != widget.controller) {
       final oldController = oldWidget.controller ?? _internalController!;
       oldController.removeListener(_handleControllerChanged);
+      oldController.setMonthLimits(null, null);
 
       if (widget.controller == null) {
         _internalController ??= MarkdayController(
@@ -95,6 +131,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       _effectiveController.addListener(_handleControllerChanged);
     }
 
+    _applyMonthLimits();
     _scheduleClearDisabledSelection();
   }
 
@@ -117,6 +154,8 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   @override
   void dispose() {
     _effectiveController.removeListener(_handleControllerChanged);
+    // A controller the parent owns outlives the calendar.
+    widget.controller?.setMonthLimits(null, null);
     _internalController?.dispose();
     _gridFocusNode.dispose();
     super.dispose();
@@ -124,7 +163,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
 
   void _handleControllerChanged() {
     setState(() {
-      if (_hasGridFocus && _focusedDay != null) {
+      if (_hasGridFocus && _showFocusRing && _focusedDay != null) {
         _focusedDay = _clampToMonth(_focusedDay!, _effectiveController.month);
       }
     });
@@ -156,6 +195,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   void _moveFocusTo(DateTime target) {
     final normalized = dateOnly(target);
     _focusedDay = normalized;
+    _showFocusRing = true;
     final targetMonth = firstOfMonth(normalized);
     if (_effectiveController.month != targetMonth) {
       _effectiveController.showMonth(targetMonth);
@@ -164,10 +204,22 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     }
   }
 
-  void _handleDayTap(DateTime day, List<MarkdayEvent> events) {
+  void _handleDayTap(
+    DateTime day,
+    List<MarkdayEvent> events, {
+    bool fromKeyboard = false,
+  }) {
     if (!_isEnabled(day)) return;
-    _gridFocusNode.requestFocus();
-    _focusedDay = dateOnly(day);
+    if (fromKeyboard) {
+      _gridFocusNode.requestFocus();
+      _focusedDay = dateOnly(day);
+      _showFocusRing = true;
+    } else {
+      setState(() {
+        _focusedDay = dateOnly(day);
+        _showFocusRing = false;
+      });
+    }
     _effectiveController.selectDay(day);
     widget.onDaySelected?.call(day, events);
   }
@@ -181,7 +233,9 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       return KeyEventResult.ignored;
     }
 
-    final current = _focusedDay ?? _initialFocusDay();
+    final current = (_focusedDay != null && _isInVisibleMonth(_focusedDay!))
+        ? _focusedDay!
+        : _initialFocusDay();
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final key = event.logicalKey;
 
@@ -227,7 +281,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.space) {
-      _handleDayTap(current, eventsOn(current));
+      _handleDayTap(current, eventsOn(current), fromKeyboard: true);
       return KeyEventResult.handled;
     }
 
@@ -246,7 +300,6 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     }
     List<MarkdayEvent> eventsOn(DateTime day) =>
         eventsByDay[dateOnly(day)] ?? const [];
-
     return FocusTraversalGroup(
       policy: WidgetOrderTraversalPolicy(),
       child: Column(
@@ -254,18 +307,22 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
         children: [
           MonthHeader(
             month: controller.month,
-            onPrevious: controller.previousMonth,
-            onNext: controller.nextMonth,
+            onPrevious: _canShow(-1) ? controller.previousMonth : null,
+            onNext: _canShow(1) ? controller.nextMonth : null,
           ),
           Focus(
             focusNode: _gridFocusNode,
+            autofocus: true,
             canRequestFocus: true,
             descendantsAreFocusable: false,
             onFocusChange: (hasFocus) {
               setState(() {
                 _hasGridFocus = hasFocus;
                 if (hasFocus) {
-                  _focusedDay ??= _initialFocusDay();
+                  _showFocusRing = true;
+                  if (_focusedDay == null || !_isInVisibleMonth(_focusedDay!)) {
+                    _focusedDay = _initialFocusDay();
+                  }
                 }
               });
             },
@@ -274,10 +331,12 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
               month: controller.month,
               today: DateTime.now(),
               selectedDay: controller.selectedDay,
-              focusedDay: _hasGridFocus ? _focusedDay : null,
+              focusedDay:
+                  (_hasGridFocus && _showFocusRing) ? _focusedDay : null,
               eventsOn: eventsOn,
               isDayEnabled: _isEnabled,
-              onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
+              onDayTap: (day) =>
+                  _handleDayTap(day, eventsOn(day), fromKeyboard: false),
               highlightWeekends: widget.highlightWeekends,
             ),
           ),

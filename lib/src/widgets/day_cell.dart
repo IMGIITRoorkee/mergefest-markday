@@ -1,5 +1,6 @@
-import '../markday_event.dart';
 import '../material.dart';
+
+import '../markday_event.dart';
 import 'event_markers.dart';
 
 class DayCell extends StatelessWidget {
@@ -52,20 +53,24 @@ class DayCell extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 36,
+            height: 36,
             padding: const EdgeInsets.all(2),
             decoration: isFocused
                 ? BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: colors.primary, width: 2),
+                    border: Border.all(color: colors.onSurface, width: 2),
                   )
                 : null,
             child: Container(
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isSelected ? colors.primary : null,
+                color: isSelected
+                    ? colors.primary
+                    : isFocused
+                        ? colors.primaryContainer.withAlpha(110)
+                        : null,
                 border: isToday && !isSelected
                     ? Border.all(color: colors.primary)
                     : null,

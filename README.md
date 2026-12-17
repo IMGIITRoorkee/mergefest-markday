@@ -51,6 +51,13 @@ Export events as an RFC 5545 `.ics` string:
 final ics = eventsToIcs(events);
 ```
 
+Or build an "Add to Google Calendar" / "Add to Outlook" link for a single event (defaults to 1 hour via `defaultEventDuration`):
+
+```dart
+final googleUri = googleCalendarLink(event);
+final outlookUri = outlookCalendarLink(event);
+```
+
 For a scrolling list of upcoming events grouped by day, use `MarkdayAgenda`:
 
 ```dart
