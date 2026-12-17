@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:markday/markday.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'add_event_dialog.dart';
 import 'ics_download.dart';
 import 'sample_events.dart';
 
@@ -42,8 +43,9 @@ class ExamplePage extends StatefulWidget {
 }
 
 class _ExamplePageState extends State<ExamplePage> {
-  final _events = sampleEvents(DateTime.now());
-  final _weekEvents = busyWeekEvents(DateTime.now());
+  var _events = sampleEvents(DateTime.now());
+  var _weekEvents = busyWeekEvents(DateTime.now());
+  MarkdayEvent? _lastAdded;
   late final MarkdayController _controller;
 
   bool _disableSundays = false;
@@ -118,6 +120,27 @@ class _ExamplePageState extends State<ExamplePage> {
     _controller.selectDay(nextDay);
   }
 
+  Future<void> _addEvent() async {
+    final event = await showDialog<MarkdayEvent>(
+      context: context,
+      builder: (context) => AddEventDialog(
+        initialDate: _controller.selectedDay ?? DateTime.now(),
+      ),
+    );
+    if (event == null || !mounted) return;
+
+    setState(() {
+      _events = [..._events, event];
+      _weekEvents = [..._weekEvents, event];
+      _lastAdded = event;
+    });
+
+    final day = DateTime(event.date.year, event.date.month, event.date.day);
+    if (!_disableSundays || day.weekday != DateTime.sunday) {
+      _controller.selectDay(day);
+    }
+  }
+
   void _exportIcs() {
     final ics = eventsToIcs(_events);
     downloadIcsFile('placement-events.ics', ics);
@@ -128,6 +151,11 @@ class _ExamplePageState extends State<ExamplePage> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
+        floatingActionButton: FloatingActionButton(
+          onPressed: _addEvent,
+          tooltip: 'Add event',
+          child: const Icon(Icons.add),
+        ),
         appBar: AppBar(
           title: const Text('markday example'),
           actions: [
@@ -187,14 +215,21 @@ class _ExamplePageState extends State<ExamplePage> {
   }
 
   Widget _buildWeek() {
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 960),
-        child: MarkdayWeekView(
-          events: _weekEvents,
-          onEventTap: (event, start) => _showDay(start, [event]),
-          onMoreTap: _showDay,
+    return Padding(
+      // Keeps the last hours clear of the add button.
+      padding: const EdgeInsets.only(bottom: 80),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: MarkdayWeekView(
+            // A new key makes it open at the week of the event just added.
+            key: ObjectKey(_lastAdded),
+            initialWeek: _lastAdded?.date,
+            events: _weekEvents,
+            onEventTap: (event, start) => _showDay(start, [event]),
+            onMoreTap: _showDay,
+          ),
         ),
       ),
     );
