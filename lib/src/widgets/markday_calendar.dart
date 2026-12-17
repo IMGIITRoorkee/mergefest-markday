@@ -165,6 +165,11 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     final controller = _effectiveController;
     final days = monthGridDays(controller.month);
     final eventsByDay = <DateTime, List<MarkdayEvent>>{};
+
+    final today = DateTime.now();
+    final canGoToToday = controller.month != firstOfMonth(today) &&
+        controller.canShowMonth(today);
+
     for (final event in widget.events) {
       for (final date in occurrencesBetween(event, days.first, days.last)) {
         eventsByDay.putIfAbsent(dateOnly(date), () => []).add(event);
@@ -180,6 +185,8 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           month: controller.month,
           onPrevious: _canShow(-1) ? controller.previousMonth : null,
           onNext: _canShow(1) ? controller.nextMonth : null,
+          onToday:
+              canGoToToday ? () => controller.showMonth(DateTime.now()) : null,
         ),
         MonthGrid(
           month: controller.month,
