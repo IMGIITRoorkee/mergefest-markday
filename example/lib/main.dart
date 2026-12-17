@@ -46,6 +46,10 @@ class _ExamplePageState extends State<ExamplePage> {
   late final MarkdayController _controller;
 
   bool _disableSundays = false;
+  bool _showEvents = true;
+
+  /// The sample events, or none when they're hidden in the settings drawer.
+  List<MarkdayEvent> get _visibleEvents => _showEvents ? _events : const [];
 
   @override
   void initState() {
@@ -65,7 +69,7 @@ class _ExamplePageState extends State<ExamplePage> {
 
   List<MarkdayEvent> _eventsFor(DateTime day) {
     final target = DateTime(day.year, day.month, day.day);
-    return _events
+    return _visibleEvents
         .where((e) => occurrencesBetween(e, target, target).isNotEmpty)
         .toList();
   }
@@ -74,7 +78,7 @@ class _ExamplePageState extends State<ExamplePage> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final horizon = DateTime(today.year + 1, today.month, today.day);
-    final upcomingDays = _events
+    final upcomingDays = _visibleEvents
         .expand((e) => occurrencesBetween(e, today, horizon))
         .map((d) => DateTime(d.year, d.month, d.day))
         .where((day) => !_disableSundays || day.weekday != DateTime.sunday)
@@ -96,7 +100,7 @@ class _ExamplePageState extends State<ExamplePage> {
   }
 
   void _exportIcs() {
-    final ics = eventsToIcs(_events);
+    final ics = eventsToIcs(_visibleEvents);
     downloadIcsFile('placement-events.ics', ics);
   }
 
@@ -118,12 +122,39 @@ class _ExamplePageState extends State<ExamplePage> {
                 label: const Text('Export .ics'),
               ),
             ),
+            Builder(
+              builder: (context) => IconButton(
+                icon: const Icon(Icons.settings),
+                tooltip: 'Settings',
+                onPressed: () => Scaffold.of(context).openEndDrawer(),
+              ),
+            ),
           ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Calendar'),
               Tab(text: 'Agenda'),
             ],
+          ),
+        ),
+        endDrawer: Drawer(
+          child: SafeArea(
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Text(
+                    'Settings',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                SwitchListTile(
+                  title: const Text('Show sample events'),
+                  value: _showEvents,
+                  onChanged: (value) => setState(() => _showEvents = value),
+                ),
+              ],
+            ),
           ),
         ),
         body: TabBarView(
@@ -151,7 +182,7 @@ class _ExamplePageState extends State<ExamplePage> {
                     ),
                     const SizedBox(height: 12),
                     MarkdayCalendar(
-                      events: _events,
+                      events: _visibleEvents,
                       controller: _controller,
                       isDayEnabled: (day) =>
                           !_disableSundays || day.weekday != DateTime.sunday,
@@ -183,7 +214,7 @@ class _ExamplePageState extends State<ExamplePage> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
                 child: MarkdayAgenda(
-                  events: _events,
+                  events: _visibleEvents,
                   padding: const EdgeInsets.all(16),
                   eventBuilder: (context, event, day) =>
                       _buildEventTile(context, event, day: day),
