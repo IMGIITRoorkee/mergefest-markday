@@ -1,4 +1,5 @@
 import '../date_utils.dart';
+import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
 import '../recurrence.dart';
@@ -11,19 +12,28 @@ class MarkdayCalendar extends StatefulWidget {
     super.key,
     this.events = const [],
     this.initialMonth,
+    this.controller,
     this.onDaySelected,
     this.isDayEnabled,
+    this.highlightWeekends = true,
   });
 
   final List<MarkdayEvent> events;
 
-  /// Defaults to the current month.
+  /// Defaults to the current month. Ignored when [controller] is provided.
   final DateTime? initialMonth;
+
+  /// Optional controller to read or update the visible month and selected day.
+  final MarkdayController? controller;
 
   /// Called with the tapped day and its events, as the objects in [events].
   ///
   /// A recurring event keeps the date its series started on, so use the day
   /// for the date of the occurrence.
+  ///
+  /// Not called when code changes the selection through [MarkdayController]
+  /// (such as [MarkdayController.selectDay] or [MarkdayController.clearSelection]),
+  /// so programmatic updates do not trigger user tap callbacks or feedback loops.
   final void Function(DateTime day, List<MarkdayEvent> events)? onDaySelected;
 
   /// Decides whether [day] can be selected. Disabled days look faded, ignore
@@ -32,38 +42,95 @@ class MarkdayCalendar extends StatefulWidget {
   /// not come back when the day is enabled again.
   final bool Function(DateTime day)? isDayEnabled;
 
+  /// Colours Saturday and Sunday, their numbers and their weekday labels,
+  /// with the theme's error colour. Selected days and days outside the
+  /// month keep their usual look.
+  final bool highlightWeekends;
+
   @override
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
 }
 
 class _MarkdayCalendarState extends State<MarkdayCalendar> {
-  late DateTime _month = firstOfMonth(widget.initialMonth ?? DateTime.now());
-  DateTime? _selectedDay;
+  MarkdayController? _internalController;
 
-  void _showMonth(int offset) {
-    setState(() => _month = addMonths(_month, offset));
-  }
+  MarkdayController get _effectiveController =>
+      widget.controller ?? _internalController!;
 
   bool _isEnabled(DateTime day) => widget.isDayEnabled?.call(day) ?? true;
 
   @override
-  void didUpdateWidget(MarkdayCalendar oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // Forget a selection that can no longer be made, for good. No setState
-    // needed: this runs just before build.
-    final selected = _selectedDay;
-    if (selected != null && !_isEnabled(selected)) _selectedDay = null;
+  void initState() {
+    super.initState();
+    if (widget.controller == null) {
+      _internalController =
+          MarkdayController(initialMonth: widget.initialMonth);
+    }
+    _effectiveController.addListener(_handleControllerChanged);
+    _scheduleClearDisabledSelection();
   }
 
-  void _selectDay(DateTime day, List<MarkdayEvent> events) {
+  @override
+  void didUpdateWidget(covariant MarkdayCalendar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      final oldController = oldWidget.controller ?? _internalController!;
+      oldController.removeListener(_handleControllerChanged);
+
+      if (widget.controller == null) {
+        _internalController ??= MarkdayController(
+          initialMonth: oldController.month,
+          initialSelectedDay: oldController.selectedDay,
+        );
+      } else {
+        _internalController?.dispose();
+        _internalController = null;
+      }
+
+      _effectiveController.addListener(_handleControllerChanged);
+    }
+
+    _scheduleClearDisabledSelection();
+  }
+
+  void _scheduleClearDisabledSelection() {
+    final selected = _effectiveController.selectedDay;
+    if (selected == null || _isEnabled(selected)) return;
+    if (widget.controller == null) {
+      _effectiveController.clearSelection();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final current = _effectiveController.selectedDay;
+      if (current != null && !_isEnabled(current)) {
+        _effectiveController.clearSelection();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _effectiveController.removeListener(_handleControllerChanged);
+    _internalController?.dispose();
+    super.dispose();
+  }
+
+  void _handleControllerChanged() {
+    setState(() {});
+    _scheduleClearDisabledSelection();
+  }
+
+  void _handleDayTap(DateTime day, List<MarkdayEvent> events) {
     if (!_isEnabled(day)) return;
-    setState(() => _selectedDay = day);
+    _effectiveController.selectDay(day);
     widget.onDaySelected?.call(day, events);
   }
 
   @override
   Widget build(BuildContext context) {
-    final days = monthGridDays(_month);
+    final controller = _effectiveController;
+    final days = monthGridDays(controller.month);
     final eventsByDay = <DateTime, List<MarkdayEvent>>{};
     for (final event in widget.events) {
       for (final date in occurrencesBetween(event, days.first, days.last)) {
@@ -77,17 +144,18 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       mainAxisSize: MainAxisSize.min,
       children: [
         MonthHeader(
-          month: _month,
-          onPrevious: () => _showMonth(-1),
-          onNext: () => _showMonth(1),
+          month: controller.month,
+          onPrevious: controller.previousMonth,
+          onNext: controller.nextMonth,
         ),
         MonthGrid(
-          month: _month,
+          month: controller.month,
           today: DateTime.now(),
-          selectedDay: _selectedDay,
+          selectedDay: controller.selectedDay,
           eventsOn: eventsOn,
           isDayEnabled: _isEnabled,
-          onDayTap: (day) => _selectDay(day, eventsOn(day)),
+          onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
+          highlightWeekends: widget.highlightWeekends,
         ),
       ],
     );
