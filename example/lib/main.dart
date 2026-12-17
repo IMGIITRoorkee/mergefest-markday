@@ -43,15 +43,16 @@ class ExamplePage extends StatefulWidget {
 }
 
 class _ExamplePageState extends State<ExamplePage> {
-  var _events = sampleEvents(DateTime.now());
+  final _sampleEvents = sampleEvents(DateTime.now());
+  var _addedEvents = <MarkdayEvent>[];
   late final MarkdayController _controller;
 
   bool _disableSundays = false;
   bool _showEvents = true;
 
   /// The sample events, or none when they're hidden in the settings drawer.
-  List<MarkdayEvent> get _visibleEvents => _showEvents ? _events : const [];
-
+  List<MarkdayEvent> get _visibleEvents =>
+      [if (_showEvents) ..._sampleEvents, ..._addedEvents];
   @override
   void initState() {
     super.initState();
@@ -109,7 +110,7 @@ class _ExamplePageState extends State<ExamplePage> {
     );
     if (event == null || !mounted) return;
 
-    setState(() => _events = [..._events, event]);
+    setState(() => _addedEvents = [..._addedEvents, event]);
 
     final day = DateTime(event.date.year, event.date.month, event.date.day);
     if (!_disableSundays || day.weekday != DateTime.sunday) {
