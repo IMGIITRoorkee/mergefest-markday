@@ -35,7 +35,7 @@ class EventMarkers extends StatelessWidget {
               ),
             if (extra > 0)
               Padding(
-                padding: const EdgeInsets.only(left: 2),
+                padding: const EdgeInsetsDirectional.only(start: 2),
                 // The text is taller than a dot, so let it spill into the
                 // spare space of the cell instead of growing the row.
                 child: SizedBox(
