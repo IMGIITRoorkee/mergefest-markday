@@ -29,12 +29,14 @@ class MarkdayCalendar extends StatefulWidget {
 
   /// The earliest month the user can move to. Only its month and year count.
   /// There is no limit when it is null. A [controller] that shows an earlier
-  /// month is moved to this one.
+  /// month is moved to this one. Days of earlier months that the grid shows
+  /// look disabled and can't be selected.
   final DateTime? firstMonth;
 
   /// The latest month the user can move to. Only its month and year count.
   /// There is no limit when it is null. A [controller] that shows a later
-  /// month is moved to this one.
+  /// month is moved to this one. Days of later months that the grid shows look
+  /// disabled and can't be selected.
   final DateTime? lastMonth;
 
   /// Optional controller to read or update the visible month and selected day.
@@ -69,7 +71,11 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   MarkdayController get _effectiveController =>
       widget.controller ?? _internalController!;
 
-  bool _isEnabled(DateTime day) => widget.isDayEnabled?.call(day) ?? true;
+  /// A day from a month outside [firstMonth] and [lastMonth] (the grid shows a
+  /// few) counts as disabled, so it can't be selected or reported.
+  bool _isEnabled(DateTime day) =>
+      _effectiveController.canShowMonth(day) &&
+      (widget.isDayEnabled?.call(day) ?? true);
 
   bool _canShow(int offset) => _effectiveController
       .canShowMonth(addMonths(_effectiveController.month, offset));

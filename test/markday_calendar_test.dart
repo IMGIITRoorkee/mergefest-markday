@@ -577,6 +577,67 @@ void main() {
       expect(enabled(tester, 'Previous'), isFalse);
     });
 
+    group('days shown from months outside the range', () {
+      // November 2026 starts on a Sunday, so its grid runs from Monday
+      // 26 October to Sunday 6 December.
+      testWidgets('can not be selected or reported before firstMonth',
+          (tester) async {
+        final controller = MarkdayController(initialMonth: DateTime(2026, 11));
+        addTearDown(controller.dispose);
+        final tapped = <DateTime>[];
+        await tester.pumpWidget(wrap(MarkdayCalendar(
+          controller: controller,
+          firstMonth: DateTime(2026, 11),
+          onDaySelected: (day, events) => tapped.add(day),
+        )));
+
+        // The first '28' is Wednesday 28 October, shown before the 1st.
+        await tester.tap(find.text('28').first);
+        await tester.pump();
+
+        expect(tapped, isEmpty);
+        expect(controller.selectedDay, isNull);
+        expect(find.text('November 2026'), findsOneWidget);
+      });
+
+      testWidgets('can not be selected or reported after lastMonth',
+          (tester) async {
+        final controller = MarkdayController(initialMonth: DateTime(2026, 11));
+        addTearDown(controller.dispose);
+        final tapped = <DateTime>[];
+        await tester.pumpWidget(wrap(MarkdayCalendar(
+          controller: controller,
+          lastMonth: DateTime(2026, 11),
+          onDaySelected: (day, events) => tapped.add(day),
+        )));
+
+        // The last '2' is Wednesday 2 December, shown after the 30th.
+        await tester.tap(find.text('2').last);
+        await tester.pump();
+
+        expect(tapped, isEmpty);
+        expect(controller.selectedDay, isNull);
+        expect(find.text('November 2026'), findsOneWidget);
+      });
+
+      testWidgets('can still be selected when their month is inside the range',
+          (tester) async {
+        final tapped = <DateTime>[];
+        await tester.pumpWidget(wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          firstMonth: DateTime(2026, 11),
+          onDaySelected: (day, events) => tapped.add(day),
+        )));
+
+        // The first '30' is Monday 30 November, shown before 1 December.
+        await tester.tap(find.text('30').first);
+        await tester.pump();
+
+        expect(tapped, [DateTime(2026, 11, 30)]);
+        expect(find.text('November 2026'), findsOneWidget);
+      });
+    });
+
     group('with a controller', () {
       late MarkdayController controller;
 
