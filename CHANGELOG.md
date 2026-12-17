@@ -13,3 +13,4 @@
 - `googleCalendarLink` and `outlookCalendarLink` build calendar links for an event.
 - `firstMonth` and `lastMonth` limit the months the user can move to.
 - `MarkdayWeekView` shows a week with hours, with overlapping events side by side.
+- Days with more than three events show "+N" after the dots.
