@@ -9,6 +9,7 @@ class MarkdayEvent {
     this.color,
     this.description,
     this.recurrence,
+    this.isAllDay = false,
   });
 
   final String title;
@@ -25,4 +26,10 @@ class MarkdayEvent {
 
   /// How the event repeats, or null if it happens once.
   final MarkdayRecurrence? recurrence;
+
+  /// Whether the event belongs to a date rather than a moment.
+  ///
+  /// Only the year, month and day of [date] are used, exactly as given, with
+  /// no time zone conversion, even if [date] is in UTC.
+  final bool isAllDay;
 }

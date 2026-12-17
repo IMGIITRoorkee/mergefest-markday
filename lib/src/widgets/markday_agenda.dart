@@ -21,6 +21,7 @@ class MarkdayAgenda extends StatelessWidget {
     this.eventBuilder,
     this.emptyState = const Text('No upcoming events.'),
     this.padding,
+    this.allDayLabel = 'All day',
   });
 
   final List<MarkdayEvent> events;
@@ -43,6 +44,9 @@ class MarkdayAgenda extends StatelessWidget {
   /// Padding around the scrolling list.
   final EdgeInsetsGeometry? padding;
 
+  /// Shown instead of a time on all-day events.
+  final String allDayLabel;
+
   @override
   Widget build(BuildContext context) {
     final start = dateOnly(startDate ?? DateTime.now());
@@ -64,6 +68,7 @@ class MarkdayAgenda extends StatelessWidget {
         return MarkdayDayEvents(
           day: day,
           events: grouped[day]!,
+          allDayLabel: allDayLabel,
           eventBuilder: eventBuilder == null
               ? null
               : (context, event) => eventBuilder!(context, event, day),

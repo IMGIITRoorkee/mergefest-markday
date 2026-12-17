@@ -15,6 +15,12 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
 
   return [
     MarkdayEvent(
+      title: 'Apply to Globex',
+      date: day(1),
+      color: deadlineColor,
+      isAllDay: true,
+    ),
+    MarkdayEvent(
       title: 'Acme Corp resume deadline',
       date: day(-3, 23, 59),
       color: deadlineColor,

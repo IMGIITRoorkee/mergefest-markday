@@ -2,7 +2,7 @@ import '../date_utils.dart';
 import '../markday_event.dart';
 import '../material.dart';
 
-/// The list of one day's events, by time of day.
+/// The list of one day's events: all-day ones first, then by time of day.
 class MarkdayDayEvents extends StatelessWidget {
   const MarkdayDayEvents({
     super.key,
@@ -10,6 +10,7 @@ class MarkdayDayEvents extends StatelessWidget {
     required this.events,
     this.eventBuilder,
     this.emptyState = const Text('Nothing on this day.'),
+    this.allDayLabel = 'All day',
   });
 
   final DateTime day;
@@ -23,12 +24,19 @@ class MarkdayDayEvents extends StatelessWidget {
   /// Shown when [events] is empty.
   final Widget emptyState;
 
+  /// Shown instead of a time on all-day events. Pass a translated string to
+  /// show it in the app's language.
+  final String allDayLabel;
+
   @override
   Widget build(BuildContext context) {
     final localizations = MaterialLocalizations.of(context);
     // Not by the full date, as a recurring event keeps the date it started on.
-    final sorted = [...events]
-      ..sort((a, b) => compareTimeOfDay(a.date, b.date));
+    final sorted = [
+      ...events.where((event) => event.isAllDay),
+      ...events.where((event) => !event.isAllDay).toList()
+        ..sort((a, b) => compareTimeOfDay(a.date, b.date)),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -40,21 +48,25 @@ class MarkdayDayEvents extends StatelessWidget {
         if (sorted.isEmpty)
           Padding(padding: const EdgeInsets.only(top: 8), child: emptyState),
         for (final event in sorted)
-          eventBuilder?.call(context, event) ?? _EventTile(event: event),
+          eventBuilder?.call(context, event) ??
+              _EventTile(event: event, allDayLabel: allDayLabel),
       ],
     );
   }
 }
 
 class _EventTile extends StatelessWidget {
-  const _EventTile({required this.event});
+  const _EventTile({required this.event, required this.allDayLabel});
 
   final MarkdayEvent event;
+  final String allDayLabel;
 
   @override
   Widget build(BuildContext context) {
-    final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
+    final time = event.isAllDay
+        ? allDayLabel
+        : MaterialLocalizations.of(context)
+            .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
 
     return ListTile(
       contentPadding: EdgeInsets.zero,

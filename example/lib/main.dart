@@ -201,8 +201,10 @@ class _ExamplePageState extends State<ExamplePage> {
     MarkdayEvent event, {
     DateTime? day,
   }) {
-    final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
+    final time = event.isAllDay
+        ? 'All day'
+        : MaterialLocalizations.of(context)
+            .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
     final linkEvent = day == null || event.recurrence == null
         ? event
         : MarkdayEvent(
@@ -217,6 +219,7 @@ class _ExamplePageState extends State<ExamplePage> {
             ),
             color: event.color,
             description: event.description,
+            isAllDay: event.isAllDay,
           );
 
     return ListTile(
