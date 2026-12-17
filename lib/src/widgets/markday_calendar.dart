@@ -12,6 +12,8 @@ class MarkdayCalendar extends StatefulWidget {
     super.key,
     this.events = const [],
     this.initialMonth,
+    this.firstMonth,
+    this.lastMonth,
     this.controller,
     this.onDaySelected,
     this.isDayEnabled,
@@ -21,7 +23,21 @@ class MarkdayCalendar extends StatefulWidget {
   final List<MarkdayEvent> events;
 
   /// Defaults to the current month. Ignored when [controller] is provided.
+  /// If it is outside [firstMonth] and [lastMonth], the nearest month inside
+  /// them is shown instead.
   final DateTime? initialMonth;
+
+  /// The earliest month the user can move to. Only its month and year count.
+  /// There is no limit when it is null. A [controller] that shows an earlier
+  /// month is moved to this one. Days of earlier months that the grid shows
+  /// look disabled and can't be selected.
+  final DateTime? firstMonth;
+
+  /// The latest month the user can move to. Only its month and year count.
+  /// There is no limit when it is null. A [controller] that shows a later
+  /// month is moved to this one. Days of later months that the grid shows look
+  /// disabled and can't be selected.
+  final DateTime? lastMonth;
 
   /// Optional controller to read or update the visible month and selected day.
   final MarkdayController? controller;
@@ -57,7 +73,19 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   MarkdayController get _effectiveController =>
       widget.controller ?? _internalController!;
 
-  bool _isEnabled(DateTime day) => widget.isDayEnabled?.call(day) ?? true;
+  /// A day from a month outside [firstMonth] and [lastMonth] (the grid shows a
+  /// few) counts as disabled, so it can't be selected or reported.
+  bool _isEnabled(DateTime day) =>
+      _effectiveController.canShowMonth(day) &&
+      (widget.isDayEnabled?.call(day) ?? true);
+
+  bool _canShow(int offset) => _effectiveController
+      .canShowMonth(addMonths(_effectiveController.month, offset));
+
+  /// Hands the limits to the controller, which keeps itself inside them.
+  void _applyMonthLimits() {
+    _effectiveController.setMonthLimits(widget.firstMonth, widget.lastMonth);
+  }
 
   @override
   void initState() {
@@ -66,6 +94,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       _internalController =
           MarkdayController(initialMonth: widget.initialMonth);
     }
+    _applyMonthLimits();
     _effectiveController.addListener(_handleControllerChanged);
     _scheduleClearDisabledSelection();
   }
@@ -76,6 +105,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     if (oldWidget.controller != widget.controller) {
       final oldController = oldWidget.controller ?? _internalController!;
       oldController.removeListener(_handleControllerChanged);
+      oldController.setMonthLimits(null, null);
 
       if (widget.controller == null) {
         _internalController ??= MarkdayController(
@@ -90,6 +120,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       _effectiveController.addListener(_handleControllerChanged);
     }
 
+    _applyMonthLimits();
     _scheduleClearDisabledSelection();
   }
 
@@ -112,6 +143,8 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   @override
   void dispose() {
     _effectiveController.removeListener(_handleControllerChanged);
+    // A controller the parent owns outlives the calendar.
+    widget.controller?.setMonthLimits(null, null);
     _internalController?.dispose();
     super.dispose();
   }
@@ -142,8 +175,8 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       children: [
         MonthHeader(
           month: controller.month,
-          onPrevious: controller.previousMonth,
-          onNext: controller.nextMonth,
+          onPrevious: _canShow(-1) ? controller.previousMonth : null,
+          onNext: _canShow(1) ? controller.nextMonth : null,
         ),
         MonthGrid(
           month: controller.month,
