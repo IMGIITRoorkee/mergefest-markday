@@ -15,6 +15,7 @@ class MarkdayCalendar extends StatefulWidget {
     this.controller,
     this.onDaySelected,
     this.isDayEnabled,
+    this.dimPastDays = false,
   });
 
   final List<MarkdayEvent> events;
@@ -40,6 +41,11 @@ class MarkdayCalendar extends StatefulWidget {
   /// If the selected day becomes disabled, the selection is cleared and does
   /// not come back when the day is enabled again.
   final bool Function(DateTime day)? isDayEnabled;
+
+  /// Fades the number and event dots of days before today. Off by default.
+  ///
+  /// Past days can still be tapped, and today and later days look the same.
+  final bool dimPastDays;
 
   @override
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
@@ -148,6 +154,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           selectedDay: controller.selectedDay,
           eventsOn: eventsOn,
           isDayEnabled: _isEnabled,
+          dimPastDays: widget.dimPastDays,
           onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
         ),
       ],
