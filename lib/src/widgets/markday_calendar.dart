@@ -16,6 +16,7 @@ class MarkdayCalendar extends StatefulWidget {
     this.onDaySelected,
     this.isDayEnabled,
     this.highlightWeekends = true,
+    this.firstDayOfWeek = DateTime.monday,
   });
 
   final List<MarkdayEvent> events;
@@ -46,6 +47,10 @@ class MarkdayCalendar extends StatefulWidget {
   /// with the theme's error colour. Selected days and days outside the
   /// month keep their usual look.
   final bool highlightWeekends;
+
+  /// The day each week starts on, from [DateTime.monday] to
+  /// [DateTime.sunday]. Defaults to Monday.
+  final int firstDayOfWeek;
 
   @override
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
@@ -130,7 +135,10 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   @override
   Widget build(BuildContext context) {
     final controller = _effectiveController;
-    final days = monthGridDays(controller.month);
+    final days = monthGridDays(
+      controller.month,
+      firstDayOfWeek: widget.firstDayOfWeek,
+    );
     final eventsByDay = <DateTime, List<MarkdayEvent>>{};
     for (final event in widget.events) {
       for (final date in occurrencesBetween(event, days.first, days.last)) {
@@ -156,6 +164,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           isDayEnabled: _isEnabled,
           onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
           highlightWeekends: widget.highlightWeekends,
+          firstDayOfWeek: widget.firstDayOfWeek,
         ),
       ],
     );
