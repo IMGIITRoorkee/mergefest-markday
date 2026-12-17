@@ -68,6 +68,26 @@ void main() {
       expect(find.text('+3'), findsOneWidget);
     });
 
+    testWidgets('tells a screen reader the total, not how many are extra',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(calendarWith({10: 4, 20: 6}));
+
+      // The dots are not read, so "+1" must not say "1 more events".
+      expect(find.bySemanticsLabel(RegExp(r'\b4 events\b')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'\b6 events\b')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('more events')), findsNothing);
+
+      // It is read together with the day number, as "10" then "4 events".
+      final label = tester
+          .getSemantics(find.bySemanticsLabel(RegExp(r'\b4 events\b')))
+          .label;
+      expect(label, contains('10'));
+      expect(label, contains('4 events'));
+
+      semantics.dispose();
+    });
+
     testWidgets('shows no count when every event has a dot', (tester) async {
       await tester.pumpWidget(calendarWith({5: 1, 10: 3}));
 
