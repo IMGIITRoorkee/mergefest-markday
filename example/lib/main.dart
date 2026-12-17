@@ -153,6 +153,13 @@ class _ExamplePageState extends State<ExamplePage> {
                   value: _showEvents,
                   onChanged: (value) => setState(() => _showEvents = value),
                 ),
+                SwitchListTile(
+                  title: const Text('Disable Sundays'),
+                  value: _disableSundays,
+                  onChanged: (value) => setState(() {
+                    _disableSundays = value;
+                  }),
+                ),
               ],
             ),
           ),
@@ -186,14 +193,6 @@ class _ExamplePageState extends State<ExamplePage> {
                       controller: _controller,
                       isDayEnabled: (day) =>
                           !_disableSundays || day.weekday != DateTime.sunday,
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Disable Sundays'),
-                      value: _disableSundays,
-                      onChanged: (value) => setState(() {
-                        _disableSundays = value;
-                      }),
                     ),
                     const Divider(height: 32),
                     if (selectedDay == null)
