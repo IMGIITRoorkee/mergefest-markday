@@ -1,0 +1,156 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:markday/markday.dart';
+
+void main() {
+  group('googleCalendarLink', () {
+    test('builds a UTC link with the default 1-hour duration', () {
+      final event = MarkdayEvent(
+        title: 'Online assessment',
+        date: DateTime.utc(2026, 12, 18, 12, 30),
+        description: '90 minutes, 3 coding questions',
+      );
+
+      final uri = googleCalendarLink(event);
+
+      expect(uri.scheme, 'https');
+      expect(uri.host, 'calendar.google.com');
+      expect(uri.path, '/calendar/render');
+      expect(uri.queryParameters, {
+        'action': 'TEMPLATE',
+        'text': 'Online assessment',
+        'dates': '20261218T123000Z/20261218T133000Z',
+        'details': '90 minutes, 3 coding questions',
+      });
+    });
+
+    test('converts local DateTime to UTC and supports custom duration', () {
+      final localDate = DateTime(2026, 12, 18, 18, 0);
+      final expectedStart = localDate.toUtc();
+      final expectedEnd = localDate.add(const Duration(minutes: 90)).toUtc();
+      String fmt(DateTime d) => '${d.year.toString().padLeft(4, '0')}'
+          '${d.month.toString().padLeft(2, '0')}'
+          '${d.day.toString().padLeft(2, '0')}'
+          'T${d.hour.toString().padLeft(2, '0')}'
+          '${d.minute.toString().padLeft(2, '0')}'
+          '${d.second.toString().padLeft(2, '0')}Z';
+
+      final event = MarkdayEvent(title: 'OA', date: localDate);
+      final uri = googleCalendarLink(
+        event,
+        duration: const Duration(minutes: 90),
+      );
+
+      expect(uri.queryParameters['dates'],
+          '${fmt(expectedStart)}/${fmt(expectedEnd)}');
+      expect(uri.queryParameters.containsKey('details'), isFalse);
+    });
+
+    test('encodes special characters in title and description', () {
+      final event = MarkdayEvent(
+        title: 'R&D Test #1: C++ & Python = 100%?',
+        date: DateTime.utc(2026, 12, 18, 10),
+        description: 'Room L-1 / Hall A\nBring ID + pen & "laptop"',
+      );
+
+      final uri = googleCalendarLink(event);
+
+      expect(uri.queryParameters['text'], event.title);
+      expect(uri.queryParameters['details'], event.description);
+      expect(uri.query, contains('%26'));
+      expect(uri.query, contains('%3D'));
+      expect(uri.query, contains('%23'));
+      expect(uri.query, contains('%2B'));
+      expect(uri.query, contains('%25'));
+      expect(uri.query, contains('%3F'));
+    });
+
+    test('omits details when description is empty', () {
+      final event = MarkdayEvent(
+        title: 'Pre-placement talk',
+        date: DateTime.utc(2026, 12, 18, 16),
+        description: '',
+      );
+
+      final uri = googleCalendarLink(event);
+
+      expect(uri.queryParameters.containsKey('details'), isFalse);
+    });
+  });
+
+  group('outlookCalendarLink', () {
+    test('builds a UTC deeplink with the default 1-hour duration', () {
+      final event = MarkdayEvent(
+        title: 'Globex interviews',
+        date: DateTime.utc(2026, 12, 20, 9, 15),
+        description: 'Shortlist out the evening before',
+      );
+
+      final uri = outlookCalendarLink(event);
+
+      expect(uri.scheme, 'https');
+      expect(uri.host, 'outlook.live.com');
+      expect(uri.path, '/calendar/0/deeplink/compose');
+      expect(uri.queryParameters, {
+        'path': '/calendar/action/compose',
+        'rru': 'addevent',
+        'subject': 'Globex interviews',
+        'startdt': '2026-12-20T09:15:00Z',
+        'enddt': '2026-12-20T10:15:00Z',
+        'body': 'Shortlist out the evening before',
+      });
+    });
+
+    test('converts local DateTime to UTC and omits null description', () {
+      final localDate = DateTime(2026, 12, 20, 14, 0);
+      final expectedStart = localDate.toUtc();
+      final expectedEnd = localDate.add(const Duration(hours: 2)).toUtc();
+      String fmt(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
+          '${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}T'
+          '${d.hour.toString().padLeft(2, '0')}:'
+          '${d.minute.toString().padLeft(2, '0')}:'
+          '${d.second.toString().padLeft(2, '0')}Z';
+
+      final event = MarkdayEvent(title: 'Interview', date: localDate);
+      final uri =
+          outlookCalendarLink(event, duration: const Duration(hours: 2));
+
+      expect(uri.queryParameters['startdt'], fmt(expectedStart));
+      expect(uri.queryParameters['enddt'], fmt(expectedEnd));
+      expect(uri.queryParameters.containsKey('body'), isFalse);
+    });
+
+    test('encodes special characters in subject and body', () {
+      final event = MarkdayEvent(
+        title: 'QA & DevOps: 100% + Bonus?',
+        date: DateTime.utc(2026, 12, 20, 10),
+        description: 'Link: https://example.com/a?x=1&y=2#top',
+      );
+
+      final uri = outlookCalendarLink(event);
+
+      expect(uri.queryParameters['subject'], event.title);
+      expect(uri.queryParameters['body'], event.description);
+      expect(uri.query, contains('%20'));
+      expect(uri.query, isNot(contains('+')));
+      expect(uri.query, contains('%26'));
+      expect(uri.query, contains('%3D'));
+      expect(uri.query, contains('%2B'));
+      expect(uri.query, contains('%25'));
+      expect(uri.query, contains('%3F'));
+      expect(uri.query, contains('%23'));
+    });
+
+    test('omits body when description is empty', () {
+      final event = MarkdayEvent(
+        title: 'Pre-placement talk',
+        date: DateTime.utc(2026, 12, 20, 16),
+        description: '',
+      );
+
+      final uri = outlookCalendarLink(event);
+
+      expect(uri.queryParameters.containsKey('body'), isFalse);
+    });
+  });
+}

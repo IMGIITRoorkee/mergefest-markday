@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:markday/markday.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'ics_download.dart';
 import 'sample_events.dart';
@@ -209,6 +210,8 @@ class _ExamplePageState extends State<ExamplePage> {
                       MarkdayDayEvents(
                         day: selectedDay,
                         events: _eventsFor(selectedDay),
+                        eventBuilder: (context, event) =>
+                            _buildEventTile(context, event, day: selectedDay),
                       ),
                   ],
                 ),
@@ -221,11 +224,65 @@ class _ExamplePageState extends State<ExamplePage> {
                 child: MarkdayAgenda(
                   events: _events,
                   padding: const EdgeInsets.all(16),
+                  eventBuilder: (context, event, day) =>
+                      _buildEventTile(context, event, day: day),
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildEventTile(
+    BuildContext context,
+    MarkdayEvent event, {
+    DateTime? day,
+  }) {
+    final time = MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
+    final linkEvent = day == null || event.recurrence == null
+        ? event
+        : MarkdayEvent(
+            title: event.title,
+            date: (event.date.isUtc ? DateTime.utc : DateTime.new)(
+              day.year,
+              day.month,
+              day.day,
+              event.date.hour,
+              event.date.minute,
+              event.date.second,
+            ),
+            color: event.color,
+            description: event.description,
+          );
+
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: CircleAvatar(
+        radius: 6,
+        backgroundColor: event.color ?? Theme.of(context).colorScheme.primary,
+      ),
+      title: Text(event.title),
+      subtitle: Text(
+        [time, if (event.description != null) event.description!].join(' · '),
+      ),
+      trailing: PopupMenuButton<Uri>(
+        tooltip: 'Add to calendar',
+        icon: const Icon(Icons.event_available),
+        onSelected: (uri) =>
+            launchUrl(uri, mode: LaunchMode.externalApplication),
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            value: googleCalendarLink(linkEvent),
+            child: const Text('Add to Google Calendar'),
+          ),
+          PopupMenuItem(
+            value: outlookCalendarLink(linkEvent),
+            child: const Text('Add to Outlook'),
+          ),
+        ],
       ),
     );
   }
