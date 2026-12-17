@@ -103,7 +103,8 @@ class _AddEventDialogState extends State<AddEventDialog> {
                 onTap: _pickTime,
               ),
               DropdownButtonFormField<EventType>(
-                initialValue: _type,
+                // ignore: deprecated_member_use
+                value: _type,
                 decoration: const InputDecoration(labelText: 'Type'),
                 items: [
                   for (final type in EventType.values)
