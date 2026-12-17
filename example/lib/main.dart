@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:markday/markday.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -46,6 +49,7 @@ class _ExamplePageState extends State<ExamplePage> {
   late final MarkdayController _controller;
 
   bool _disableSundays = false;
+  MarkdayMarkerStyle _markerStyle = MarkdayMarkerStyle.dots;
 
   @override
   void initState() {
@@ -135,24 +139,67 @@ class _ExamplePageState extends State<ExamplePage> {
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        FilledButton.tonal(
-                          onPressed: _jumpToNextUpcomingEvent,
-                          child: const Text('Next upcoming event'),
-                        ),
-                        if (selectedDay != null)
-                          OutlinedButton(
-                            onPressed: _controller.clearSelection,
-                            child: const Text('Clear selection'),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        const buttonStyle = ButtonStyle(
+                          padding: WidgetStatePropertyAll(
+                            EdgeInsets.symmetric(horizontal: 12),
                           ),
-                      ],
+                          visualDensity: VisualDensity.compact,
+                        );
+                        return FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: _MidpointToolbarRow(
+                            minWidth: constraints.maxWidth,
+                            minGap: 8,
+                            children: [
+                              FilledButton.tonal(
+                                style: buttonStyle,
+                                onPressed: _jumpToNextUpcomingEvent,
+                                child: const Text('Next upcoming event'),
+                              ),
+                              if (selectedDay != null)
+                                OutlinedButton(
+                                  style: buttonStyle,
+                                  onPressed: _controller.clearSelection,
+                                  child: const Text('Clear selection'),
+                                ),
+                              SegmentedButton<MarkdayMarkerStyle>(
+                                showSelectedIcon: false,
+                                style: const ButtonStyle(
+                                  padding: WidgetStatePropertyAll(
+                                    EdgeInsets.symmetric(horizontal: 10),
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                segments: const [
+                                  ButtonSegment(
+                                    value: MarkdayMarkerStyle.dots,
+                                    label: Text('Dots'),
+                                  ),
+                                  ButtonSegment(
+                                    value: MarkdayMarkerStyle.bar,
+                                    label: Text('Bar'),
+                                  ),
+                                ],
+                                selected: {_markerStyle},
+                                onSelectionChanged: (selection) => setState(() {
+                                  _markerStyle = selection.first;
+                                }),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 12),
                     MarkdayCalendar(
                       events: _events,
                       controller: _controller,
+                      markerStyle: _markerStyle,
                       isDayEnabled: (day) =>
                           !_disableSundays || day.weekday != DateTime.sunday,
                     ),
@@ -246,5 +293,137 @@ class _ExamplePageState extends State<ExamplePage> {
         ],
       ),
     );
+  }
+}
+
+class _MidpointToolbarRow extends MultiChildRenderObjectWidget {
+  const _MidpointToolbarRow({
+    required this.minWidth,
+    required this.minGap,
+    required super.children,
+  });
+
+  final double minWidth;
+  final double minGap;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    return _RenderMidpointToolbarRow(minWidth: minWidth, minGap: minGap);
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderMidpointToolbarRow renderObject,
+  ) {
+    renderObject
+      ..minWidth = minWidth
+      ..minGap = minGap;
+  }
+}
+
+class _ToolbarParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderMidpointToolbarRow extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _ToolbarParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _ToolbarParentData> {
+  _RenderMidpointToolbarRow({
+    required double minWidth,
+    required double minGap,
+  })  : _minWidth = minWidth,
+        _minGap = minGap;
+
+  double _minWidth;
+  double get minWidth => _minWidth;
+  set minWidth(double value) {
+    if (_minWidth == value) return;
+    _minWidth = value;
+    markNeedsLayout();
+  }
+
+  double _minGap;
+  double get minGap => _minGap;
+  set minGap(double value) {
+    if (_minGap == value) return;
+    _minGap = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _ToolbarParentData) {
+      child.parentData = _ToolbarParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final children = <RenderBox>[];
+    var child = firstChild;
+    while (child != null) {
+      child.layout(const BoxConstraints(), parentUsesSize: true);
+      children.add(child);
+      child = childAfter(child);
+    }
+
+    if (children.isEmpty) {
+      size = constraints.constrain(Size(_minWidth, 0));
+      return;
+    }
+
+    final maxHeight =
+        children.fold<double>(0, (h, c) => math.max(h, c.size.height));
+    final left = children.first;
+    final right = children.last;
+
+    final double width;
+    if (children.length == 3) {
+      final mid = children[1];
+      final reqLeft = 1.5 * left.size.width +
+          0.5 * right.size.width +
+          mid.size.width +
+          2 * _minGap;
+      final reqRight = 0.5 * left.size.width +
+          1.5 * right.size.width +
+          mid.size.width +
+          2 * _minGap;
+      width = math.max(_minWidth, math.max(reqLeft, reqRight));
+
+      final leftCenter = left.size.width / 2;
+      final rightCenter = width - right.size.width / 2;
+      final midCenter = (leftCenter + rightCenter) / 2;
+      (mid.parentData as _ToolbarParentData).offset = Offset(
+        midCenter - mid.size.width / 2,
+        (maxHeight - mid.size.height) / 2,
+      );
+    } else if (children.length == 2) {
+      width = math.max(_minWidth, left.size.width + _minGap + right.size.width);
+    } else {
+      width = math.max(_minWidth, left.size.width);
+    }
+
+    (left.parentData as _ToolbarParentData).offset = Offset(
+      0,
+      (maxHeight - left.size.height) / 2,
+    );
+    if (children.length >= 2) {
+      (right.parentData as _ToolbarParentData).offset = Offset(
+        width - right.size.width,
+        (maxHeight - right.size.height) / 2,
+      );
+    }
+
+    size = constraints.constrain(Size(width, maxHeight));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    defaultPaint(context, offset);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    return defaultHitTestChildren(result, position: position);
   }
 }

@@ -768,6 +768,208 @@ void main() {
       });
     });
   });
+
+  group('markerStyle', () {
+    Finder barOn(String day) => find.descendant(
+          of: find.widgetWithText(DayCell, day),
+          matching: find.byType(MarkerBar),
+        );
+
+    testWidgets('shows one solid rounded bar for a single event',
+        (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          markerStyle: MarkdayMarkerStyle.bar,
+          events: [
+            MarkdayEvent(title: 'OA', date: DateTime(2026, 12, 10)),
+            MarkdayEvent(
+              title: 'Test',
+              date: DateTime(2026, 12, 12),
+              color: Colors.orange,
+            ),
+          ],
+        )),
+      );
+
+      expect(find.byType(MarkerDot), findsNothing);
+      expect(find.byType(MarkerBar), findsNWidgets(2));
+      expect(barOn('11'), findsNothing);
+
+      final defaultBar = tester.widget<MarkerBar>(barOn('10'));
+      final primary = Theme.of(
+        tester.element(find.byType(MarkdayCalendar)),
+      ).colorScheme.primary;
+      expect(defaultBar.colors, [primary]);
+
+      expect(
+        find.descendant(
+          of: barOn('12'),
+          matching: find.byType(ColoredBox),
+        ),
+        findsNothing,
+      );
+      final container = tester.widget<Container>(
+        find.descendant(of: barOn('12'), matching: find.byType(Container)),
+      );
+      final decoration = container.decoration as BoxDecoration;
+      expect(decoration.color, Colors.orange);
+      expect(
+        decoration.borderRadius,
+        BorderRadius.circular(MarkerBar.height / 2),
+      );
+    });
+
+    testWidgets(
+        'splits the bar into up to three equal segments for multiple events',
+        (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          markerStyle: MarkdayMarkerStyle.bar,
+          events: [
+            MarkdayEvent(
+              title: 'Same 1',
+              date: DateTime(2026, 12, 8, 9),
+              color: Colors.orange,
+            ),
+            MarkdayEvent(
+              title: 'Same 2',
+              date: DateTime(2026, 12, 8, 14),
+              color: Colors.orange,
+            ),
+            MarkdayEvent(
+              title: 'OA',
+              date: DateTime(2026, 12, 10, 9),
+              color: Colors.red,
+            ),
+            MarkdayEvent(
+              title: 'Test',
+              date: DateTime(2026, 12, 10, 14),
+              color: Colors.blue,
+            ),
+            MarkdayEvent(
+              title: 'One',
+              date: DateTime(2026, 12, 20, 9),
+              color: Colors.red,
+            ),
+            MarkdayEvent(
+              title: 'Two',
+              date: DateTime(2026, 12, 20, 11),
+              color: Colors.green,
+            ),
+            MarkdayEvent(
+              title: 'Three',
+              date: DateTime(2026, 12, 20, 13),
+              color: Colors.blue,
+            ),
+            MarkdayEvent(
+              title: 'Four',
+              date: DateTime(2026, 12, 20, 15),
+              color: Colors.amber,
+            ),
+          ],
+        )),
+      );
+
+      final sameColorSegments = tester.widgetList<ColoredBox>(
+        find.descendant(of: barOn('8'), matching: find.byType(ColoredBox)),
+      );
+      expect(
+        sameColorSegments.map((b) => b.color),
+        [Colors.orange, Colors.orange],
+      );
+
+      final twoSegments = tester.widgetList<ColoredBox>(
+        find.descendant(of: barOn('10'), matching: find.byType(ColoredBox)),
+      );
+      expect(twoSegments.map((b) => b.color), [Colors.red, Colors.blue]);
+      final twoSegmentSizes = [
+        for (final box in find
+            .descendant(of: barOn('10'), matching: find.byType(ColoredBox))
+            .evaluate())
+          box.size!,
+      ];
+      expect(twoSegmentSizes[0].width, twoSegmentSizes[1].width);
+      expect(twoSegmentSizes[0].height, MarkerBar.height);
+      expect(twoSegmentSizes[1].height, MarkerBar.height);
+
+      final threeSegments = tester.widgetList<ColoredBox>(
+        find.descendant(of: barOn('20'), matching: find.byType(ColoredBox)),
+      );
+      expect(
+        threeSegments.map((b) => b.color),
+        [Colors.red, Colors.green, Colors.blue],
+      );
+      final threeSegmentSizes = [
+        for (final box in find
+            .descendant(of: barOn('20'), matching: find.byType(ColoredBox))
+            .evaluate())
+          box.size!,
+      ];
+      expect(threeSegmentSizes[0].width,
+          closeTo(threeSegmentSizes[1].width, 0.01));
+      expect(threeSegmentSizes[1].width,
+          closeTo(threeSegmentSizes[2].width, 0.01));
+      for (final size in threeSegmentSizes) {
+        expect(size.height, MarkerBar.height);
+      }
+    });
+
+    testWidgets('shows the bar on normal days, today and the selected day',
+        (tester) async {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final otherDay = DateTime(
+        today.year,
+        today.month,
+        today.day == 15 ? 16 : 15,
+      );
+      final normalDay = DateTime(
+        today.year,
+        today.month,
+        today.day == 10 || otherDay.day == 10 ? 11 : 10,
+      );
+
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: today,
+          markerStyle: MarkdayMarkerStyle.bar,
+          events: [
+            MarkdayEvent(title: 'Today event', date: today, color: Colors.red),
+            MarkdayEvent(
+              title: 'Selected event',
+              date: otherDay,
+              color: Colors.green,
+            ),
+            MarkdayEvent(
+              title: 'Normal event',
+              date: normalDay,
+              color: Colors.blue,
+            ),
+          ],
+        )),
+      );
+
+      // Select otherDay so today, selected, and normal days are all visible.
+      await tester.tap(find.descendant(
+        of: find.byWidgetPredicate(
+          (w) => w is DayCell && w.day == otherDay,
+        ),
+        matching: find.text('${otherDay.day}'),
+      ));
+      await tester.pump();
+
+      Finder barForDate(DateTime day) => find.descendant(
+            of: find.byWidgetPredicate((w) => w is DayCell && w.day == day),
+            matching: find.byType(MarkerBar),
+          );
+
+      expect(barForDate(today), findsOneWidget);
+      expect(barForDate(otherDay), findsOneWidget);
+      expect(barForDate(normalDay), findsOneWidget);
+    });
+  });
 }
 
 class _CompanyEvent extends MarkdayEvent {

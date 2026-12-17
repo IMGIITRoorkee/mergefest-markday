@@ -3,8 +3,11 @@ import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
 import '../recurrence.dart';
+import 'event_markers.dart';
 import 'month_grid.dart';
 import 'month_header.dart';
+
+export 'event_markers.dart' show MarkdayMarkerStyle;
 
 /// A month calendar that puts a dot under each day that has events.
 class MarkdayCalendar extends StatefulWidget {
@@ -18,6 +21,7 @@ class MarkdayCalendar extends StatefulWidget {
     this.onDaySelected,
     this.isDayEnabled,
     this.highlightWeekends = true,
+    this.markerStyle = MarkdayMarkerStyle.dots,
   });
 
   final List<MarkdayEvent> events;
@@ -62,6 +66,11 @@ class MarkdayCalendar extends StatefulWidget {
   /// with the theme's error colour. Selected days and days outside the
   /// month keep their usual look.
   final bool highlightWeekends;
+
+  /// How event markers are drawn under each day number.
+  ///
+  /// Defaults to [MarkdayMarkerStyle.dots].
+  final MarkdayMarkerStyle markerStyle;
 
   @override
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
@@ -189,6 +198,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           isDayEnabled: _isEnabled,
           onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
           highlightWeekends: widget.highlightWeekends,
+          markerStyle: widget.markerStyle,
         ),
       ],
     );

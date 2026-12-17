@@ -2,6 +2,7 @@ import '../date_utils.dart';
 import '../markday_event.dart';
 import '../material.dart';
 import 'day_cell.dart';
+import 'event_markers.dart';
 
 class MonthGrid extends StatelessWidget {
   const MonthGrid({
@@ -13,6 +14,7 @@ class MonthGrid extends StatelessWidget {
     required this.isDayEnabled,
     required this.onDayTap,
     required this.highlightWeekends,
+    this.markerStyle = MarkdayMarkerStyle.dots,
   });
 
   final DateTime month;
@@ -22,6 +24,7 @@ class MonthGrid extends StatelessWidget {
   final bool Function(DateTime day) isDayEnabled;
   final ValueChanged<DateTime> onDayTap;
   final bool highlightWeekends;
+  final MarkdayMarkerStyle markerStyle;
 
   static const double rowHeight = 52;
 
@@ -51,6 +54,7 @@ class MonthGrid extends StatelessWidget {
                       isEnabled: isDayEnabled(day),
                       isSelected: isSameDay(day, selectedDay),
                       onTap: () => onDayTap(day),
+                      markerStyle: markerStyle,
                       isWeekend: highlightWeekends &&
                           (day.weekday == DateTime.saturday ||
                               day.weekday == DateTime.sunday),

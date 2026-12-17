@@ -13,6 +13,7 @@ class DayCell extends StatelessWidget {
     required this.isSelected,
     required this.isWeekend,
     required this.onTap,
+    this.markerStyle = MarkdayMarkerStyle.dots,
   });
 
   final DateTime day;
@@ -23,6 +24,7 @@ class DayCell extends StatelessWidget {
   final bool isSelected;
   final bool isWeekend;
   final VoidCallback onTap;
+  final MarkdayMarkerStyle markerStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +67,7 @@ class DayCell extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          EventMarkers(events: events),
+          EventMarkers(events: events, markerStyle: markerStyle),
         ],
       ),
     );
