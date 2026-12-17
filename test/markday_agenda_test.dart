@@ -141,7 +141,7 @@ void main() {
       wrap(MarkdayAgenda(
         events: events,
         startDate: DateTime(2026, 12, 10),
-        eventBuilder: (context, event) => SizedBox(
+        eventBuilder: (context, event, day) => SizedBox(
           height: 60,
           child: Text('Custom: ${event.title}'),
         ),
@@ -191,5 +191,35 @@ void main() {
       tester.getTopLeft(find.text('Weekly test').first).dy,
       lessThan(tester.getTopLeft(find.text('Afternoon OA')).dy),
     );
+  });
+
+  testWidgets('passes each occurrence day to eventBuilder for recurring events',
+      (tester) async {
+    final builtDays = <DateTime>[];
+    final events = [
+      MarkdayEvent(
+        title: 'Algorithms class test',
+        date: DateTime(2026, 12, 3, 9),
+        recurrence: MarkdayRecurrence(
+          frequency: MarkdayFrequency.weekly,
+          count: 3, // Dec 3, Dec 10, Dec 17
+        ),
+      ),
+    ];
+
+    await tester.pumpWidget(
+      wrap(MarkdayAgenda(
+        events: events,
+        startDate: DateTime(2026, 12, 10),
+        eventBuilder: (context, event, day) {
+          builtDays.add(day);
+          return Text('${event.title} (${day.year}-${day.month}-${day.day})');
+        },
+      )),
+    );
+
+    expect(builtDays, [DateTime(2026, 12, 10), DateTime(2026, 12, 17)]);
+    expect(find.text('Algorithms class test (2026-12-10)'), findsOneWidget);
+    expect(find.text('Algorithms class test (2026-12-17)'), findsOneWidget);
   });
 }
