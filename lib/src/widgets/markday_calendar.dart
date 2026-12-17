@@ -58,7 +58,9 @@ class MarkdayCalendar extends StatefulWidget {
   /// not come back when the day is enabled again.
   final bool Function(DateTime day)? isDayEnabled;
 
-  /// Whether Saturdays and Sundays are coloured differently. On by default.
+  /// Colours Saturday and Sunday, their numbers and their weekday labels,
+  /// with the theme's error colour. Selected days and days outside the
+  /// month keep their usual look.
   final bool highlightWeekends;
 
   @override
@@ -89,9 +91,8 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   void initState() {
     super.initState();
     if (widget.controller == null) {
-      _internalController = MarkdayController(
-        initialMonth: widget.initialMonth,
-      );
+      _internalController =
+          MarkdayController(initialMonth: widget.initialMonth);
     }
     _applyMonthLimits();
     _effectiveController.addListener(_handleControllerChanged);
