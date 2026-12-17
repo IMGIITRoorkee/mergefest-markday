@@ -10,4 +10,6 @@
 - `MarkdayAgenda` lists upcoming events grouped by day.
 - `MarkdayController` controls the visible month and selected day from code.
 - `highlightWeekends` colours Saturdays and Sundays, on by default.
+- `googleCalendarLink` and `outlookCalendarLink` build calendar links for an event.
+- `firstMonth` and `lastMonth` limit the months the user can move to.
 - Days with more than three events show "+N" after the dots.

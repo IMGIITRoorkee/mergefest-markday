@@ -32,8 +32,10 @@ class MarkdayAgenda extends StatelessWidget {
   /// of recurring events from [startDate].
   final DateTime? endDate;
 
-  /// Replaces the default row for each event.
-  final Widget Function(BuildContext context, MarkdayEvent event)? eventBuilder;
+  /// Replaces the default row for each event; [day] is the date of that
+  /// occurrence.
+  final Widget Function(BuildContext context, MarkdayEvent event, DateTime day)?
+      eventBuilder;
 
   /// Shown when there are no upcoming events from [startDate] onward.
   final Widget emptyState;
@@ -62,7 +64,9 @@ class MarkdayAgenda extends StatelessWidget {
         return MarkdayDayEvents(
           day: day,
           events: grouped[day]!,
-          eventBuilder: eventBuilder,
+          eventBuilder: eventBuilder == null
+              ? null
+              : (context, event) => eventBuilder!(context, event, day),
         );
       },
     );
