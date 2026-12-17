@@ -261,4 +261,75 @@ void main() {
     await tester.pump();
     expect(selected, DateTime(2026, 11, 1));
   });
+
+  testWidgets(
+      'keeps focus on the visible ring day at firstMonth, lastMonth, and Home edges',
+      (tester) async {
+    // Use June 2025 so DateTime.now() is outside firstMonth..lastMonth for Home.
+    final controller = MarkdayController(initialMonth: DateTime(2025, 6));
+    DateTime? selected;
+
+    await tester.pumpWidget(
+      wrap(
+        MarkdayCalendar(
+          controller: controller,
+          firstMonth: DateTime(2025, 6),
+          lastMonth: DateTime(2025, 6),
+          onDaySelected: (day, _) => selected = day,
+        ),
+      ),
+    );
+
+    // Select Jun 18, then move ring to Jun 17 -> Jun 10 -> Jun 3
+    await tester.tap(find.text('18'));
+    await tester.pump();
+    expect(selected, DateTime(2025, 6, 18));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+
+    // Blocked moves past firstMonth and Home keep focus on Jun 3 (not Jun 18)
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(selected, DateTime(2025, 6, 3));
+
+    // Subsequent navigation starts from Jun 3, not Jun 18
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(selected, DateTime(2025, 6, 10));
+
+    // Without a selected day, repeated Down/PageDown at lastMonth stays on Jun 30
+    controller.clearSelection();
+    selected = null;
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // Jun 17
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // Jun 24
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 25
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 26
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 27
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 28
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 29
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 30
+    await tester
+        .sendKeyEvent(LogicalKeyboardKey.arrowDown); // blocked at lastMonth
+    await tester
+        .sendKeyEvent(LogicalKeyboardKey.pageDown); // blocked at lastMonth
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // still Jun 30
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(selected, DateTime(2025, 6, 30));
+  });
 }

@@ -192,11 +192,18 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     return DateTime(targetMonth.year, targetMonth.month, clampedDay);
   }
 
-  void _moveFocusTo(DateTime target) {
+  void _moveFocusTo(DateTime target, DateTime current) {
     final normalized = dateOnly(target);
+    final targetMonth = firstOfMonth(normalized);
+    if (!_effectiveController.canShowMonth(targetMonth)) {
+      setState(() {
+        _focusedDay = current;
+        _showFocusRing = true;
+      });
+      return;
+    }
     _focusedDay = normalized;
     _showFocusRing = true;
-    final targetMonth = firstOfMonth(normalized);
     if (_effectiveController.month != targetMonth) {
       _effectiveController.showMonth(targetMonth);
     } else {
@@ -249,35 +256,43 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     if (key == LogicalKeyboardKey.arrowLeft) {
       _moveFocusTo(
         DateTime(current.year, current.month, current.day + (isRtl ? 1 : -1)),
+        current,
       );
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowRight) {
       _moveFocusTo(
         DateTime(current.year, current.month, current.day + (isRtl ? -1 : 1)),
+        current,
       );
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowUp) {
-      _moveFocusTo(DateTime(current.year, current.month, current.day - 7));
+      _moveFocusTo(
+        DateTime(current.year, current.month, current.day - 7),
+        current,
+      );
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowDown) {
-      _moveFocusTo(DateTime(current.year, current.month, current.day + 7));
+      _moveFocusTo(
+        DateTime(current.year, current.month, current.day + 7),
+        current,
+      );
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.pageUp) {
       final prevMonth = addMonths(_effectiveController.month, -1);
-      _moveFocusTo(_clampToMonth(current, prevMonth));
+      _moveFocusTo(_clampToMonth(current, prevMonth), current);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.pageDown) {
       final nextMonth = addMonths(_effectiveController.month, 1);
-      _moveFocusTo(_clampToMonth(current, nextMonth));
+      _moveFocusTo(_clampToMonth(current, nextMonth), current);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.home) {
-      _moveFocusTo(DateTime.now());
+      _moveFocusTo(DateTime.now(), current);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.space) {
