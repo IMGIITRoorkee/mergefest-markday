@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+
 import '../date_utils.dart';
 import '../markday_controller.dart';
 import '../markday_event.dart';
@@ -68,7 +70,23 @@ class MarkdayCalendar extends StatefulWidget {
 }
 
 class _MarkdayCalendarState extends State<MarkdayCalendar> {
+  /// How many months the pages reach on a side that has no limit.
+  static const _unlimitedMonths = 12000;
+  static const _slideDuration = Duration(milliseconds: 300);
+  static const _slideCurve = Curves.easeOutCubic;
+
   MarkdayController? _internalController;
+
+  /// One page per month, starting at [_firstPageMonth].
+  PageController? _pages;
+  late DateTime _firstPageMonth;
+  int? _pageCount;
+
+  /// More than zero while the calendar moves the pages itself, so that the
+  /// scroll ending is not taken as the user choosing a month.
+  int _movingPages = 0;
+
+  bool _reduceMotion = false;
 
   MarkdayController get _effectiveController =>
       widget.controller ?? _internalController!;
@@ -78,6 +96,96 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   bool _isEnabled(DateTime day) =>
       _effectiveController.canShowMonth(day) &&
       (widget.isDayEnabled?.call(day) ?? true);
+
+  int _pageOf(DateTime month) =>
+      (month.year - _firstPageMonth.year) * 12 +
+      month.month -
+      _firstPageMonth.month;
+
+  DateTime _monthOn(int page) => addMonths(_firstPageMonth, page);
+
+  static DateTime? _monthOrNull(DateTime? date) =>
+      date == null ? null : firstOfMonth(date);
+
+  /// Works out the months the pages cover from the limits, and starts the
+  /// pages on the controller's month.
+  void _resetPages() {
+    final first = _monthOrNull(widget.firstMonth);
+    final last = _monthOrNull(widget.lastMonth);
+    final month = _effectiveController.month;
+    _firstPageMonth = first ?? addMonths(last ?? month, -_unlimitedMonths);
+    _pageCount = last == null ? null : _pageOf(last) + 1;
+
+    final old = _pages;
+    _pages = PageController(initialPage: _pageOf(month));
+    // The old PageView lets go of it in the next build.
+    if (old != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+  }
+
+  /// Moves the pages to the controller's month: a slide to the next or
+  /// previous month, and a jump to the month beside a far one first, so it
+  /// doesn't slide through every month in between.
+  void _showControllerMonth() {
+    final pages = _pages!;
+    if (!pages.hasClients) return;
+    final target = _pageOf(_effectiveController.month);
+    if (target < 0 || (_pageCount != null && target >= _pageCount!)) {
+      _resetPages();
+      return;
+    }
+    final current = pages.page!;
+    if (current == target) return;
+
+    if (_reduceMotion) {
+      _movePages(() => pages.jumpToPage(target));
+      return;
+    }
+    if ((target - current).abs() > 1) {
+      _movePages(
+        () => pages.jumpToPage(target > current ? target - 1 : target + 1),
+      );
+    }
+    _movingPages++;
+    pages
+        .animateToPage(target, duration: _slideDuration, curve: _slideCurve)
+        .whenComplete(() => _movingPages--);
+  }
+
+  void _movePages(VoidCallback move) {
+    _movingPages++;
+    move();
+    _movingPages--;
+  }
+
+  /// When a swipe settles, tells the controller which month it landed on.
+  /// This happens once per swipe, and not at all if it settles back where it
+  /// started.
+  bool _handleScroll(ScrollNotification notification) {
+    final pages = _pages!;
+    if (notification is ScrollEndNotification &&
+        notification.depth == 0 &&
+        _movingPages == 0 &&
+        pages.hasClients) {
+      _effectiveController.showMonth(_monthOn(pages.page!.round()));
+    }
+    return false;
+  }
+
+  /// The height of the months on screen, blended while they slide, so that a
+  /// 6-week month grows in smoothly instead of pushing everything below it.
+  double _gridHeight() {
+    final pages = _pages!;
+    if (!pages.hasClients || !pages.position.haveDimensions) {
+      return MonthGrid.heightOf(_effectiveController.month);
+    }
+    final page = pages.page!;
+    final before = page.floor();
+    final from = MonthGrid.heightOf(_monthOn(before));
+    final to = MonthGrid.heightOf(_monthOn(before + 1));
+    return from + (to - from) * (page - before);
+  }
 
   bool _canShow(int offset) => _effectiveController
       .canShowMonth(addMonths(_effectiveController.month, offset));
@@ -95,6 +203,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           MarkdayController(initialMonth: widget.initialMonth);
     }
     _applyMonthLimits();
+    _resetPages();
     _effectiveController.addListener(_handleControllerChanged);
     _scheduleClearDisabledSelection();
   }
@@ -121,6 +230,11 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     }
 
     _applyMonthLimits();
+    if (oldWidget.controller != widget.controller ||
+        _monthOrNull(oldWidget.firstMonth) != _monthOrNull(widget.firstMonth) ||
+        _monthOrNull(oldWidget.lastMonth) != _monthOrNull(widget.lastMonth)) {
+      _resetPages();
+    }
     _scheduleClearDisabledSelection();
   }
 
@@ -146,11 +260,13 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     // A controller the parent owns outlives the calendar.
     widget.controller?.setMonthLimits(null, null);
     _internalController?.dispose();
+    _pages!.dispose();
     super.dispose();
   }
 
   void _handleControllerChanged() {
     setState(() {});
+    _showControllerMonth();
     _scheduleClearDisabledSelection();
   }
 
@@ -163,15 +279,8 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   @override
   Widget build(BuildContext context) {
     final controller = _effectiveController;
-    final days = monthGridDays(controller.month);
-    final eventsByDay = <DateTime, List<MarkdayEvent>>{};
-    for (final event in widget.events) {
-      for (final date in occurrencesBetween(event, days.first, days.last)) {
-        eventsByDay.putIfAbsent(dateOnly(date), () => []).add(event);
-      }
-    }
-    List<MarkdayEvent> eventsOn(DateTime day) =>
-        eventsByDay[dateOnly(day)] ?? const [];
+    _reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final scrollBehavior = ScrollConfiguration.of(context);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -181,16 +290,78 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           onPrevious: _canShow(-1) ? controller.previousMonth : null,
           onNext: _canShow(1) ? controller.nextMonth : null,
         ),
-        MonthGrid(
-          month: controller.month,
-          today: DateTime.now(),
-          selectedDay: controller.selectedDay,
-          eventsOn: eventsOn,
-          isDayEnabled: _isEnabled,
-          onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
-          highlightWeekends: widget.highlightWeekends,
+        WeekdayLabels(highlightWeekends: widget.highlightWeekends),
+        AnimatedBuilder(
+          animation: _pages!,
+          builder: (context, child) =>
+              SizedBox(height: _gridHeight(), child: child),
+          child: ScrollConfiguration(
+            // Let a mouse drag months on the web, as a finger does.
+            behavior: scrollBehavior.copyWith(
+              dragDevices: PointerDeviceKind.values.toSet(),
+            ),
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _handleScroll,
+              child: PageView.builder(
+                controller: _pages,
+                itemCount: _pageCount,
+                physics: _reduceMotion
+                    ? _SettleAtOncePhysics(
+                        parent: scrollBehavior.getScrollPhysics(context),
+                      )
+                    : null,
+                itemBuilder: (context, page) => _buildMonth(_monthOn(page)),
+              ),
+            ),
+          ),
         ),
       ],
     );
   }
+
+  Widget _buildMonth(DateTime month) {
+    final controller = _effectiveController;
+    final days = monthGridDays(month);
+    final eventsByDay = <DateTime, List<MarkdayEvent>>{};
+    for (final event in widget.events) {
+      for (final date in occurrencesBetween(event, days.first, days.last)) {
+        eventsByDay.putIfAbsent(dateOnly(date), () => []).add(event);
+      }
+    }
+    List<MarkdayEvent> eventsOn(DateTime day) =>
+        eventsByDay[dateOnly(day)] ?? const [];
+
+    // While months of different heights slide, the taller one runs past the
+    // bottom of the pages, which clip it.
+    return OverflowBox(
+      alignment: Alignment.topCenter,
+      minHeight: 0,
+      maxHeight: double.infinity,
+      child: MonthGrid(
+        month: month,
+        today: DateTime.now(),
+        selectedDay: controller.selectedDay,
+        eventsOn: eventsOn,
+        isDayEnabled: _isEnabled,
+        onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
+        highlightWeekends: widget.highlightWeekends,
+      ),
+    );
+  }
+}
+
+/// With reduce motion on, a swipe still follows the finger, but snaps onto a
+/// month as soon as it is let go instead of sliding there.
+class _SettleAtOncePhysics extends ScrollPhysics {
+  const _SettleAtOncePhysics({super.parent});
+
+  @override
+  _SettleAtOncePhysics applyTo(ScrollPhysics? ancestor) =>
+      _SettleAtOncePhysics(parent: buildParent(ancestor));
+
+  @override
+  SpringDescription get spring => SpringDescription.withDampingRatio(
+        mass: 1,
+        stiffness: 1e6,
+      );
 }

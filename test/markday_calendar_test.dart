@@ -115,11 +115,12 @@ void main() {
     expect(find.byType(MarkerDot), findsNWidgets(2));
 
     await tester.tap(find.byTooltip('Next month'));
-    await tester.pump();
+    // The months slide, so wait until only the new one shows.
+    await tester.pumpAndSettle();
     expect(find.byType(MarkerDot), findsOneWidget);
 
     await tester.tap(find.byTooltip('Next month'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byType(MarkerDot), findsNothing);
   });
 

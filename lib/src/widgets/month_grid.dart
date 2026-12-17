@@ -3,6 +3,8 @@ import '../markday_event.dart';
 import '../material.dart';
 import 'day_cell.dart';
 
+/// The weeks of one month, without the weekday labels, so that months can
+/// slide under labels that stay put.
 class MonthGrid extends StatelessWidget {
   const MonthGrid({
     super.key,
@@ -25,6 +27,10 @@ class MonthGrid extends StatelessWidget {
 
   static const double rowHeight = 52;
 
+  /// The height of the grid for [month], which has 4, 5 or 6 weeks.
+  static double heightOf(DateTime month) =>
+      monthGridDays(month).length ~/ 7 * rowHeight;
+
   @override
   Widget build(BuildContext context) {
     final days = monthGridDays(month);
@@ -35,7 +41,6 @@ class MonthGrid extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _WeekdayLabels(highlightWeekends: highlightWeekends),
         for (final week in weeks)
           SizedBox(
             height: rowHeight,
@@ -64,8 +69,9 @@ class MonthGrid extends StatelessWidget {
   }
 }
 
-class _WeekdayLabels extends StatelessWidget {
-  const _WeekdayLabels({required this.highlightWeekends});
+/// The narrow weekday names above the grid, Monday first.
+class WeekdayLabels extends StatelessWidget {
+  const WeekdayLabels({super.key, required this.highlightWeekends});
 
   final bool highlightWeekends;
 
