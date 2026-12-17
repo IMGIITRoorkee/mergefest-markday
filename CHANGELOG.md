@@ -10,3 +10,4 @@
 - `MarkdayAgenda` lists upcoming events grouped by day.
 - `MarkdayController` controls the visible month and selected day from code.
 - `highlightWeekends` colours Saturdays and Sundays, on by default.
+- `firstMonth` and `lastMonth` limit the months the user can move to.

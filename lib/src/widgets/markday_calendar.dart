@@ -12,6 +12,8 @@ class MarkdayCalendar extends StatefulWidget {
     super.key,
     this.events = const [],
     this.initialMonth,
+    this.firstMonth,
+    this.lastMonth,
     this.controller,
     this.onDaySelected,
     this.isDayEnabled,
@@ -21,7 +23,19 @@ class MarkdayCalendar extends StatefulWidget {
   final List<MarkdayEvent> events;
 
   /// Defaults to the current month. Ignored when [controller] is provided.
+  /// If it is outside [firstMonth] and [lastMonth], the nearest month inside
+  /// them is shown instead.
   final DateTime? initialMonth;
+
+  /// The earliest month the user can move to. Only its month and year count.
+  /// There is no limit when it is null. A [controller] that shows an earlier
+  /// month is moved to this one.
+  final DateTime? firstMonth;
+
+  /// The latest month the user can move to. Only its month and year count.
+  /// There is no limit when it is null. A [controller] that shows a later
+  /// month is moved to this one.
+  final DateTime? lastMonth;
 
   /// Optional controller to read or update the visible month and selected day.
   final MarkdayController? controller;
@@ -42,9 +56,7 @@ class MarkdayCalendar extends StatefulWidget {
   /// not come back when the day is enabled again.
   final bool Function(DateTime day)? isDayEnabled;
 
-  /// Colours Saturday and Sunday, their numbers and their weekday labels,
-  /// with the theme's error colour. Selected days and days outside the
-  /// month keep their usual look.
+  /// Whether Saturdays and Sundays are coloured differently. On by default.
   final bool highlightWeekends;
 
   @override
@@ -59,14 +71,52 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
 
   bool _isEnabled(DateTime day) => widget.isDayEnabled?.call(day) ?? true;
 
+  /// [month] moved to the nearest month inside [firstMonth] and [lastMonth].
+  DateTime _clamp(DateTime month) {
+    final first = widget.firstMonth;
+    final last = widget.lastMonth;
+    if (first != null && month.isBefore(firstOfMonth(first))) {
+      return firstOfMonth(first);
+    }
+    if (last != null && month.isAfter(firstOfMonth(last))) {
+      return firstOfMonth(last);
+    }
+    return month;
+  }
+
+  bool _canShow(int offset) {
+    final month = addMonths(_effectiveController.month, offset);
+    return isSameDay(month, _clamp(month));
+  }
+
+  /// Moves the controller back inside the limits, or both arrows would stay
+  /// disabled. Waits for the next frame for a controller the parent owns.
+  void _scheduleClampMonth() {
+    if (_effectiveController.month == _clamp(_effectiveController.month)) {
+      return;
+    }
+    if (widget.controller == null) {
+      _effectiveController.showMonth(_clamp(_effectiveController.month));
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _effectiveController.showMonth(_clamp(_effectiveController.month));
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     if (widget.controller == null) {
-      _internalController =
-          MarkdayController(initialMonth: widget.initialMonth);
+      _internalController = MarkdayController(
+        initialMonth: _clamp(
+          firstOfMonth(widget.initialMonth ?? DateTime.now()),
+        ),
+      );
     }
     _effectiveController.addListener(_handleControllerChanged);
+    _scheduleClampMonth();
     _scheduleClearDisabledSelection();
   }
 
@@ -90,6 +140,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       _effectiveController.addListener(_handleControllerChanged);
     }
 
+    _scheduleClampMonth();
     _scheduleClearDisabledSelection();
   }
 
@@ -118,6 +169,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
 
   void _handleControllerChanged() {
     setState(() {});
+    _scheduleClampMonth();
     _scheduleClearDisabledSelection();
   }
 
@@ -145,8 +197,8 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       children: [
         MonthHeader(
           month: controller.month,
-          onPrevious: controller.previousMonth,
-          onNext: controller.nextMonth,
+          onPrevious: _canShow(-1) ? controller.previousMonth : null,
+          onNext: _canShow(1) ? controller.nextMonth : null,
         ),
         MonthGrid(
           month: controller.month,
