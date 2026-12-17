@@ -44,6 +44,80 @@ void main() {
     expect(find.byType(MarkerDot), findsNWidgets(5));
   });
 
+  group('+N for extra events', () {
+    Widget calendarWith(Map<int, int> eventsPerDay) => wrap(
+          MarkdayCalendar(
+            initialMonth: DateTime(2026, 12),
+            events: [
+              for (final entry in eventsPerDay.entries)
+                for (var i = 0; i < entry.value; i++)
+                  MarkdayEvent(
+                    title: 'Event $i',
+                    date: DateTime(2026, 12, entry.key, 9 + i),
+                  ),
+            ],
+          ),
+        );
+
+    testWidgets('shows how many events the dots leave out', (tester) async {
+      await tester.pumpWidget(calendarWith({10: 4, 20: 6}));
+
+      // Three dots on each day, and the rest as a count.
+      expect(find.byType(MarkerDot), findsNWidgets(6));
+      expect(find.text('+1'), findsOneWidget);
+      expect(find.text('+3'), findsOneWidget);
+    });
+
+    testWidgets('tells a screen reader the total, not how many are extra',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(calendarWith({10: 4, 20: 6}));
+
+      // The dots are not read, so "+1" must not say "1 more events".
+      expect(find.bySemanticsLabel(RegExp(r'\b4 events\b')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'\b6 events\b')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('more events')), findsNothing);
+
+      // It is read together with the day number, as "10" then "4 events".
+      final label = tester
+          .getSemantics(find.bySemanticsLabel(RegExp(r'\b4 events\b')))
+          .label;
+      expect(label, contains('10'));
+      expect(label, contains('4 events'));
+
+      semantics.dispose();
+    });
+
+    testWidgets('shows no count when every event has a dot', (tester) async {
+      await tester.pumpWidget(calendarWith({5: 1, 10: 3}));
+
+      expect(find.byType(MarkerDot), findsNWidgets(4));
+      expect(find.textContaining('+'), findsNothing);
+    });
+
+    testWidgets('keeps the markers the same height with a count',
+        (tester) async {
+      await tester.pumpWidget(calendarWith({10: 3, 20: 6}));
+
+      final heights = {
+        for (final box in tester.widgetList(find.byType(EventMarkers)))
+          tester.getSize(find.byWidget(box)).height,
+      };
+      expect(heights, {MarkerDot.size});
+    });
+
+    testWidgets('does not overflow in a narrow window', (tester) async {
+      tester.view.physicalSize = const Size(210, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(calendarWith({10: 12}));
+
+      expect(find.text('+9'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('tapping a day selects it and reports its events',
       (tester) async {
     DateTime? tappedDay;
