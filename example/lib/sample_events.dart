@@ -128,3 +128,112 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
     ),
   ];
 }
+
+/// A busy week around [today] for the week view, with end times.
+///
+/// Separate from [sampleEvents], as the drives there last for days, and would
+/// fill the whole height of each day.
+List<MarkdayEvent> busyWeekEvents(DateTime today) {
+  // Day 0 is Monday.
+  DateTime at(int day, int hour, [int minute = 0]) => DateTime(today.year,
+      today.month, today.day - (today.weekday - 1) + day, hour, minute);
+
+  return [
+    // Repeats, so it's in the weeks before and after too.
+    MarkdayEvent(
+      title: 'Aptitude practice',
+      date: at(-28, 8),
+      end: at(-28, 9),
+      color: testColor,
+      description: 'Every weekday',
+      recurrence: MarkdayRecurrence(
+        frequency: MarkdayFrequency.weekly,
+        weekdays: {1, 2, 3, 4, 5},
+      ),
+    ),
+    // Two that overlap.
+    MarkdayEvent(
+      title: 'Acme Corp online assessment',
+      date: at(0, 10),
+      end: at(0, 11, 30),
+      color: assessmentColor,
+    ),
+    MarkdayEvent(
+      title: 'Globex pre-placement talk',
+      date: at(0, 11),
+      end: at(0, 12, 30),
+      color: interviewColor,
+    ),
+    // A chain: the first and last don't overlap, but both overlap the middle.
+    MarkdayEvent(
+      title: 'Initech group discussion',
+      date: at(1, 10),
+      end: at(1, 11, 30),
+      color: interviewColor,
+    ),
+    MarkdayEvent(
+      title: 'Hooli coding round',
+      date: at(1, 11),
+      end: at(1, 13),
+      color: assessmentColor,
+    ),
+    MarkdayEvent(
+      title: 'Globex aptitude test',
+      date: at(1, 12),
+      end: at(1, 14),
+      color: testColor,
+    ),
+    // These touch, so they don't overlap.
+    MarkdayEvent(
+      title: 'Acme Corp interview 1',
+      date: at(2, 10),
+      end: at(2, 11),
+      color: interviewColor,
+    ),
+    MarkdayEvent(
+      title: 'Acme Corp interview 2',
+      date: at(2, 11),
+      end: at(2, 12),
+      color: assessmentColor,
+    ),
+    // Five minutes long, with another right after it.
+    MarkdayEvent(
+      title: 'Collect ID card',
+      date: at(3, 10),
+      end: at(3, 10, 5),
+      color: deadlineColor,
+    ),
+    MarkdayEvent(
+      title: 'Umbrella Labs test',
+      date: at(3, 10, 5),
+      end: at(3, 11),
+      color: testColor,
+    ),
+    MarkdayEvent(
+      title: 'Overnight hackathon',
+      date: at(3, 20),
+      end: at(4, 6),
+      color: const Color(0xFF00796B),
+    ),
+    // Four at once.
+    for (final (i, company)
+        in ['Acme Corp', 'Globex', 'Initech', 'Hooli'].indexed)
+      MarkdayEvent(
+        title: '$company interviews',
+        date: at(4, 10, i * 15),
+        end: at(4, 12, i * 15),
+        color: [interviewColor, assessmentColor, testColor, deadlineColor][i],
+      ),
+    // No end.
+    MarkdayEvent(
+      title: 'Initech resume deadline',
+      date: at(5, 12),
+      color: deadlineColor,
+    ),
+    MarkdayEvent(
+      title: 'Hooli resume deadline',
+      date: at(6, 23, 59),
+      color: deadlineColor,
+    ),
+  ];
+}

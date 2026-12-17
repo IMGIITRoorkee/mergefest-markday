@@ -79,6 +79,29 @@ MarkdayAgenda(
 )
 ```
 
+For a week with the hours down the side, use `MarkdayWeekView`:
+
+```dart
+Expanded(
+  child: MarkdayWeekView(
+    events: events,
+    initialWeek: DateTime(2026, 12, 18), // any date in the week; defaults to this week
+    hourHeight: 48,
+    onEventTap: (event, start) {
+      // start is when the tapped occurrence starts
+    },
+    onMoreTap: (day, events) {
+      // a "+2" was tapped: show all the day's events
+    },
+  ),
+)
+```
+
+- It scrolls through the day by itself, so give it a bounded height, as with `Expanded` here. Inside another scrolling list it is 480 pixels tall (`MarkdayWeekView.defaultHeight`).
+- It opens about an hour before now if today is in the week, and at 8 in the morning if not.
+- Each event runs from its `date` to its `end`. One without an `end`, or shorter than 15 minutes, is drawn as 15 minutes.
+- Events that overlap sit side by side. If a day is too narrow for all of them, as on a phone, the rest become a "+N" block.
+
 To repeat an event, give it a `recurrence`:
 
 ```dart
