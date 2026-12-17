@@ -279,6 +279,49 @@ void main() {
     expect(errorMessage, findsOneWidget);
   });
 
+  testWidgets('retry loads the failed month again and keeps the others',
+      (tester) async {
+    final server = FakeServer();
+    final controller = MarkdayController(initialMonth: DateTime(2026, 12));
+    await tester.pumpWidget(wrap(MarkdayCalendar(
+      controller: controller,
+      eventLoader: server.load,
+    )));
+    server.requests.single.answer
+        .complete([event('OA', DateTime(2026, 12, 10))]);
+    controller.nextMonth();
+    await tester.pump();
+    server.forGrid(januaryGrid).answer.completeError(Exception('offline'));
+    await tester.pump();
+
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    server.requests.last.answer.complete(const []);
+    controller.previousMonth();
+    await tester.pump();
+
+    expect(server.requests.map((request) => request.firstDay),
+        [decemberGrid, januaryGrid, januaryGrid]);
+    expect(dots, findsOneWidget);
+  });
+
+  testWidgets('retryEvents does nothing unless the month failed',
+      (tester) async {
+    final server = FakeServer();
+    final controller = MarkdayController(initialMonth: DateTime(2026, 12));
+    await tester.pumpWidget(wrap(MarkdayCalendar(
+      controller: controller,
+      eventLoader: server.load,
+    )));
+
+    controller.retryEvents();
+    server.requests.single.answer.complete(const []);
+    await tester.pump();
+    controller.retryEvents();
+
+    expect(server.requests, hasLength(1));
+  });
+
   testWidgets('can show its own error widget', (tester) async {
     final server = FakeServer();
     await tester.pumpWidget(wrap(MarkdayCalendar(

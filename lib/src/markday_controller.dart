@@ -70,6 +70,14 @@ class MarkdayController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Loads [month] again if its load failed, keeping the other months. The
+  /// calendar's retry button calls this.
+  void retryEvents() {
+    if (_eventLoader == null || _loads.errorFor(_month) == null) return;
+    _load();
+    notifyListeners();
+  }
+
   /// Starts loading [month] unless it is loaded or loading already. A month
   /// whose load failed is tried again. Returns whether it started.
   bool _load() {

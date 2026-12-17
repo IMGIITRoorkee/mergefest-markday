@@ -193,8 +193,8 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     final error = controller.eventsError;
     if (error != null) {
       return widget.loadErrorBuilder
-              ?.call(context, error, controller.reloadEvents) ??
-          _LoadError(onRetry: controller.reloadEvents);
+              ?.call(context, error, controller.retryEvents) ??
+          _LoadError(onRetry: controller.retryEvents);
     }
     return SizedBox(
       height: 4,
