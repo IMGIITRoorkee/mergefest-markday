@@ -71,38 +71,12 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
 
   bool _isEnabled(DateTime day) => widget.isDayEnabled?.call(day) ?? true;
 
-  /// [month] moved to the nearest month inside [firstMonth] and [lastMonth].
-  DateTime _clamp(DateTime month) {
-    final first = widget.firstMonth;
-    final last = widget.lastMonth;
-    if (first != null && month.isBefore(firstOfMonth(first))) {
-      return firstOfMonth(first);
-    }
-    if (last != null && month.isAfter(firstOfMonth(last))) {
-      return firstOfMonth(last);
-    }
-    return month;
-  }
+  bool _canShow(int offset) => _effectiveController
+      .canShowMonth(addMonths(_effectiveController.month, offset));
 
-  bool _canShow(int offset) {
-    final month = addMonths(_effectiveController.month, offset);
-    return isSameDay(month, _clamp(month));
-  }
-
-  /// Moves the controller back inside the limits, or both arrows would stay
-  /// disabled. Waits for the next frame for a controller the parent owns.
-  void _scheduleClampMonth() {
-    if (_effectiveController.month == _clamp(_effectiveController.month)) {
-      return;
-    }
-    if (widget.controller == null) {
-      _effectiveController.showMonth(_clamp(_effectiveController.month));
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _effectiveController.showMonth(_clamp(_effectiveController.month));
-    });
+  /// Hands the limits to the controller, which keeps itself inside them.
+  void _applyMonthLimits() {
+    _effectiveController.setMonthLimits(widget.firstMonth, widget.lastMonth);
   }
 
   @override
@@ -110,13 +84,11 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     super.initState();
     if (widget.controller == null) {
       _internalController = MarkdayController(
-        initialMonth: _clamp(
-          firstOfMonth(widget.initialMonth ?? DateTime.now()),
-        ),
+        initialMonth: widget.initialMonth,
       );
     }
+    _applyMonthLimits();
     _effectiveController.addListener(_handleControllerChanged);
-    _scheduleClampMonth();
     _scheduleClearDisabledSelection();
   }
 
@@ -126,6 +98,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     if (oldWidget.controller != widget.controller) {
       final oldController = oldWidget.controller ?? _internalController!;
       oldController.removeListener(_handleControllerChanged);
+      oldController.setMonthLimits(null, null);
 
       if (widget.controller == null) {
         _internalController ??= MarkdayController(
@@ -140,7 +113,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       _effectiveController.addListener(_handleControllerChanged);
     }
 
-    _scheduleClampMonth();
+    _applyMonthLimits();
     _scheduleClearDisabledSelection();
   }
 
@@ -163,13 +136,14 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   @override
   void dispose() {
     _effectiveController.removeListener(_handleControllerChanged);
+    // A controller the parent owns outlives the calendar.
+    widget.controller?.setMonthLimits(null, null);
     _internalController?.dispose();
     super.dispose();
   }
 
   void _handleControllerChanged() {
     setState(() {});
-    _scheduleClampMonth();
     _scheduleClearDisabledSelection();
   }
 
