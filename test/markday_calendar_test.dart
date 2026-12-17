@@ -399,6 +399,376 @@ void main() {
     });
   });
 
+  testWidgets('colours weekend numbers and labels, unless turned off',
+      (tester) async {
+    Color? colorOf(Finder finder) => tester.widget<Text>(finder).style?.color;
+
+    await tester.pumpWidget(
+      wrap(MarkdayCalendar(initialMonth: DateTime(2026, 12))),
+    );
+    final colors = Theme.of(tester.element(find.text('12'))).colorScheme;
+
+    // 12 December is a Saturday, 13 a Sunday, 11 a Friday.
+    expect(colorOf(find.text('12')), colors.error);
+    expect(colorOf(find.text('13')), colors.error);
+    expect(colorOf(find.text('11')), colors.onSurface);
+    // Both S labels.
+    for (final label in tester.widgetList<Text>(find.text('S'))) {
+      expect(label.style?.color, colors.error);
+    }
+    // 3 January, a Sunday from the next month, stays faded.
+    expect(colorOf(find.text('3').last), colors.outline);
+
+    // A selected weekend day keeps the readable selected style.
+    await tester.tap(find.text('12'));
+    await tester.pump();
+    expect(colorOf(find.text('12')), colors.onPrimary);
+
+    await tester.pumpWidget(
+      wrap(MarkdayCalendar(
+        initialMonth: DateTime(2026, 12),
+        highlightWeekends: false,
+      )),
+    );
+    expect(colorOf(find.text('13')), colors.onSurface);
+  });
+
+  group('firstMonth and lastMonth', () {
+    // The tooltip is 'Next month' or 'Previous month'.
+    bool enabled(WidgetTester tester, String direction) =>
+        tester
+            .widget<IconButton>(find.ancestor(
+              of: find.byTooltip('$direction month'),
+              matching: find.byType(IconButton),
+            ))
+            .onPressed !=
+        null;
+
+    Widget limited({DateTime? initialMonth}) => wrap(MarkdayCalendar(
+          initialMonth: initialMonth ?? DateTime(2026, 12),
+          firstMonth: DateTime(2026, 11, 20),
+          lastMonth: DateTime(2027, 1, 5),
+        ));
+
+    testWidgets('stops at the first and last month', (tester) async {
+      await tester.pumpWidget(limited());
+
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pump();
+      expect(find.text('January 2027'), findsOneWidget);
+      expect(enabled(tester, 'Next'), isFalse);
+
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pump();
+      expect(find.text('January 2027'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pump();
+      expect(find.text('November 2026'), findsOneWidget);
+      expect(enabled(tester, 'Previous'), isFalse);
+
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pump();
+      expect(find.text('November 2026'), findsOneWidget);
+    });
+
+    testWidgets('keeps both arrows enabled inside the range', (tester) async {
+      await tester.pumpWidget(limited());
+
+      expect(enabled(tester, 'Previous'), isTrue);
+      expect(enabled(tester, 'Next'), isTrue);
+    });
+
+    testWidgets('has no limit when both are null', (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(initialMonth: DateTime(2026, 12))),
+      );
+
+      expect(enabled(tester, 'Previous'), isTrue);
+      expect(enabled(tester, 'Next'), isTrue);
+    });
+
+    testWidgets('works with only firstMonth', (tester) async {
+      await tester.pumpWidget(wrap(MarkdayCalendar(
+        initialMonth: DateTime(2026, 12),
+        firstMonth: DateTime(2026, 12),
+      )));
+
+      expect(enabled(tester, 'Previous'), isFalse);
+      expect(enabled(tester, 'Next'), isTrue);
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pump();
+      expect(find.text('February 2027'), findsOneWidget);
+    });
+
+    testWidgets('works with only lastMonth', (tester) async {
+      await tester.pumpWidget(wrap(MarkdayCalendar(
+        initialMonth: DateTime(2026, 12),
+        lastMonth: DateTime(2026, 12),
+      )));
+
+      expect(enabled(tester, 'Next'), isFalse);
+      expect(enabled(tester, 'Previous'), isTrue);
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pump();
+      expect(find.text('October 2026'), findsOneWidget);
+    });
+
+    testWidgets('starts inside the range when initialMonth is outside it',
+        (tester) async {
+      await tester.pumpWidget(limited(initialMonth: DateTime(2020, 5)));
+      expect(find.text('November 2026'), findsOneWidget);
+
+      await tester.pumpWidget(wrap(const SizedBox()));
+      await tester.pumpWidget(limited(initialMonth: DateTime(2030, 5)));
+      expect(find.text('January 2027'), findsOneWidget);
+    });
+
+    testWidgets('disables both arrows when the limits are one month',
+        (tester) async {
+      await tester.pumpWidget(wrap(MarkdayCalendar(
+        initialMonth: DateTime(2026, 12),
+        firstMonth: DateTime(2026, 12, 25),
+        lastMonth: DateTime(2026, 12, 1),
+      )));
+
+      expect(find.text('December 2026'), findsOneWidget);
+      expect(enabled(tester, 'Previous'), isFalse);
+      expect(enabled(tester, 'Next'), isFalse);
+    });
+
+    testWidgets('moves back inside limits that change', (tester) async {
+      await tester.pumpWidget(limited());
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pump();
+      expect(find.text('January 2027'), findsOneWidget);
+
+      await tester.pumpWidget(wrap(MarkdayCalendar(
+        initialMonth: DateTime(2026, 12),
+        firstMonth: DateTime(2026, 11),
+        lastMonth: DateTime(2026, 12),
+      )));
+
+      expect(find.text('December 2026'), findsOneWidget);
+      expect(enabled(tester, 'Previous'), isTrue);
+      expect(enabled(tester, 'Next'), isFalse);
+    });
+
+    testWidgets('allows moves across a year end and a leap day',
+        (tester) async {
+      await tester.pumpWidget(wrap(MarkdayCalendar(
+        initialMonth: DateTime(2028, 1, 31),
+        firstMonth: DateTime(2027, 12, 31),
+        lastMonth: DateTime(2028, 2, 29),
+      )));
+
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pump();
+      expect(find.text('February 2028'), findsOneWidget);
+      expect(enabled(tester, 'Next'), isFalse);
+
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pump();
+      expect(find.text('December 2027'), findsOneWidget);
+      expect(enabled(tester, 'Previous'), isFalse);
+    });
+
+    group('days shown from months outside the range', () {
+      // November 2026 starts on a Sunday, so its grid runs from Monday
+      // 26 October to Sunday 6 December.
+      testWidgets('can not be selected or reported before firstMonth',
+          (tester) async {
+        final controller = MarkdayController(initialMonth: DateTime(2026, 11));
+        addTearDown(controller.dispose);
+        final tapped = <DateTime>[];
+        await tester.pumpWidget(wrap(MarkdayCalendar(
+          controller: controller,
+          firstMonth: DateTime(2026, 11),
+          onDaySelected: (day, events) => tapped.add(day),
+        )));
+
+        // The first '28' is Wednesday 28 October, shown before the 1st.
+        await tester.tap(find.text('28').first);
+        await tester.pump();
+
+        expect(tapped, isEmpty);
+        expect(controller.selectedDay, isNull);
+        expect(find.text('November 2026'), findsOneWidget);
+      });
+
+      testWidgets('can not be selected or reported after lastMonth',
+          (tester) async {
+        final controller = MarkdayController(initialMonth: DateTime(2026, 11));
+        addTearDown(controller.dispose);
+        final tapped = <DateTime>[];
+        await tester.pumpWidget(wrap(MarkdayCalendar(
+          controller: controller,
+          lastMonth: DateTime(2026, 11),
+          onDaySelected: (day, events) => tapped.add(day),
+        )));
+
+        // The last '2' is Wednesday 2 December, shown after the 30th.
+        await tester.tap(find.text('2').last);
+        await tester.pump();
+
+        expect(tapped, isEmpty);
+        expect(controller.selectedDay, isNull);
+        expect(find.text('November 2026'), findsOneWidget);
+      });
+
+      testWidgets('can still be selected when their month is inside the range',
+          (tester) async {
+        final tapped = <DateTime>[];
+        await tester.pumpWidget(wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          firstMonth: DateTime(2026, 11),
+          onDaySelected: (day, events) => tapped.add(day),
+        )));
+
+        // The first '30' is Monday 30 November, shown before 1 December.
+        await tester.tap(find.text('30').first);
+        await tester.pump();
+
+        expect(tapped, [DateTime(2026, 11, 30)]);
+        expect(find.text('November 2026'), findsOneWidget);
+      });
+    });
+
+    group('with a controller', () {
+      late MarkdayController controller;
+
+      setUp(() {
+        controller = MarkdayController(initialMonth: DateTime(2026, 12));
+      });
+
+      tearDown(() => controller.dispose());
+
+      Widget controlled() => wrap(MarkdayCalendar(
+            controller: controller,
+            firstMonth: DateTime(2026, 11),
+            lastMonth: DateTime(2027, 1),
+          ));
+
+      testWidgets('showMonth after the last month stops at the last month',
+          (tester) async {
+        await tester.pumpWidget(controlled());
+
+        controller.showMonth(DateTime(2027, 6));
+        // The controller never holds a month outside the range.
+        expect(controller.month, DateTime(2027, 1));
+        // One frame is enough: June is never drawn.
+        await tester.pump();
+
+        expect(find.text('June 2027'), findsNothing);
+        expect(find.text('January 2027'), findsOneWidget);
+        expect(enabled(tester, 'Next'), isFalse);
+        expect(enabled(tester, 'Previous'), isTrue);
+      });
+
+      testWidgets('showMonth before the first month stops at the first month',
+          (tester) async {
+        await tester.pumpWidget(controlled());
+
+        controller.showMonth(DateTime(2020));
+        expect(controller.month, DateTime(2026, 11));
+        await tester.pump();
+
+        expect(find.text('November 2026'), findsOneWidget);
+        expect(enabled(tester, 'Previous'), isFalse);
+        expect(enabled(tester, 'Next'), isTrue);
+      });
+
+      testWidgets('nextMonth and previousMonth stay inside the range',
+          (tester) async {
+        await tester.pumpWidget(controlled());
+
+        controller.nextMonth();
+        controller.nextMonth();
+        controller.nextMonth();
+        expect(controller.month, DateTime(2027, 1));
+
+        controller.previousMonth();
+        controller.previousMonth();
+        controller.previousMonth();
+        controller.previousMonth();
+        expect(controller.month, DateTime(2026, 11));
+      });
+
+      testWidgets('does not tell listeners about a month outside the range',
+          (tester) async {
+        await tester.pumpWidget(controlled());
+        final months = <DateTime>[];
+        controller.addListener(() => months.add(controller.month));
+
+        controller.showMonth(DateTime(2027, 6));
+        controller.showMonth(DateTime(2027, 7));
+
+        expect(months, [DateTime(2027, 1)]);
+      });
+
+      testWidgets('moves a controller that starts outside the range',
+          (tester) async {
+        controller.dispose();
+        controller = MarkdayController(initialMonth: DateTime(2030, 5));
+        var notified = 0;
+        controller.addListener(() => notified++);
+
+        await tester.pumpWidget(controlled());
+
+        // Already inside the range in the first frame.
+        expect(find.text('January 2027'), findsOneWidget);
+        expect(controller.month, DateTime(2027, 1));
+        expect(enabled(tester, 'Next'), isFalse);
+        expect(enabled(tester, 'Previous'), isTrue);
+        // Listeners are told once the frame is done.
+        expect(notified, 1);
+      });
+
+      testWidgets('moves the controller when the limits change',
+          (tester) async {
+        await tester.pumpWidget(controlled());
+        controller.showMonth(DateTime(2027, 1));
+        await tester.pump();
+
+        await tester.pumpWidget(wrap(MarkdayCalendar(
+          controller: controller,
+          firstMonth: DateTime(2026, 11),
+          lastMonth: DateTime(2026, 12),
+        )));
+
+        expect(find.text('December 2026'), findsOneWidget);
+        expect(controller.month, DateTime(2026, 12));
+        expect(enabled(tester, 'Next'), isFalse);
+        expect(enabled(tester, 'Previous'), isTrue);
+      });
+
+      testWidgets('selectDay ignores a day outside the range', (tester) async {
+        await tester.pumpWidget(controlled());
+
+        controller.selectDay(DateTime(2027, 6, 10));
+        expect(controller.selectedDay, isNull);
+        expect(controller.month, DateTime(2026, 12));
+
+        controller.selectDay(DateTime(2027, 1, 10));
+        expect(controller.selectedDay, DateTime(2027, 1, 10));
+        expect(controller.month, DateTime(2027, 1));
+      });
+
+      testWidgets('is not limited once the calendar is gone', (tester) async {
+        await tester.pumpWidget(controlled());
+        await tester.pumpWidget(wrap(const SizedBox()));
+
+        controller.showMonth(DateTime(2030, 3));
+
+        expect(controller.month, DateTime(2030, 3));
+      });
+    });
+  });
+
   group('dimPastDays', () {
     // January 2020 is entirely in the past and January 2100 entirely in the
     // future, so these tests don't depend on today's date.
