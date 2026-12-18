@@ -51,7 +51,9 @@ class _ExamplePageState extends State<ExamplePage> {
   @override
   void initState() {
     super.initState();
-    _controller = MarkdayController()..addListener(_onControllerChanged);
+    // Start with today selected, so its events show on the first frame.
+    _controller = MarkdayController(initialSelectedDay: DateTime.now())
+      ..addListener(_onControllerChanged);
   }
 
   @override
