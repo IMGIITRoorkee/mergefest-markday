@@ -21,7 +21,12 @@ class MarkdayCalendar extends StatefulWidget {
     this.highlightWeekends = true,
     this.eventLoader,
     this.loadErrorBuilder,
-  });
+    this.firstDayOfWeek = DateTime.monday,
+  }) : assert(
+          firstDayOfWeek >= DateTime.monday &&
+              firstDayOfWeek <= DateTime.sunday,
+          'firstDayOfWeek must be from DateTime.monday (1) to DateTime.sunday (7)',
+        );
 
   /// Events the app already has. Shown with the events from [eventLoader] if
   /// there is one; an event in both shows once.
@@ -87,6 +92,10 @@ class MarkdayCalendar extends StatefulWidget {
   final Widget Function(BuildContext context, Object error, VoidCallback retry)?
       loadErrorBuilder;
 
+  /// The day each week starts on, from [DateTime.monday] to
+  /// [DateTime.sunday]. Defaults to Monday.
+  final int firstDayOfWeek;
+
   @override
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
 }
@@ -109,7 +118,10 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   /// Hands the limits to the controller, which keeps itself inside them.
   void _applyMonthLimits() {
     _effectiveController.setMonthLimits(widget.firstMonth, widget.lastMonth);
-    _effectiveController.setEventLoader(widget.eventLoader);
+    _effectiveController.setEventLoader(
+      widget.eventLoader,
+      firstDayOfWeek: widget.firstDayOfWeek,
+    );
   }
 
   @override
@@ -207,7 +219,10 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   @override
   Widget build(BuildContext context) {
     final controller = _effectiveController;
-    final days = monthGridDays(controller.month);
+    final days = monthGridDays(
+      controller.month,
+      firstDayOfWeek: widget.firstDayOfWeek,
+    );
     final eventsByDay = <DateTime, List<MarkdayEvent>>{};
     final shown = widget.eventLoader == null
         ? widget.events
@@ -237,6 +252,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           isDayEnabled: _isEnabled,
           onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
           highlightWeekends: widget.highlightWeekends,
+          firstDayOfWeek: widget.firstDayOfWeek,
         ),
       ],
     );

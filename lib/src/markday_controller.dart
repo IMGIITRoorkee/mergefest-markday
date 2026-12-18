@@ -21,6 +21,7 @@ class MarkdayController extends ChangeNotifier {
   DateTime? _lastMonth;
   bool _disposed = false;
   MarkdayEventLoader? _eventLoader;
+  int _firstDayOfWeek = DateTime.monday;
   final _loads = MonthEventLoads();
 
   DateTime get month => _month;
@@ -47,11 +48,22 @@ class MarkdayController extends ChangeNotifier {
   /// [reloadEvents] to load them again. Null forgets them. Listeners hear about
   /// a load starting after the current frame, because the calendar may be
   /// building right now.
-  void setEventLoader(MarkdayEventLoader? loader) {
+  ///
+  /// [firstDayOfWeek] is the calendar's, so the loader is asked for exactly
+  /// the days the grid shows. Changing it forgets the loaded months, as their
+  /// grids now cover other days.
+  void setEventLoader(
+    MarkdayEventLoader? loader, {
+    int firstDayOfWeek = DateTime.monday,
+  }) {
     _eventLoader = loader;
     if (loader == null) {
       _loads.clear();
       return;
+    }
+    if (firstDayOfWeek != _firstDayOfWeek) {
+      _firstDayOfWeek = firstDayOfWeek;
+      _loads.clear();
     }
     // The calendar calls this on every rebuild, so a month that failed is
     // left for the retry button rather than tried again here.
@@ -84,7 +96,7 @@ class MarkdayController extends ChangeNotifier {
     final loader = _eventLoader;
     final month = _month;
     if (loader == null || !_loads.needsLoad(month)) return false;
-    final days = monthGridDays(month);
+    final days = monthGridDays(month, firstDayOfWeek: _firstDayOfWeek);
     final request = _loads.start(month);
     Future<List<MarkdayEvent>> answer;
     try {

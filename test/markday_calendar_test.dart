@@ -842,6 +842,73 @@ void main() {
       });
     });
   });
+
+  group('firstDayOfWeek', () {
+    final labels = find.byWidgetPredicate(
+      (w) => w is Text && RegExp(r'^[A-Z]$').hasMatch(w.data ?? ''),
+    );
+
+    Future<void> pumpStartingOn(WidgetTester tester, int day) {
+      return tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          firstDayOfWeek: day,
+        )),
+      );
+    }
+
+    List<String?> labelLetters(WidgetTester tester) =>
+        [for (final label in tester.widgetList<Text>(labels)) label.data];
+
+    testWidgets('starts on Monday by default', (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(initialMonth: DateTime(2026, 12))),
+      );
+
+      expect(labelLetters(tester), ['M', 'T', 'W', 'T', 'F', 'S', 'S']);
+      expect(
+        tester.widgetList<DayCell>(find.byType(DayCell)).first.day,
+        DateTime(2026, 11, 30),
+      );
+    });
+
+    testWidgets('lines up the labels and the days for a Sunday start',
+        (tester) async {
+      await pumpStartingOn(tester, DateTime.sunday);
+
+      expect(labelLetters(tester), ['S', 'M', 'T', 'W', 'T', 'F', 'S']);
+      expect(
+        tester.widgetList<DayCell>(find.byType(DayCell)).first.day,
+        DateTime(2026, 11, 29),
+      );
+    });
+
+    testWidgets('lines up the labels and the days for a Saturday start',
+        (tester) async {
+      await pumpStartingOn(tester, DateTime.saturday);
+
+      expect(labelLetters(tester), ['S', 'S', 'M', 'T', 'W', 'T', 'F']);
+      expect(
+        tester.widgetList<DayCell>(find.byType(DayCell)).first.day,
+        DateTime(2026, 11, 28),
+      );
+    });
+
+    testWidgets('colours the weekend labels wherever they fall',
+        (tester) async {
+      await pumpStartingOn(tester, DateTime.saturday);
+      final error = Theme.of(tester.element(find.byType(MarkdayCalendar)))
+          .colorScheme
+          .error;
+
+      // Saturday and Sunday come first: S, S, M, T, W, T, F.
+      final colors = [
+        for (final label in tester.widgetList<Text>(labels)) label.style?.color,
+      ];
+      expect(colors.take(2), everyElement(error));
+      expect(colors.skip(2), everyElement(isNot(error)));
+    });
+  });
 }
 
 class _CompanyEvent extends MarkdayEvent {

@@ -44,6 +44,29 @@ final loadingBar = find.byType(LinearProgressIndicator);
 final errorMessage = find.text("Couldn't load this month's events");
 
 void main() {
+  testWidgets('asks for the days the grid shows when weeks start on Sunday',
+      (tester) async {
+    final server = FakeServer();
+    Widget calendar(int firstDayOfWeek) => wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          eventLoader: server.load,
+          firstDayOfWeek: firstDayOfWeek,
+        ));
+
+    await tester.pumpWidget(calendar(DateTime.sunday));
+    expect(server.requests, hasLength(1));
+    expect(server.requests.single.firstDay, DateTime(2026, 11, 29));
+    expect(server.requests.single.lastDay, DateTime(2027, 1, 2));
+    server.requests.single.answer.complete([]);
+    await tester.pump();
+
+    // Back to Monday: the grid covers other days, so it loads again.
+    await tester.pumpWidget(calendar(DateTime.monday));
+    expect(server.requests, hasLength(2));
+    expect(server.requests.last.firstDay, decemberGrid);
+    expect(server.requests.last.lastDay, DateTime(2027, 1, 3));
+  });
+
   testWidgets('loads the grid on screen and shows a bar until it arrives',
       (tester) async {
     final server = FakeServer();

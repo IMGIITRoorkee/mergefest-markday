@@ -14,3 +14,4 @@
 - `firstMonth` and `lastMonth` limit the months the user can move to.
 - Days with more than three events show "+N" after the dots.
 - `eventLoader` loads the events of each month as the user moves to it.
+- `firstDayOfWeek` chooses the day each week starts on, Monday by default.
