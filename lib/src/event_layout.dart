@@ -229,3 +229,16 @@ GridEvents buildGridEvents(
     weekLayouts: weekLayouts,
   );
 }
+
+bool eventCoversDay(MarkdayEvent event, DateTime day) {
+  final targetDay = dayNumber(day);
+  final extraDays = eventSpanDays(event.date, event.end) - 1;
+  final queryFirst = extraDays > 0 ? dayFromNumber(targetDay - extraDays) : day;
+  for (final occurrence in occurrencesBetween(event, queryFirst, day)) {
+    final occStartDay = dayNumber(occurrence);
+    if (occStartDay <= targetDay && occStartDay + extraDays >= targetDay) {
+      return true;
+    }
+  }
+  return false;
+}

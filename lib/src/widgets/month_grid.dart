@@ -83,7 +83,7 @@ class MonthGrid extends StatelessWidget {
             PositionedDirectional(
               start: 0,
               end: 0,
-              top: 47,
+              top: DayCell.barsTop,
               height: barsHeight,
               child: IgnorePointer(
                 child: WeekBarsOverlay(layout: layout),
