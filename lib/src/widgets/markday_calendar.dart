@@ -5,6 +5,7 @@ import '../material.dart';
 import '../recurrence.dart';
 import 'month_grid.dart';
 import 'month_header.dart';
+import 'month_year_picker.dart';
 
 /// A month calendar that puts a dot under each day that has events.
 class MarkdayCalendar extends StatefulWidget {
@@ -169,6 +170,20 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     widget.onDaySelected?.call(day, events);
   }
 
+  Future<void> _showMonthPicker() async {
+    final selectedMonth = await showDialog<DateTime>(
+      context: context,
+      builder: (context) => MonthYearPicker(
+        initialMonth: _effectiveController.month,
+        isMonthEnabled: _effectiveController.canShowMonth,
+      ),
+    );
+
+    if (selectedMonth != null && mounted) {
+      _effectiveController.showMonth(selectedMonth);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = _effectiveController;
@@ -192,6 +207,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           month: controller.month,
           onPrevious: _canShow(-1) ? controller.previousMonth : null,
           onNext: _canShow(1) ? controller.nextMonth : null,
+          onMonthTap: _showMonthPicker,
         ),
         MonthGrid(
           month: controller.month,
