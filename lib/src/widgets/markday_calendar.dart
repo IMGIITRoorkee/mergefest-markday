@@ -6,6 +6,7 @@ import '../markday_event.dart';
 import '../material.dart';
 import 'month_grid.dart';
 import 'month_header.dart';
+import 'month_year_picker.dart';
 
 /// How taps select days in a [MarkdayCalendar].
 enum MarkdaySelectionMode {
@@ -289,6 +290,18 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     widget.onDaySelected?.call(day, events);
   }
 
+  Future<void> _showMonthPicker() async {
+    final selectedMonth = await showDialog<DateTime>(
+      context: context,
+      builder: (context) => MonthYearPicker(
+        initialMonth: _effectiveController.month,
+        isMonthEnabled: _effectiveController.canShowMonth,
+      ),
+    );
+
+    if (selectedMonth != null && mounted) {
+      _effectiveController.showMonth(selectedMonth);
+    }
   void _handleRangeTap(DateTime day) {
     final controller = _effectiveController;
     final start = controller.rangeStart;
@@ -345,6 +358,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           month: controller.month,
           onPrevious: _canShow(-1) ? controller.previousMonth : null,
           onNext: _canShow(1) ? controller.nextMonth : null,
+          onMonthTap: _showMonthPicker,
           onToday:
               canGoToToday ? () => controller.showMonth(DateTime.now()) : null,
         ),
