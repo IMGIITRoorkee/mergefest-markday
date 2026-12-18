@@ -8,6 +8,15 @@ import 'month_grid.dart';
 import 'month_header.dart';
 import 'month_year_picker.dart';
 
+/// How taps select days in a [MarkdayCalendar].
+enum MarkdaySelectionMode {
+  /// A tap selects one day. This is the default.
+  single,
+
+  /// Two taps select a range of days. See [MarkdayCalendar.selectionMode].
+  range,
+}
+
 /// A month calendar that puts a dot under each day that has events.
 class MarkdayCalendar extends StatefulWidget {
   const MarkdayCalendar({
@@ -20,6 +29,8 @@ class MarkdayCalendar extends StatefulWidget {
     this.onDaySelected,
     this.isDayEnabled,
     this.highlightWeekends = true,
+    this.selectionMode = MarkdaySelectionMode.single,
+    this.onRangeSelected,
     this.eventLoader,
     this.loadErrorBuilder,
     this.firstDayOfWeek = DateTime.monday,
@@ -74,6 +85,36 @@ class MarkdayCalendar extends StatefulWidget {
   /// with the theme's error colour. Selected days and days outside the
   /// month keep their usual look.
   final bool highlightWeekends;
+
+  /// Whether a tap selects one day or builds a range of days.
+  ///
+  /// In [MarkdaySelectionMode.range]:
+  /// - The first tap sets the start of a new range and calls
+  ///   [onRangeSelected] with a null end.
+  /// - The second tap sets the end. If it is before the start, the two swap,
+  ///   so the start is always the earlier day. Tapping the start again makes
+  ///   a one-day range, where start and end are the same day.
+  /// - A third tap starts a new range, like the first.
+  /// - Disabled days (see [isDayEnabled]) can't be tapped, so they are never
+  ///   the start or the end. A disabled day between them stays in the range:
+  ///   it looks faded inside the band and [onRangeSelected] still reports the
+  ///   whole range, so skip such days yourself if you need to. If the start
+  ///   or the end becomes disabled, the range is cleared.
+  /// - The range is kept in the [controller], so it stays while the user moves
+  ///   to other months. A faded day from the month before or after can be
+  ///   tapped too, and doing so does not change the month.
+  /// - [onDaySelected] is not called.
+  ///
+  /// Changing [selectionMode] clears the selection, in either direction.
+  final MarkdaySelectionMode selectionMode;
+
+  /// Called in [MarkdaySelectionMode.range] after each tap, with the first
+  /// and last day of the range. [end] is null while only the start has been
+  /// picked.
+  ///
+  /// Not called when code changes the range through
+  /// [MarkdayController.selectRange] or [MarkdayController.clearSelection].
+  final void Function(DateTime start, DateTime? end)? onRangeSelected;
 
   /// Loads the events of each month as the user moves to it, for apps that
   /// get their events from a server.
@@ -157,6 +198,10 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           initialMonth: oldController.month,
           initialSelectedDay: oldController.selectedDay,
         );
+        final start = oldController.rangeStart;
+        if (start != null) {
+          _internalController!.selectRange(start, oldController.rangeEnd);
+        }
       } else {
         _internalController?.dispose();
         _internalController = null;
@@ -166,22 +211,57 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     }
 
     _applyMonthLimits();
-    _scheduleClearDisabledSelection();
+    if (oldWidget.selectionMode != widget.selectionMode) {
+      _scheduleClearSelection();
+    } else {
+      _scheduleClearDisabledSelection();
+    }
+  }
+
+  /// Whether the selected day, or the start or end of the selected range,
+  /// is disabled.
+  bool _hasDisabledSelection() {
+    final controller = _effectiveController;
+    for (final day in [
+      controller.selectedDay,
+      controller.rangeStart,
+      controller.rangeEnd,
+    ]) {
+      if (day != null && !_isEnabled(day)) return true;
+    }
+    return false;
+  }
+
+  /// Clears the selection when [MarkdayCalendar.selectionMode] changes, as a
+  /// day picked in one mode means nothing in the other. A controller the
+  /// parent owns is cleared after this frame, since the parent may be
+  /// building with it right now; until then the band isn't drawn in single
+  /// mode anyway.
+  void _scheduleClearSelection() {
+    bool hasSelection() {
+      final controller = _effectiveController;
+      return controller.selectedDay != null || controller.rangeStart != null;
+    }
+
+    if (!hasSelection()) return;
+    if (widget.controller == null) {
+      _effectiveController.clearSelection();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && hasSelection()) _effectiveController.clearSelection();
+    });
   }
 
   void _scheduleClearDisabledSelection() {
-    final selected = _effectiveController.selectedDay;
-    if (selected == null || _isEnabled(selected)) return;
+    if (!_hasDisabledSelection()) return;
     if (widget.controller == null) {
       _effectiveController.clearSelection();
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final current = _effectiveController.selectedDay;
-      if (current != null && !_isEnabled(current)) {
-        _effectiveController.clearSelection();
-      }
+      if (_hasDisabledSelection()) _effectiveController.clearSelection();
     });
   }
 
@@ -202,6 +282,10 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
 
   void _handleDayTap(DateTime day, List<MarkdayEvent> events) {
     if (!_isEnabled(day)) return;
+    if (widget.selectionMode == MarkdaySelectionMode.range) {
+      _handleRangeTap(day);
+      return;
+    }
     _effectiveController.selectDay(day);
     widget.onDaySelected?.call(day, events);
   }
@@ -218,6 +302,17 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     if (selectedMonth != null && mounted) {
       _effectiveController.showMonth(selectedMonth);
     }
+  void _handleRangeTap(DateTime day) {
+    final controller = _effectiveController;
+    final start = controller.rangeStart;
+    if (start != null && controller.rangeEnd == null) {
+      controller.selectRange(start, day);
+    } else {
+      controller.selectRange(day);
+    }
+    widget.onRangeSelected?.call(controller.rangeStart!, controller.rangeEnd);
+  }
+
   /// A bar while the month loads, or a message if it failed. Space for the
   /// bar is kept when nothing loads, so the grid doesn't jump.
   Widget _buildLoadState(BuildContext context, MarkdayController controller) {
@@ -238,6 +333,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   @override
   Widget build(BuildContext context) {
     final controller = _effectiveController;
+    final isRange = widget.selectionMode == MarkdaySelectionMode.range;
     final days = monthGridDays(
       controller.month,
       firstDayOfWeek: widget.firstDayOfWeek,
@@ -251,6 +347,10 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     List<MarkdayEvent> singleDayEventsOn(DateTime day) =>
         gridEvents.singleDayEventsByDay[dateOnly(day)] ?? const [];
 
+    final today = DateTime.now();
+    final canGoToToday = controller.month != firstOfMonth(today) &&
+        controller.canShowMonth(today);
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -259,12 +359,16 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           onPrevious: _canShow(-1) ? controller.previousMonth : null,
           onNext: _canShow(1) ? controller.nextMonth : null,
           onMonthTap: _showMonthPicker,
+          onToday:
+              canGoToToday ? () => controller.showMonth(DateTime.now()) : null,
         ),
         if (widget.eventLoader != null) _buildLoadState(context, controller),
         MonthGrid(
           month: controller.month,
           today: DateTime.now(),
           selectedDay: controller.selectedDay,
+          rangeStart: isRange ? controller.rangeStart : null,
+          rangeEnd: isRange ? controller.rangeEnd : null,
           eventsOn: singleDayEventsOn,
           isDayEnabled: _isEnabled,
           onDayTap: (day) => _handleDayTap(day, eventsOn(day)),

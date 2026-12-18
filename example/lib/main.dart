@@ -31,6 +31,13 @@ class ExampleApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B435E)),
       ),
+      // Follows the device's light or dark setting.
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF1B435E),
+          brightness: Brightness.dark,
+        ),
+      ),
       home: const ExamplePage(),
     );
   }
@@ -50,6 +57,7 @@ class _ExamplePageState extends State<ExamplePage> {
 
   bool _disableSundays = false;
   bool _showEvents = true;
+  bool _pickRange = false;
 
   /// The sample events, or none when they're hidden in the settings drawer.
   List<MarkdayEvent> get _visibleEvents =>
@@ -129,6 +137,7 @@ class _ExamplePageState extends State<ExamplePage> {
   @override
   Widget build(BuildContext context) {
     final selectedDay = _controller.selectedDay;
+    final hasSelection = selectedDay != null || _controller.rangeStart != null;
 
     return DefaultTabController(
       length: 3,
@@ -188,6 +197,14 @@ class _ExamplePageState extends State<ExamplePage> {
                     _disableSundays = value;
                   }),
                 ),
+                SwitchListTile(
+                  title: const Text('Pick a range'),
+                  value: _pickRange,
+                  onChanged: (value) => setState(() {
+                    _pickRange = value;
+                    _controller.clearSelection();
+                  }),
+                ),
               ],
             ),
           ),
@@ -208,7 +225,7 @@ class _ExamplePageState extends State<ExamplePage> {
                           onPressed: _jumpToNextUpcomingEvent,
                           child: const Text('Next upcoming event'),
                         ),
-                        if (selectedDay != null)
+                        if (hasSelection)
                           OutlinedButton(
                             onPressed: _controller.clearSelection,
                             child: const Text('Clear selection'),
@@ -221,11 +238,16 @@ class _ExamplePageState extends State<ExamplePage> {
                       controller: _controller,
                       isDayEnabled: (day) =>
                           !_disableSundays || day.weekday != DateTime.sunday,
+                      selectionMode: _pickRange
+                          ? MarkdaySelectionMode.range
+                          : MarkdaySelectionMode.single,
                     ),
                     const SizedBox(height: 12),
                     const _EventLegend(),
                     const Divider(height: 32),
-                    if (selectedDay == null)
+                    if (_pickRange)
+                      _buildRangeSummary(context)
+                    else if (selectedDay == null)
                       const Text('Tap a day or jump to the next event.')
                     else
                       MarkdayDayEvents(
@@ -260,6 +282,29 @@ class _ExamplePageState extends State<ExamplePage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildRangeSummary(BuildContext context) {
+    final start = _controller.rangeStart;
+    final end = _controller.rangeEnd;
+    final localizations = MaterialLocalizations.of(context);
+    if (start == null) return const Text('Tap the first day of the range.');
+    if (end == null) {
+      return Text(
+        'From ${localizations.formatMediumDate(start)}. '
+        'Now tap the last day.',
+      );
+    }
+    final count =
+        _visibleEvents.expand((e) => occurrencesBetween(e, start, end)).length;
+    final days = (end.difference(start).inHours / 24).round() + 1;
+    // round() because a day can be 23 or 25 hours around daylight saving.
+    return Text(
+      '${localizations.formatMediumDate(start)} to '
+      '${localizations.formatMediumDate(end)}: '
+      '$days ${days == 1 ? 'day' : 'days'}, '
+      '$count ${count == 1 ? 'event' : 'events'}.',
     );
   }
 
