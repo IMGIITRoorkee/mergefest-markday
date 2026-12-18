@@ -1,4 +1,9 @@
+import 'dart:math' as math;
+
+import 'package:flutter/scheduler.dart';
+
 import '../date_utils.dart';
+import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
 import '../recurrence.dart';
@@ -12,7 +17,12 @@ import 'markday_day_events.dart';
 ///
 /// Recurring events are expanded from [startDate] (today by default) through
 /// [endDate] (90 days from [startDate] by default).
-class MarkdayAgenda extends StatelessWidget {
+///
+/// Give it the same [controller] as a [MarkdayCalendar] to link the two:
+/// selecting a day scrolls the agenda to that day, or to the next day that has
+/// events, and scrolling the agenda shows the month of the day at the top in
+/// the calendar, without changing the selected day.
+class MarkdayAgenda extends StatefulWidget {
   const MarkdayAgenda({
     super.key,
     required this.events,
@@ -21,15 +31,21 @@ class MarkdayAgenda extends StatelessWidget {
     this.eventBuilder,
     this.emptyState = const Text('No upcoming events.'),
     this.padding,
+    this.controller,
   });
 
   final List<MarkdayEvent> events;
 
   /// First day to include. Defaults to today.
+  ///
+  /// Selecting an earlier day in a linked calendar scrolls to the top of the
+  /// agenda, so pass an earlier date if past days should be listed too.
   final DateTime? startDate;
 
   /// Last day to include. Defaults to all future single events and 90 days
   /// of recurring events from [startDate].
+  ///
+  /// Selecting a later day in a linked calendar scrolls to the end.
   final DateTime? endDate;
 
   /// Replaces the default row for each event; [day] is the date of that
@@ -43,34 +59,355 @@ class MarkdayAgenda extends StatelessWidget {
   /// Padding around the scrolling list.
   final EdgeInsetsGeometry? padding;
 
-  @override
-  Widget build(BuildContext context) {
-    final start = dateOnly(startDate ?? DateTime.now());
-    final end = endDate != null ? dateOnly(endDate!) : null;
-    final grouped = _groupUpcomingEvents(events, start, end);
+  /// Links the agenda to a [MarkdayCalendar] that uses the same controller.
+  ///
+  /// The agenda never selects a day, so it never calls
+  /// [MarkdayCalendar.onDaySelected]. It does not dispose the controller.
+  final MarkdayController? controller;
 
-    if (grouped.isEmpty) {
-      return Center(child: emptyState);
+  @override
+  State<MarkdayAgenda> createState() => _MarkdayAgendaState();
+}
+
+class _MarkdayAgendaState extends State<MarkdayAgenda> {
+  static const _gap = 16.0;
+  static const _scrollDuration = Duration(milliseconds: 300);
+
+  final ScrollController _scrollController = ScrollController();
+
+  /// The day rows that are built right now, so the agenda can find the one at
+  /// the top and scroll to one without guessing heights.
+  final Map<DateTime, BuildContext> _rows = {};
+
+  final Key _centerKey = UniqueKey();
+
+  /// The day at scroll offset 0. Days before it are built upwards from it,
+  /// so jumping to any day only needs a jump to 0, however tall the days in
+  /// between are. Null means the first day, as in a plain list.
+  DateTime? _anchorDay;
+
+  List<DateTime> _days = const [];
+  EdgeInsets _padding = EdgeInsets.zero;
+
+  /// Set while the agenda scrolls because a day was selected, so that the
+  /// scroll doesn't move the calendar through the months in between.
+  bool _scrollingToDay = false;
+  int _scrollGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_handleScroll);
+    _attach(widget.controller);
+  }
+
+  @override
+  void didUpdateWidget(covariant MarkdayAgenda oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller?.selectRequests.removeListener(_handleSelectRequest);
+      _anchorDay = null;
+      _scrollGeneration++;
+      _scrollingToDay = false;
+      _attach(widget.controller);
+    }
+  }
+
+  void _attach(MarkdayController? controller) {
+    if (controller == null) return;
+    controller.selectRequests.addListener(_handleSelectRequest);
+    if (controller.selectedDay != null) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.controller == controller) _handleSelectRequest();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller?.selectRequests.removeListener(_handleSelectRequest);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _handleSelectRequest() {
+    final selected = widget.controller?.selectedDay;
+    if (selected == null || _days.isEmpty || !mounted) return;
+
+    final index = _lowerBound(_days, dateOnly(selected));
+    final afterLast = index >= _days.length;
+    final target = _days[math.min(index, _days.length - 1)];
+    final generation = ++_scrollGeneration;
+    _scrollingToDay = true;
+
+    final row = _rows[target];
+    if (row != null && _scrollController.hasClients) {
+      // Already built, so its position is known: animate there. Once the
+      // last day is built the end of the list is known too.
+      final scroll = afterLast
+          ? _scrollController.animateTo(
+              _scrollController.position.maxScrollExtent,
+              duration: _scrollDuration,
+              curve: Curves.easeInOut,
+            )
+          : Scrollable.ensureVisible(
+              row,
+              duration: _scrollDuration,
+              curve: Curves.easeInOut,
+            );
+      scroll.whenComplete(() => _finishScroll(generation));
+      return;
     }
 
-    final days = grouped.keys.toList()..sort();
+    setState(() => _anchorDay = target == _days.first ? null : target);
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    SchedulerBinding.instance.addPostFrameCallback((_) => _fillEnd(generation));
+  }
 
-    return ListView.separated(
-      padding: padding,
-      itemCount: days.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 16),
-      itemBuilder: (context, index) {
-        final day = days[index];
-        return MarkdayDayEvents(
-          day: day,
-          events: grouped[day]!,
-          eventBuilder: eventBuilder == null
-              ? null
-              : (context, event) => eventBuilder!(context, event, day),
-        );
-      },
+  /// After a jump near the end of the list there may be empty space under the
+  /// last day. Scrolls up to fill it, then moves the anchor to the day at the
+  /// top so the user can't scroll back into that space.
+  void _fillEnd(int generation) {
+    if (!mounted || generation != _scrollGeneration) return;
+    final viewport = _viewportBox();
+    final lastRow = _rowBox(_days.last);
+    if (viewport == null || lastRow == null || !_scrollController.hasClients) {
+      _finishScroll(generation);
+      return;
+    }
+
+    final lastBottom =
+        _topOf(lastRow, viewport) + lastRow.size.height + _padding.bottom;
+    final space = viewport.size.height - lastBottom;
+    if (space <= 0.5) {
+      _finishScroll(generation);
+      return;
+    }
+
+    final position = _scrollController.position;
+    _scrollController
+        .jumpTo(math.max(position.pixels - space, position.minScrollExtent));
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _scrollGeneration) return;
+      _anchorAtTopRow();
+      SchedulerBinding.instance
+          .addPostFrameCallback((_) => _finishScroll(generation));
+    });
+  }
+
+  void _anchorAtTopRow() {
+    final top = _topRow();
+    if (top == null || !_scrollController.hasClients) return;
+    final (day, y) = top;
+    final isFirst = day == _days.first;
+    setState(() => _anchorDay = isFirst ? null : day);
+    _scrollController.jumpTo((isFirst ? _padding.top : 0) - y);
+  }
+
+  void _finishScroll(int generation) {
+    if (generation == _scrollGeneration) _scrollingToDay = false;
+  }
+
+  bool _monthUpdateScheduled = false;
+
+  /// Runs before the list is laid out at its new position, so the day at the
+  /// top is looked up after the frame.
+  void _handleScroll() {
+    if (widget.controller == null || _scrollingToDay) return;
+    if (_monthUpdateScheduled) return;
+    _monthUpdateScheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _monthUpdateScheduled = false;
+      final controller = widget.controller;
+      if (!mounted || controller == null || _scrollingToDay) return;
+      final top = _topRow();
+      if (top != null) controller.showMonth(top.$1);
+    });
+  }
+
+  RenderBox? _viewportBox() {
+    final box = context.findRenderObject();
+    return box is RenderBox && box.hasSize ? box : null;
+  }
+
+  RenderBox? _rowBox(DateTime day) {
+    final row = _rows[day];
+    if (row == null || !row.mounted) return null;
+    final box = row.findRenderObject();
+    return box is RenderBox && box.attached && box.hasSize ? box : null;
+  }
+
+  double _topOf(RenderBox row, RenderBox viewport) =>
+      row.localToGlobal(Offset.zero, ancestor: viewport).dy;
+
+  /// The built day that covers the top of the agenda, and where its top is.
+  (DateTime, double)? _topRow() {
+    final viewport = _viewportBox();
+    if (viewport == null) return null;
+
+    (DateTime, double)? covering;
+    (DateTime, double)? highest;
+    for (final day in _rows.keys) {
+      final box = _rowBox(day);
+      if (box == null) continue;
+      final y = _topOf(box, viewport);
+      if (y <= 0.5 && (covering == null || y > covering.$2)) {
+        covering = (day, y);
+      }
+      if (highest == null || y < highest.$2) highest = (day, y);
+    }
+    return covering ?? highest;
+  }
+
+  Widget _dayEvents(
+    DateTime day,
+    Map<DateTime, List<MarkdayEvent>> grouped,
+  ) {
+    final eventBuilder = widget.eventBuilder;
+    return MarkdayDayEvents(
+      day: day,
+      events: grouped[day]!,
+      eventBuilder: eventBuilder == null
+          ? null
+          : (context, event) => eventBuilder(context, event, day),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final start = dateOnly(widget.startDate ?? DateTime.now());
+    final end = widget.endDate != null ? dateOnly(widget.endDate!) : null;
+    final grouped = _groupUpcomingEvents(widget.events, start, end);
+    _days = grouped.keys.toList()..sort();
+
+    if (grouped.isEmpty) {
+      return Center(child: widget.emptyState);
+    }
+
+    if (widget.controller == null) {
+      return ListView.separated(
+        padding: widget.padding,
+        itemCount: _days.length,
+        separatorBuilder: (_, __) => const SizedBox(height: _gap),
+        itemBuilder: (context, index) => _dayEvents(_days[index], grouped),
+      );
+    }
+
+    _padding =
+        (widget.padding ?? EdgeInsets.zero).resolve(Directionality.of(context));
+    final days = _days;
+    final anchorDay = _anchorDay;
+    final anchor = anchorDay == null
+        ? 0
+        : math.min(_lowerBound(days, anchorDay), days.length - 1);
+
+    Widget row(int index) {
+      final day = days[index];
+      return Padding(
+        key: ValueKey(day),
+        padding: EdgeInsets.only(bottom: index < days.length - 1 ? _gap : 0),
+        child: _DayRow(
+          day: day,
+          rows: _rows,
+          child: _dayEvents(day, grouped),
+        ),
+      );
+    }
+
+    return CustomScrollView(
+      controller: _scrollController,
+      center: _centerKey,
+      slivers: [
+        // Built upwards from the anchor, so the top padding ends up on top.
+        SliverPadding(
+          padding: anchor == 0
+              ? EdgeInsets.zero
+              : EdgeInsets.fromLTRB(
+                  _padding.left, _padding.top, _padding.right, 0),
+          sliver: SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => row(anchor - 1 - index),
+              childCount: anchor,
+            ),
+          ),
+        ),
+        SliverPadding(
+          key: _centerKey,
+          padding: EdgeInsets.fromLTRB(
+            _padding.left,
+            anchor == 0 ? _padding.top : 0,
+            _padding.right,
+            _padding.bottom,
+          ),
+          sliver: SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => row(anchor + index),
+              childCount: days.length - anchor,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Registers its context under [day] while it's built.
+class _DayRow extends StatefulWidget {
+  const _DayRow({required this.day, required this.rows, required this.child});
+
+  final DateTime day;
+  final Map<DateTime, BuildContext> rows;
+  final Widget child;
+
+  @override
+  State<_DayRow> createState() => _DayRowState();
+}
+
+class _DayRowState extends State<_DayRow> {
+  @override
+  void initState() {
+    super.initState();
+    widget.rows[widget.day] = context;
+  }
+
+  @override
+  void didUpdateWidget(covariant _DayRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.day != widget.day || oldWidget.rows != widget.rows) {
+      _unregister(oldWidget);
+      widget.rows[widget.day] = context;
+    }
+  }
+
+  @override
+  void dispose() {
+    _unregister(widget);
+    super.dispose();
+  }
+
+  /// Another row for the same day may have registered since.
+  void _unregister(_DayRow row) {
+    if (row.rows[row.day] == context) row.rows.remove(row.day);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// The index of the first of [days] (sorted) that is on or after [day], or
+/// `days.length` if there is none.
+int _lowerBound(List<DateTime> days, DateTime day) {
+  var low = 0;
+  var high = days.length;
+  while (low < high) {
+    final mid = (low + high) ~/ 2;
+    if (days[mid].isBefore(day)) {
+      low = mid + 1;
+    } else {
+      high = mid;
+    }
+  }
+  return low;
 }
 
 Map<DateTime, List<MarkdayEvent>> _groupUpcomingEvents(

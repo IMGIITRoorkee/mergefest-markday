@@ -69,15 +69,6 @@ class _ExamplePageState extends State<ExamplePage> {
 
   void _onControllerChanged() => setState(() {});
 
-  List<MarkdayEvent> _eventsFor(DateTime day) {
-    final target = DateTime(day.year, day.month, day.day);
-    return _visibleEvents
-        .where((e) =>
-            eventCoversDay(e, target) ||
-            occurrencesBetween(e, target, target).isNotEmpty)
-        .toList();
-  }
-
   void _jumpToNextUpcomingEvent() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -129,124 +120,107 @@ class _ExamplePageState extends State<ExamplePage> {
   Widget build(BuildContext context) {
     final selectedDay = _controller.selectedDay;
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        floatingActionButton: FloatingActionButton(
-          onPressed: _addEvent,
-          tooltip: 'Add event',
-          child: const Icon(Icons.add),
-        ),
-        appBar: AppBar(
-          title: const Text('markday example'),
-          actions: [
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: FilledButton.tonalIcon(
-                onPressed: _exportIcs,
-                icon: const Icon(Icons.download),
-                label: const Text('Export .ics'),
-              ),
+    return Scaffold(
+      floatingActionButton: FloatingActionButton(
+        onPressed: _addEvent,
+        tooltip: 'Add event',
+        child: const Icon(Icons.add),
+      ),
+      appBar: AppBar(
+        title: const Text('markday example'),
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: FilledButton.tonalIcon(
+              onPressed: _exportIcs,
+              icon: const Icon(Icons.download),
+              label: const Text('Export .ics'),
             ),
-            Builder(
-              builder: (context) => IconButton(
-                icon: const Icon(Icons.settings),
-                tooltip: 'Settings',
-                onPressed: () => Scaffold.of(context).openEndDrawer(),
-              ),
+          ),
+          Builder(
+            builder: (context) => IconButton(
+              icon: const Icon(Icons.settings),
+              tooltip: 'Settings',
+              onPressed: () => Scaffold.of(context).openEndDrawer(),
             ),
-          ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Calendar'),
-              Tab(text: 'Agenda'),
+          ),
+        ],
+      ),
+      endDrawer: Drawer(
+        child: SafeArea(
+          child: ListView(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text(
+                  'Settings',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              SwitchListTile(
+                title: const Text('Show sample events'),
+                value: _showEvents,
+                onChanged: (value) => setState(() => _showEvents = value),
+              ),
+              SwitchListTile(
+                title: const Text('Disable Sundays'),
+                value: _disableSundays,
+                onChanged: (value) => setState(() {
+                  _disableSundays = value;
+                }),
+              ),
             ],
           ),
         ),
-        endDrawer: Drawer(
-          child: SafeArea(
-            child: ListView(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text(
-                    'Settings',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                SwitchListTile(
-                  title: const Text('Show sample events'),
-                  value: _showEvents,
-                  onChanged: (value) => setState(() => _showEvents = value),
-                ),
-                SwitchListTile(
-                  title: const Text('Disable Sundays'),
-                  value: _disableSundays,
-                  onChanged: (value) => setState(() {
-                    _disableSundays = value;
-                  }),
-                ),
-              ],
-            ),
-          ),
-        ),
-        body: TabBarView(
-          children: [
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: Wrap(
+                  spacing: 8,
                   children: [
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        FilledButton.tonal(
-                          onPressed: _jumpToNextUpcomingEvent,
-                          child: const Text('Next upcoming event'),
-                        ),
-                        if (selectedDay != null)
-                          OutlinedButton(
-                            onPressed: _controller.clearSelection,
-                            child: const Text('Clear selection'),
-                          ),
-                      ],
+                    FilledButton.tonal(
+                      onPressed: _jumpToNextUpcomingEvent,
+                      child: const Text('Next upcoming event'),
                     ),
-                    const SizedBox(height: 12),
-                    MarkdayCalendar(
-                      events: _visibleEvents,
-                      controller: _controller,
-                      isDayEnabled: (day) =>
-                          !_disableSundays || day.weekday != DateTime.sunday,
-                    ),
-                    const Divider(height: 32),
-                    if (selectedDay == null)
-                      const Text('Tap a day or jump to the next event.')
-                    else
-                      MarkdayDayEvents(
-                        day: selectedDay,
-                        events: _eventsFor(selectedDay),
-                        eventBuilder: (context, event) =>
-                            _buildEventTile(context, event, day: selectedDay),
+                    if (selectedDay != null)
+                      OutlinedButton(
+                        onPressed: _controller.clearSelection,
+                        child: const Text('Clear selection'),
                       ),
                   ],
                 ),
               ),
-            ),
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: MarkdayCalendar(
+                  events: _visibleEvents,
+                  controller: _controller,
+                  isDayEnabled: (day) =>
+                      !_disableSundays || day.weekday != DateTime.sunday,
+                ),
+              ),
+              const Divider(height: 1),
+              // Tapping a day scrolls the agenda to it, and scrolling the
+              // agenda shows the month of the day at the top.
+              Expanded(
                 child: MarkdayAgenda(
                   events: _visibleEvents,
-                  padding: const EdgeInsets.all(16),
+                  controller: _controller,
+                  // Leaves room for the add button under the last day.
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
                   eventBuilder: (context, event, day) =>
                       _buildEventTile(context, event, day: day),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

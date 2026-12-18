@@ -78,12 +78,24 @@ class MarkdayController extends ChangeNotifier {
     final targetDay = dateOnly(day);
     final targetMonth = firstOfMonth(targetDay);
     if (!canShowMonth(targetMonth)) return;
-    if (isSameDay(_selectedDay, targetDay) && _month == targetMonth) return;
+    if (isSameDay(_selectedDay, targetDay) && _month == targetMonth) {
+      _selectRequests.notify();
+      return;
+    }
 
     _selectedDay = targetDay;
     _month = targetMonth;
     notifyListeners();
+    _selectRequests.notify();
   }
+
+  final _SelectRequests _selectRequests = _SelectRequests();
+
+  /// Notifies its listeners every time [selectDay] picks a day, even when that
+  /// day was already selected, after [selectedDay] has been updated.
+  ///
+  /// [MarkdayAgenda] listens to this to scroll to the selected day.
+  Listenable get selectRequests => _selectRequests;
 
   void clearSelection() {
     if (_selectedDay == null) return;
@@ -94,6 +106,11 @@ class MarkdayController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _selectRequests.dispose();
     super.dispose();
   }
+}
+
+class _SelectRequests extends ChangeNotifier {
+  void notify() => notifyListeners();
 }

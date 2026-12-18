@@ -1,0 +1,325 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:markday/markday.dart';
+import 'package:markday/src/material.dart';
+
+final start = DateTime(2027, 1, 1);
+
+/// Days in January to June 2027 with one to three events each, so the days
+/// have different heights. Every other day has no events.
+final eventDays = [
+  for (var month = 1; month <= 6; month++)
+    for (final day in [2, 5, 9, 13, 17, 21, 26]) DateTime(2027, month, day),
+];
+
+List<MarkdayEvent> buildEvents() => [
+      for (final (i, day) in eventDays.indexed)
+        for (var n = 0; n <= i % 3; n++)
+          MarkdayEvent(
+            title: 'Event ${day.month}/${day.day} #$n',
+            date: DateTime(day.year, day.month, day.day, 9 + n),
+          ),
+    ];
+
+String heading(DateTime day) =>
+    const DefaultMaterialLocalizations().formatFullDate(day);
+
+class _Host extends StatelessWidget {
+  const _Host({required this.controller, this.onDaySelected});
+
+  final MarkdayController? controller;
+  final void Function(DateTime, List<MarkdayEvent>)? onDaySelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final events = buildEvents();
+    return MaterialApp(
+      home: Scaffold(
+        body: Column(
+          children: [
+            MarkdayCalendar(
+              events: events,
+              controller: controller,
+              onDaySelected: onDaySelected,
+            ),
+            Expanded(
+              child: MarkdayAgenda(
+                events: events,
+                startDate: start,
+                controller: controller,
+                padding: const EdgeInsets.only(bottom: 40),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Distance from the top of the agenda to the heading of [day].
+double offsetFromTop(WidgetTester tester, DateTime day) =>
+    tester.getTopLeft(find.text(heading(day), skipOffstage: false)).dy -
+    tester.getTopLeft(find.byType(MarkdayAgenda)).dy;
+
+void main() {
+  late MarkdayController controller;
+
+  /// Every month the controller showed, in order, without repeats.
+  late List<DateTime> months;
+
+  setUp(() {
+    controller = MarkdayController(initialMonth: start);
+    months = [];
+    var shown = controller.month;
+    controller.addListener(() {
+      if (controller.month == shown) return;
+      shown = controller.month;
+      months.add(shown);
+    });
+  });
+
+  tearDown(() => controller.dispose());
+
+  Future<void> pumpHost(WidgetTester tester, {List<DateTime>? selected}) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_Host(
+      controller: controller,
+      onDaySelected: (day, _) => selected?.add(day),
+    ));
+  }
+
+  testWidgets('tapping a day scrolls the agenda to it', (tester) async {
+    final selected = <DateTime>[];
+    await pumpHost(tester, selected: selected);
+    expect(offsetFromTop(tester, DateTime(2027, 1, 2)), 0);
+
+    await tester.tap(find.text('17'));
+    await tester.pumpAndSettle();
+
+    expect(offsetFromTop(tester, DateTime(2027, 1, 17)), closeTo(0, 0.5));
+    expect(selected, [DateTime(2027, 1, 17)]);
+  });
+
+  testWidgets('tapping a day without events scrolls to the next one',
+      (tester) async {
+    await pumpHost(tester);
+
+    // January 28 has no events; the next day with events is February 2.
+    // December 28 is in the grid too, before it.
+    await tester.tap(find.text('28').last);
+    await tester.pumpAndSettle();
+
+    expect(offsetFromTop(tester, DateTime(2027, 2, 2)), closeTo(0, 0.5));
+    // The calendar stays on the tapped day's month.
+    expect(controller.month, DateTime(2027, 1));
+    expect(controller.selectedDay, DateTime(2027, 1, 28));
+  });
+
+  testWidgets('selecting a day months away jumps straight to it',
+      (tester) async {
+    await pumpHost(tester);
+
+    controller.selectDay(DateTime(2027, 5, 13));
+    await tester.pumpAndSettle();
+
+    expect(offsetFromTop(tester, DateTime(2027, 5, 13)), closeTo(0, 0.5));
+    // The calendar went straight to May, not through the months in between.
+    expect(months, [DateTime(2027, 5)]);
+
+    // And back again.
+    controller.selectDay(DateTime(2027, 2, 9));
+    await tester.pumpAndSettle();
+    expect(offsetFromTop(tester, DateTime(2027, 2, 9)), closeTo(0, 0.5));
+    expect(months, [DateTime(2027, 5), DateTime(2027, 2)]);
+
+    // The days before it can still be scrolled to.
+    await tester.fling(find.byType(MarkdayAgenda), const Offset(0, 3000), 5000);
+    await tester.pumpAndSettle();
+    expect(offsetFromTop(tester, DateTime(2027, 1, 2)), closeTo(0, 0.5));
+  });
+
+  testWidgets('a short animated scroll does not move the calendar',
+      (tester) async {
+    await pumpHost(tester);
+
+    // Built already, so the agenda animates instead of jumping.
+    expect(find.text(heading(DateTime(2027, 1, 9))), findsOneWidget);
+    controller.selectDay(DateTime(2027, 1, 9));
+    await tester.pumpAndSettle();
+
+    expect(offsetFromTop(tester, DateTime(2027, 1, 9)), closeTo(0, 0.5));
+    expect(months, isEmpty);
+  });
+
+  testWidgets('a day before the first day scrolls to the top', (tester) async {
+    await pumpHost(tester);
+    controller.selectDay(DateTime(2027, 4, 5));
+    await tester.pumpAndSettle();
+
+    controller.selectDay(DateTime(2026, 12, 20));
+    await tester.pumpAndSettle();
+
+    expect(offsetFromTop(tester, DateTime(2027, 1, 2)), closeTo(0, 0.5));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a day after the last day scrolls to the end without a gap',
+      (tester) async {
+    await pumpHost(tester);
+    final lastTile = find.ancestor(
+      of: find.text('Event 6/26 #2', skipOffstage: false),
+      matching: find.byType(ListTile),
+    );
+    // The last tile ends just above the agenda's bottom padding.
+    double gapUnderLastTile() =>
+        tester.getBottomLeft(find.byType(MarkdayAgenda)).dy -
+        tester.getBottomLeft(lastTile).dy;
+
+    // Far away, so the agenda jumps.
+    controller.selectDay(DateTime(2027, 9, 1));
+    await tester.pumpAndSettle();
+    expect(gapUnderLastTile(), closeTo(40, 0.5));
+
+    // There's nothing further to scroll to.
+    await tester.drag(find.byType(MarkdayAgenda), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(gapUnderLastTile(), closeTo(40, 0.5));
+
+    // Close by, so the agenda animates.
+    controller.selectDay(DateTime(2027, 6, 17));
+    await tester.pumpAndSettle();
+    controller.selectDay(DateTime(2027, 7, 1));
+    await tester.pumpAndSettle();
+    expect(gapUnderLastTile(), closeTo(40, 0.5));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('selecting the selected day again scrolls back to it',
+      (tester) async {
+    await pumpHost(tester);
+    controller.selectDay(DateTime(2027, 3, 5));
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(MarkdayAgenda), const Offset(0, -150));
+    await tester.pumpAndSettle();
+    expect(offsetFromTop(tester, DateTime(2027, 3, 5)), lessThan(-100));
+
+    controller.selectDay(DateTime(2027, 3, 5));
+    await tester.pumpAndSettle();
+    expect(offsetFromTop(tester, DateTime(2027, 3, 5)), closeTo(0, 0.5));
+  });
+
+  testWidgets(
+      'scrolling the agenda shows the month at the top without selecting',
+      (tester) async {
+    final selected = <DateTime>[];
+    await pumpHost(tester, selected: selected);
+    await tester.tap(find.text('26'));
+    await tester.pumpAndSettle();
+    expect(selected, [DateTime(2027, 1, 26)]);
+
+    // Scroll February's first days to the top.
+    final distance = offsetFromTop(tester, DateTime(2027, 2, 5));
+    await tester.drag(
+      find.byType(MarkdayAgenda),
+      Offset(0, -distance),
+      touchSlopY: 0,
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.month, DateTime(2027, 2));
+    expect(find.text('February 2027'), findsOneWidget);
+    expect(controller.selectedDay, DateTime(2027, 1, 26));
+    expect(selected, [DateTime(2027, 1, 26)]);
+
+    // Then back up into January.
+    await tester.drag(find.byType(MarkdayAgenda), const Offset(0, 400));
+    await tester.pumpAndSettle();
+    expect(controller.month, DateTime(2027, 1));
+    expect(selected, [DateTime(2027, 1, 26)]);
+  });
+
+  testWidgets('swapping, removing and disposing the controller',
+      (tester) async {
+    final first = _CountingController();
+    final second = _CountingController();
+    Widget agenda(MarkdayController? controller) => MaterialApp(
+          home: Scaffold(
+            body: MarkdayAgenda(
+              events: buildEvents(),
+              startDate: start,
+              controller: controller,
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(agenda(first));
+    expect(first.listeners, 1);
+
+    await tester.pumpWidget(agenda(second));
+    expect(first.listeners, 0);
+    expect(second.listeners, 1);
+
+    // Selecting with the old controller does nothing.
+    first.selectDay(DateTime(2027, 4, 5));
+    await tester.pumpAndSettle();
+    expect(offsetFromTop(tester, DateTime(2027, 1, 2)), 0);
+
+    await tester.pumpWidget(agenda(null));
+    expect(second.listeners, 0);
+    expect(find.byType(ListView), findsOneWidget);
+
+    await tester.pumpWidget(agenda(second));
+    expect(second.listeners, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(second.listeners, 0);
+
+    // Disposing a controller while the agenda uses it doesn't crash.
+    await tester.pumpWidget(agenda(first));
+    first.dispose();
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+    second.dispose();
+  });
+
+  testWidgets('starts at the selected day', (tester) async {
+    controller.selectDay(DateTime(2027, 3, 9));
+    months.clear();
+    await pumpHost(tester);
+    await tester.pumpAndSettle();
+
+    expect(offsetFromTop(tester, DateTime(2027, 3, 9)), closeTo(0, 0.5));
+    expect(months, isEmpty);
+  });
+}
+
+class _CountingController extends MarkdayController {
+  _CountingController() : super(initialMonth: start);
+
+  int listeners = 0;
+
+  @override
+  Listenable get selectRequests =>
+      _CountingListenable(super.selectRequests, this);
+}
+
+class _CountingListenable implements Listenable {
+  _CountingListenable(this._inner, this._owner);
+
+  final Listenable _inner;
+  final _CountingController _owner;
+
+  @override
+  void addListener(VoidCallback listener) {
+    _owner.listeners++;
+    _inner.addListener(listener);
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    _owner.listeners--;
+    _inner.removeListener(listener);
+  }
+}
