@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:markday/markday.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'add_event_dialog.dart';
 import 'ics_download.dart';
 import 'sample_events.dart';
 
@@ -42,7 +43,7 @@ class ExamplePage extends StatefulWidget {
 }
 
 class _ExamplePageState extends State<ExamplePage> {
-  final _events = sampleEvents(DateTime.now());
+  var _events = sampleEvents(DateTime.now());
   late final MarkdayController _controller;
 
   bool _disableSundays = false;
@@ -95,6 +96,23 @@ class _ExamplePageState extends State<ExamplePage> {
     _controller.selectDay(nextDay);
   }
 
+  Future<void> _addEvent() async {
+    final event = await showDialog<MarkdayEvent>(
+      context: context,
+      builder: (context) => AddEventDialog(
+        initialDate: _controller.selectedDay ?? DateTime.now(),
+      ),
+    );
+    if (event == null || !mounted) return;
+
+    setState(() => _events = [..._events, event]);
+
+    final day = DateTime(event.date.year, event.date.month, event.date.day);
+    if (!_disableSundays || day.weekday != DateTime.sunday) {
+      _controller.selectDay(day);
+    }
+  }
+
   void _exportIcs() {
     final ics = eventsToIcs(_events);
     downloadIcsFile('placement-events.ics', ics);
@@ -107,6 +125,11 @@ class _ExamplePageState extends State<ExamplePage> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
+        floatingActionButton: FloatingActionButton(
+          onPressed: _addEvent,
+          tooltip: 'Add event',
+          child: const Icon(Icons.add),
+        ),
         appBar: AppBar(
           title: const Text('markday example'),
           actions: [
