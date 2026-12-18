@@ -175,7 +175,7 @@ TimelineGroupRow layoutGroupOccurrences({
     final left = item.offset * dayWidth;
 
     final compact = dayWidth < 28.0;
-    final width = max(4.0, span * dayWidth - 2.0);
+    final width = max(4.0, span * dayWidth - kBarHorizontalGap);
 
     final right = left + width;
 

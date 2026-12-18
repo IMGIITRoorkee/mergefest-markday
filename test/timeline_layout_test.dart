@@ -88,10 +88,10 @@ void main() {
         minLabelPillWidth: 80.0,
       );
 
-      expect(row.laneCount, 3);
+      expect(row.laneCount, 2);
       expect(row.bars[0].lane, 0);
       expect(row.bars[1].lane, 1);
-      expect(row.bars[2].lane, 2);
+      expect(row.bars[2].lane, 0);
       // Dec 30 is far enough right to reuse lane 0.
       expect(row.bars[3].lane, 0);
 

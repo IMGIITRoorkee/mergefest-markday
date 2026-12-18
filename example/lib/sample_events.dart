@@ -152,6 +152,7 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
     ),
     MarkdayEvent(
       title: 'Initech hiring drive',
+      group: 'Initech',
       date: day(1, 9),
       end: day(3, 18),
       color: interviewColor,
@@ -159,18 +160,21 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
     ),
     MarkdayEvent(
       title: 'Globex bootcamp',
+      group: 'Globex',
       date: day(2, 10),
       end: day(5, 17),
       color: assessmentColor,
     ),
     MarkdayEvent(
       title: 'Umbrella hackathon',
+      group: 'Umbrella Labs',
       date: day(2, 14),
       end: day(4, 20),
       color: testColor,
     ),
     MarkdayEvent(
       title: 'Acme sprint',
+      group: 'Acme Corp',
       date: day(12, 9),
       end: day(18, 18),
       color: deadlineColor,
