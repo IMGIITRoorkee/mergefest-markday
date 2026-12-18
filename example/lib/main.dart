@@ -242,6 +242,8 @@ class _ExamplePageState extends State<ExamplePage> {
                           ? MarkdaySelectionMode.range
                           : MarkdaySelectionMode.single,
                     ),
+                    const SizedBox(height: 12),
+                    const _EventLegend(),
                     const Divider(height: 32),
                     if (_pickRange)
                       _buildRangeSummary(context)
@@ -355,6 +357,37 @@ class _ExamplePageState extends State<ExamplePage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EventLegend extends StatelessWidget {
+  const _EventLegend();
+
+  @override
+  Widget build(BuildContext context) {
+    final textStyle = Theme.of(context).textTheme.bodySmall;
+    return Wrap(
+      spacing: 16,
+      runSpacing: 8,
+      children: [
+        for (final type in SampleEventType.values)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: type.color,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(type.label, style: textStyle),
+            ],
+          ),
+      ],
     );
   }
 }

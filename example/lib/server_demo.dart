@@ -36,19 +36,19 @@ class FakeEventServer {
           MarkdayEvent(
             title: 'Pre-placement talk',
             date: DateTime(day.year, day.month, day.day, 17),
-            color: interviewColor,
+            color: SampleEventType.interview.color,
           ),
         ],
       4 => [
           MarkdayEvent(
             title: 'Online assessment',
             date: DateTime(day.year, day.month, day.day, 18),
-            color: assessmentColor,
+            color: SampleEventType.assessment.color,
           ),
           MarkdayEvent(
             title: 'Resume deadline',
             date: DateTime(day.year, day.month, day.day, 23, 59),
-            color: deadlineColor,
+            color: SampleEventType.deadline.color,
           ),
         ],
       _ => const [],
