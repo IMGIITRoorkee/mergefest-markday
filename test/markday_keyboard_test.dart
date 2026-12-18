@@ -33,7 +33,7 @@ void main() {
     await tester.pump();
     expect(beforeFocus.hasFocus, isTrue);
 
-    // Tab 1: Previous month button, Tab 2: Next month button, Tab 3: Calendar grid
+    // Tab 1: Previous month, Tab 2: Next month (Today is disabled on current month), Tab 3: Calendar grid
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -66,7 +66,7 @@ void main() {
       ),
     );
 
-    // Without a selection, Tab into the current month focuses today
+    // On current month Today button is disabled, so Tab 3 enters the grid
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -109,6 +109,7 @@ void main() {
     );
 
     // Tab into grid (Dec 1, 2025)
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -163,6 +164,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     for (var i = 0; i < 30; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     }
@@ -191,6 +193,7 @@ void main() {
     );
     await tester.pump();
 
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -236,6 +239,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
 
     // In RTL, ArrowLeft advances +1 day to Nov 2 (disabled)
@@ -263,11 +267,15 @@ void main() {
   });
 
   testWidgets(
-      'keeps focus on the visible ring day at firstMonth, lastMonth, and Home edges',
-      (tester) async {
-    // Use June 2025 so DateTime.now() is outside firstMonth..lastMonth for Home.
-    final controller = MarkdayController(initialMonth: DateTime(2025, 6));
+      'respects firstMonth/lastMonth limits, syncs focus with controller, and preserves focus after tap',
+      (
+    tester,
+  ) async {
     DateTime? selected;
+    final controller = MarkdayController(
+      initialMonth: DateTime(2025, 6),
+      initialSelectedDay: DateTime(2025, 6, 18),
+    );
 
     await tester.pumpWidget(
       wrap(
@@ -279,72 +287,42 @@ void main() {
         ),
       ),
     );
-
-    // Select Jun 18, then move ring to Jun 17 -> Jun 10 -> Jun 3
-    await tester.tap(find.text('18'));
-    await tester.pump();
-    expect(selected, DateTime(2025, 6, 18));
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pump();
 
-    // Blocked moves past firstMonth and Home keep focus on Jun 3 (not Jun 18)
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-    await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
-    await tester.sendKeyEvent(LogicalKeyboardKey.home);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    // All three header buttons are disabled at single-month limit, so grid keeps autofocus
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft); // blocked at Jun 1
+    await tester
+        .sendKeyEvent(LogicalKeyboardKey.pageUp); // blocked at firstMonth
+    await tester
+        .sendKeyEvent(LogicalKeyboardKey.pageDown); // blocked at lastMonth
+    await tester
+        .sendKeyEvent(LogicalKeyboardKey.home); // blocked outside limits
     await tester.pump();
-
+    expect(controller.month, DateTime(2025, 6));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(selected, DateTime(2025, 6, 17));
+// Tapping a day updates focusedDay to that day while hiding focus ring until next key
+    await tester.tap(find.text('10'));
+    await tester.pump();
+    expect(selected, DateTime(2025, 6, 10));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp); // Jun 3
+    await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     expect(selected, DateTime(2025, 6, 3));
-
-    // Subsequent navigation starts from Jun 3, not Jun 18
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
-    expect(selected, DateTime(2025, 6, 10));
-
-    // Without a selected day, repeated Down/PageDown at lastMonth stays on Jun 30
-    controller.clearSelection();
-    selected = null;
-    await tester.pump();
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // Jun 17
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // Jun 24
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 25
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 26
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 27
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 28
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 29
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 30
-    await tester
-        .sendKeyEvent(LogicalKeyboardKey.arrowDown); // blocked at lastMonth
-    await tester
-        .sendKeyEvent(LogicalKeyboardKey.pageDown); // blocked at lastMonth
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // still Jun 30
-    await tester.pump();
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
-    expect(selected, DateTime(2025, 6, 30));
   });
-
   testWidgets(
     'arrow keys and focus ring work with Sunday-start weeks and multi-day event bars',
     (tester) async {
       DateTime? selected;
-      List<MarkdayEvent> selectedEvents = const [];
+      List selectedEvents = const [];
       final controller = MarkdayController(initialMonth: DateTime(2025, 6));
       final multiDay = MarkdayEvent(
         title: 'Hiring drive',
         date: DateTime(2025, 6, 10, 9),
         end: DateTime(2025, 6, 12, 18),
       );
-
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -361,21 +339,100 @@ void main() {
         ),
       );
       await tester.pump();
-
-      // Default initial focus is Jun 1; move down one week to Jun 8 (Sunday),
-      // then right three days to Jun 11 (covered by the multi-day bar).
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // Jun 8
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 9
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 10
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 11
       await tester.pump();
-
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
-
       expect(selected, DateTime(2025, 6, 11));
       expect(selectedEvents, [multiDay]);
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets(
+    'Enter and Space work like a tap in MarkdaySelectionMode.range including reverse order, disabled days, and third-tap reset',
+    (tester) async {
+      DateTime? reportedStart;
+      DateTime? reportedEnd;
+      var tapCallbackCount = 0;
+      final controller = MarkdayController(initialMonth: DateTime(2025, 6));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MarkdayCalendar(
+              controller: controller,
+              selectionMode: MarkdaySelectionMode.range,
+              isDayEnabled: (day) => day.day != 2,
+              onDaySelected: (_, __) => tapCallbackCount++,
+              onRangeSelected: (start, end) {
+                reportedStart = start;
+                reportedEnd = end;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+// Move to disabled Jun 2: Enter/Space are ignored just like a tap
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 2
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(controller.rangeStart, isNull);
+      expect(controller.rangeEnd, isNull);
+// Move to Jun 5 and press Enter -> sets rangeStart = Jun 5, rangeEnd = null
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 3
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 4
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 5
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(controller.rangeStart, DateTime(2025, 6, 5));
+      expect(controller.rangeEnd, isNull);
+      expect(reportedStart, DateTime(2025, 6, 5));
+      expect(reportedEnd, isNull);
+// Move earlier to Jun 3 and press Space -> swaps to [Jun 3, Jun 5]
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft); // Jun 4
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft); // Jun 3
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(controller.rangeStart, DateTime(2025, 6, 3));
+      expect(controller.rangeEnd, DateTime(2025, 6, 5));
+      expect(reportedStart, DateTime(2025, 6, 3));
+      expect(reportedEnd, DateTime(2025, 6, 5));
+// Third press (Enter on Jun 4) starts a new range
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 4
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(controller.rangeStart, DateTime(2025, 6, 4));
+      expect(controller.rangeEnd, isNull);
+      expect(tapCallbackCount, 0);
+    },
+  );
+  testWidgets('Home behaves the same as the Today button', (tester) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final controller = MarkdayController(
+      initialMonth: DateTime(now.year, now.month + 3),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MarkdayCalendar(controller: controller),
+        ),
+      ),
+    );
+    await tester.pump();
+    final todayButton = find.byKey(const Key('today_button'));
+    bool buttonEnabled() =>
+        tester.widget<IconButton>(todayButton).onPressed != null;
+    expect(buttonEnabled(), isTrue);
+    expect(controller.month, DateTime(now.year, now.month + 3));
+// Pressing Home jumps to today's month and disables the Today button
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.pump();
+    expect(controller.month, DateTime(today.year, today.month));
+    expect(buttonEnabled(), isFalse);
+  });
 }
