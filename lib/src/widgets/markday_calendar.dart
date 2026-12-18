@@ -20,7 +20,12 @@ class MarkdayCalendar extends StatefulWidget {
     this.onDaySelected,
     this.isDayEnabled,
     this.highlightWeekends = true,
-  });
+    this.firstDayOfWeek = DateTime.monday,
+  }) : assert(
+          firstDayOfWeek >= DateTime.monday &&
+              firstDayOfWeek <= DateTime.sunday,
+          'firstDayOfWeek must be from DateTime.monday (1) to DateTime.sunday (7)',
+        );
 
   final List<MarkdayEvent> events;
 
@@ -64,6 +69,10 @@ class MarkdayCalendar extends StatefulWidget {
   /// with the theme's error colour. Selected days and days outside the
   /// month keep their usual look.
   final bool highlightWeekends;
+
+  /// The day each week starts on, from [DateTime.monday] to
+  /// [DateTime.sunday]. Defaults to Monday.
+  final int firstDayOfWeek;
 
   @override
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
@@ -178,12 +187,13 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   double _gridHeight() {
     final pages = _pages!;
     if (!pages.hasClients || !pages.position.haveDimensions) {
-      return MonthGrid.heightOf(_effectiveController.month);
+      return MonthGrid.heightOf(
+          _effectiveController.month, widget.firstDayOfWeek);
     }
     final page = pages.page!;
     final before = page.floor();
-    final from = MonthGrid.heightOf(_monthOn(before));
-    final to = MonthGrid.heightOf(_monthOn(before + 1));
+    final from = MonthGrid.heightOf(_monthOn(before), widget.firstDayOfWeek);
+    final to = MonthGrid.heightOf(_monthOn(before + 1), widget.firstDayOfWeek);
     return from + (to - from) * (page - before);
   }
 
@@ -290,7 +300,10 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           onPrevious: _canShow(-1) ? controller.previousMonth : null,
           onNext: _canShow(1) ? controller.nextMonth : null,
         ),
-        WeekdayLabels(highlightWeekends: widget.highlightWeekends),
+        WeekdayLabels(
+          highlightWeekends: widget.highlightWeekends,
+          firstDayOfWeek: widget.firstDayOfWeek,
+        ),
         AnimatedBuilder(
           animation: _pages!,
           builder: (context, child) =>
@@ -321,7 +334,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
 
   Widget _buildMonth(DateTime month) {
     final controller = _effectiveController;
-    final days = monthGridDays(month);
+    final days = monthGridDays(month, firstDayOfWeek: widget.firstDayOfWeek);
     final eventsByDay = <DateTime, List<MarkdayEvent>>{};
     for (final event in widget.events) {
       for (final date in occurrencesBetween(event, days.first, days.last)) {
@@ -345,6 +358,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
         isDayEnabled: _isEnabled,
         onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
         highlightWeekends: widget.highlightWeekends,
+        firstDayOfWeek: widget.firstDayOfWeek,
       ),
     );
   }

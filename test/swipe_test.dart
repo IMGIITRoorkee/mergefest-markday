@@ -139,6 +139,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the height uses the first day of the week', (tester) async {
+    // August 2027 starts on a Sunday: 6 rows from Monday, 5 from Sunday.
+    controller.showMonth(DateTime(2027, 8));
+    for (final (firstDay, rows) in [
+      (DateTime.monday, 6),
+      (DateTime.sunday, 5),
+    ]) {
+      await tester.pumpWidget(wrap(MarkdayCalendar(
+        key: ValueKey(firstDay),
+        controller: controller,
+        firstDayOfWeek: firstDay,
+      )));
+      expect(gridHeight(tester), rows * 52);
+    }
+  });
+
   testWidgets('the arrows and the controller slide the months too',
       (tester) async {
     await tester.pumpWidget(wrap(MarkdayCalendar(controller: controller)));
