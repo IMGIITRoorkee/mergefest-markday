@@ -1,10 +1,10 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 
 import '../date_utils.dart';
+import '../event_layout.dart';
 import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
-import '../recurrence.dart';
 import 'month_grid.dart';
 import 'month_header.dart';
 
@@ -187,14 +187,32 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   double _gridHeight() {
     final pages = _pages!;
     if (!pages.hasClients || !pages.position.haveDimensions) {
-      return MonthGrid.heightOf(
-          _effectiveController.month, widget.firstDayOfWeek);
+      return _heightOf(_effectiveController.month);
     }
     final page = pages.page!;
     final before = page.floor();
-    final from = MonthGrid.heightOf(_monthOn(before), widget.firstDayOfWeek);
-    final to = MonthGrid.heightOf(_monthOn(before + 1), widget.firstDayOfWeek);
+    final from = _heightOf(_monthOn(before));
+    final to = _heightOf(_monthOn(before + 1));
     return from + (to - from) * (page - before);
+  }
+
+  double _heightOf(DateTime month) {
+    final weekCount = _gridEventsFor(month).days.length ~/ 7;
+    return MonthGrid.heightOf(
+        weekCount, _gridEventsFor(month).events.weekLayouts);
+  }
+
+  /// The days and event layout of each month the calendar has been asked
+  /// about, so that the pages and their heights share one calculation.
+  final Map<DateTime, ({List<DateTime> days, GridEvents events})> _gridEvents =
+      {};
+
+  ({List<DateTime> days, GridEvents events}) _gridEventsFor(DateTime month) {
+    if (_gridEvents.length > 24) _gridEvents.clear();
+    return _gridEvents.putIfAbsent(month, () {
+      final days = monthGridDays(month, firstDayOfWeek: widget.firstDayOfWeek);
+      return (days: days, events: buildGridEvents(widget.events, days));
+    });
   }
 
   bool _canShow(int offset) => _effectiveController
@@ -239,6 +257,8 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       _effectiveController.addListener(_handleControllerChanged);
     }
 
+    // The events or the first day of the week may have changed.
+    _gridEvents.clear();
     _applyMonthLimits();
     if (oldWidget.controller != widget.controller ||
         _monthOrNull(oldWidget.firstMonth) != _monthOrNull(widget.firstMonth) ||
@@ -334,15 +354,11 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
 
   Widget _buildMonth(DateTime month) {
     final controller = _effectiveController;
-    final days = monthGridDays(month, firstDayOfWeek: widget.firstDayOfWeek);
-    final eventsByDay = <DateTime, List<MarkdayEvent>>{};
-    for (final event in widget.events) {
-      for (final date in occurrencesBetween(event, days.first, days.last)) {
-        eventsByDay.putIfAbsent(dateOnly(date), () => []).add(event);
-      }
-    }
+    final gridEvents = _gridEventsFor(month).events;
     List<MarkdayEvent> eventsOn(DateTime day) =>
-        eventsByDay[dateOnly(day)] ?? const [];
+        gridEvents.allEventsByDay[dateOnly(day)] ?? const [];
+    List<MarkdayEvent> singleDayEventsOn(DateTime day) =>
+        gridEvents.singleDayEventsByDay[dateOnly(day)] ?? const [];
 
     // While months of different heights slide, the taller one runs past the
     // bottom of the pages, which clip it.
@@ -354,10 +370,11 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
         month: month,
         today: DateTime.now(),
         selectedDay: controller.selectedDay,
-        eventsOn: eventsOn,
+        eventsOn: singleDayEventsOn,
         isDayEnabled: _isEnabled,
         onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
         highlightWeekends: widget.highlightWeekends,
+        weekLayouts: gridEvents.weekLayouts,
         firstDayOfWeek: widget.firstDayOfWeek,
       ),
     );

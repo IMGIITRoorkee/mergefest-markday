@@ -155,6 +155,36 @@ void main() {
     }
   });
 
+  testWidgets('the height includes the rows made taller by event bars',
+      (tester) async {
+    await tester.pumpWidget(wrap(MarkdayCalendar(
+      controller: controller,
+      events: [
+        MarkdayEvent(
+          title: 'Hiring drive',
+          date: DateTime(2026, 12, 8),
+          end: DateTime(2026, 12, 10),
+        ),
+      ],
+    )));
+    // December 2026 has 5 weeks, and the bar makes one of them taller.
+    final withBar = gridHeight(tester);
+    expect(withBar, greaterThan(5 * 52));
+
+    final gesture = await tester.startGesture(tester.getCenter(pages));
+    await gesture.moveBy(const Offset(-20, 0));
+    await gesture.moveBy(Offset(-tester.getSize(pages).width / 2, 0));
+    await tester.pump();
+    expect(gridHeight(tester), lessThan(withBar));
+    await gesture.moveBy(Offset(-tester.getSize(pages).width / 4, 0));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    // January 2027 has 5 weeks and no bars.
+    expect(controller.month, DateTime(2027, 1));
+    expect(gridHeight(tester), 5 * 52);
+  });
+
   testWidgets('the arrows and the controller slide the months too',
       (tester) async {
     await tester.pumpWidget(wrap(MarkdayCalendar(controller: controller)));
