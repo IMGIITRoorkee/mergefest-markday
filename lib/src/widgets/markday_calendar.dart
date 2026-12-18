@@ -1,5 +1,6 @@
 import '../date_utils.dart';
 import '../event_layout.dart';
+import '../event_loading.dart';
 import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
@@ -20,6 +21,8 @@ class MarkdayCalendar extends StatefulWidget {
     this.onDaySelected,
     this.isDayEnabled,
     this.highlightWeekends = true,
+    this.eventLoader,
+    this.loadErrorBuilder,
     this.firstDayOfWeek = DateTime.monday,
     this.dimPastDays = false,
     this.format = MarkdayFormat.month,
@@ -29,6 +32,8 @@ class MarkdayCalendar extends StatefulWidget {
           'firstDayOfWeek must be from DateTime.monday (1) to DateTime.sunday (7)',
         );
 
+  /// Events the app already has. Shown with the events from [eventLoader] if
+  /// there is one; an event in both shows once.
   final List<MarkdayEvent> events;
 
   /// Rebuild with [MarkdayFormat.week] to collapse to a single row.
@@ -75,6 +80,25 @@ class MarkdayCalendar extends StatefulWidget {
   /// month keep their usual look.
   final bool highlightWeekends;
 
+  /// Loads the events of each month as the user moves to it, for apps that
+  /// get their events from a server.
+  ///
+  /// It receives the full month grid's date range in both formats. A thin bar under
+  /// the header shows while it loads, and the calendar can still be used. A
+  /// month that has loaded is remembered for as long as the calendar is shown,
+  /// so going back to it shows its events straight away. Call
+  /// [MarkdayController.reloadEvents] to load them again.
+  ///
+  /// Read the loaded events from [MarkdayController.loadedEvents] to show them
+  /// in a list of your own.
+  final MarkdayEventLoader? eventLoader;
+
+  /// Shown under the header when [eventLoader] fails for the month on screen,
+  /// in place of the default message and retry button. Call `retry` to load
+  /// the month again.
+  final Widget Function(BuildContext context, Object error, VoidCallback retry)?
+      loadErrorBuilder;
+
   /// The day each week starts on, from [DateTime.monday] to
   /// [DateTime.sunday]. Defaults to Monday.
   final int firstDayOfWeek;
@@ -105,6 +129,10 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     _effectiveController.setWeekFormat(
       widget.format == MarkdayFormat.week ? widget.firstDayOfWeek : null,
     );
+    _effectiveController.setEventLoader(
+      widget.eventLoader,
+      firstDayOfWeek: widget.firstDayOfWeek,
+    );
   }
 
   @override
@@ -127,6 +155,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       oldController.removeListener(_handleControllerChanged);
       oldController.setMonthLimits(null, null);
       oldController.setWeekFormat(null);
+      oldController.setEventLoader(null);
 
       if (widget.controller == null) {
         _internalController ??= MarkdayController(
@@ -167,6 +196,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     // A controller the parent owns outlives the calendar.
     widget.controller?.setMonthLimits(null, null);
     widget.controller?.setWeekFormat(null);
+    widget.controller?.setEventLoader(null);
     _internalController?.dispose();
     super.dispose();
   }
@@ -180,6 +210,23 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     if (!_isEnabled(day)) return;
     _effectiveController.selectDay(day);
     widget.onDaySelected?.call(day, events);
+  }
+
+  /// A bar while the month loads, or a message if it failed. Space for the
+  /// bar is kept when nothing loads, so the grid doesn't jump.
+  Widget _buildLoadState(BuildContext context, MarkdayController controller) {
+    final error = controller.eventsError;
+    if (error != null) {
+      return widget.loadErrorBuilder
+              ?.call(context, error, controller.retryEvents) ??
+          _LoadError(onRetry: controller.retryEvents);
+    }
+    return SizedBox(
+      height: 4,
+      child: controller.isLoadingEvents
+          ? const LinearProgressIndicator(semanticsLabel: 'Loading events')
+          : null,
+    );
   }
 
   @override
@@ -204,7 +251,10 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           controller.canShowPreviousWeek ? controller.previousWeek : null;
       next = controller.canShowNextWeek ? controller.nextWeek : null;
     }
-    final gridEvents = buildGridEvents(widget.events, days);
+    final shown = widget.eventLoader == null
+        ? widget.events
+        : withoutRepeats([...widget.events, ...controller.loadedEvents]);
+    final gridEvents = buildGridEvents(shown, days);
     List<MarkdayEvent> eventsOn(DateTime day) =>
         gridEvents.allEventsByDay[dateOnly(day)] ?? const [];
     List<MarkdayEvent> singleDayEventsOn(DateTime day) =>
@@ -219,6 +269,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           onPrevious: previous,
           onNext: next,
         ),
+        if (widget.eventLoader != null) _buildLoadState(context, controller),
         AnimatedSize(
           key: ValueKey(controller.month),
           alignment: Alignment.topCenter,
@@ -241,6 +292,35 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 12, end: 8),
+            child: Icon(Icons.error_outline, color: colors.error, size: 20),
+          ),
+          Expanded(
+            child: Text(
+              "Couldn't load this month's events",
+              style: TextStyle(color: colors.error),
+            ),
+          ),
+          TextButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
+      ),
     );
   }
 }

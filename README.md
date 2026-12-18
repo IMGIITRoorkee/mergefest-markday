@@ -135,6 +135,27 @@ MarkdayCalendar(
   opens the focused month. For example, collapse on 30 December 2026 and
   expand to return to December, or tap 2 January first to open January 2027.
 
+### Load events by month
+
+If your events come from a server, give an `eventLoader` instead of loading them all first.
+It receives the first and last day of the focused month's full grid, including
+days from adjacent months. Week format uses the same cache, so moving between
+weeks in that month or expanding the calendar needs no extra request.
+
+```dart
+MarkdayCalendar(
+  controller: controller,
+  eventLoader: (firstDay, lastDay) => api.getEvents(firstDay, lastDay),
+)
+```
+
+- A thin bar shows under the header while a month loads, and the calendar can still be used.
+- An answer always fills the month it was asked for, even if it comes late or out of order.
+- An event sent more than once, or also in `events`, shows once. `events` and loaded events are shown together.
+- Loaded months are remembered while the calendar is shown. Call `controller.reloadEvents()` to load them again.
+- If a load fails, a message with a retry button shows, and the month is tried again when the user comes back to it. Use `loadErrorBuilder` to show your own.
+- `controller.loadedEvents`, `controller.isLoadingEvents` and `controller.eventsError` describe the month on screen, and the controller notifies its listeners when they change, so you can show the loaded events in your own list.
+
 Requires Flutter 3.24 or newer.
 
 ## Contributing
