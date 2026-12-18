@@ -16,6 +16,7 @@ class DayCell extends StatelessWidget {
     this.barsAreaHeight = 0,
     this.joinsPrevious = false,
     this.joinsNext = false,
+    this.isPast = false,
   });
 
   final DateTime day;
@@ -27,6 +28,7 @@ class DayCell extends StatelessWidget {
   final bool isWeekend;
   final VoidCallback onTap;
   final double barsAreaHeight;
+  final bool isPast;
 
   static const double topPadding = 5;
   static const double dayNumberSize = 32;
@@ -55,10 +57,16 @@ class DayCell extends StatelessWidget {
     } else if (isSelected) {
       textColor = colors.onPrimary;
     } else if (inBand) {
-      // Days from other months stay a little faded inside the band.
-      textColor = isOutsideMonth
-          ? colors.onPrimaryContainer.withAlpha(166)
-          : colors.onPrimaryContainer;
+      // Days from other months, and past days when they're dimmed, stay
+      // faded inside the band.
+      textColor = isPast
+          ? colors.onPrimaryContainer.withAlpha(97)
+          : isOutsideMonth
+              ? colors.onPrimaryContainer.withAlpha(166)
+              : colors.onPrimaryContainer;
+    } else if (isPast) {
+      textColor =
+          (isOutsideMonth ? colors.outline : colors.onSurface).withAlpha(97);
     } else if (isOutsideMonth) {
       textColor = colors.outline;
     } else if (isWeekend) {
@@ -106,7 +114,7 @@ class DayCell extends StatelessWidget {
             ),
           ),
           const SizedBox(height: markersGap),
-          EventMarkers(events: events),
+          EventMarkers(events: events, isFaded: isPast),
         ],
       ),
     );
