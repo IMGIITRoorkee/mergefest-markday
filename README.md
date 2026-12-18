@@ -1,6 +1,6 @@
 # markday
 
-A Flutter month calendar that puts a coloured dot under each day that has events, such as tests, online assessments and interviews. A day with more than three events shows a "+N" after its dots.
+A Flutter month calendar that puts a coloured dot under each day that has events, such as tests, online assessments and interviews.
 
 [Try the example in your browser](https://imgiitroorkee.github.io/mergefest-markday/)
 

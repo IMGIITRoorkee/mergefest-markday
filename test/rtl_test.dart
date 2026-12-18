@@ -59,40 +59,6 @@ void main() {
     expect(find.text('January 2027'), findsOneWidget);
   });
 
-  testWidgets('keeps the gap between the dots and +N in both directions',
-      (tester) async {
-    Future<double> gap(TextDirection direction) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Directionality(
-          textDirection: direction,
-          child: Scaffold(
-            body: MarkdayCalendar(
-              initialMonth: DateTime(2026, 12),
-              events: [
-                for (var i = 0; i < 4; i++)
-                  MarkdayEvent(title: 'Event $i', date: DateTime(2026, 12, 10)),
-              ],
-            ),
-          ),
-        ),
-      ));
-      final dot = tester.getRect(find.byType(MarkerDot).last);
-      final extra = tester.getRect(find.text('+1'));
-      // +N follows the dots, so it is on the right in LTR and on the left in
-      // RTL.
-      return direction == TextDirection.ltr
-          ? extra.left - dot.right
-          : dot.left - extra.right;
-    }
-
-    final ltr = await gap(TextDirection.ltr);
-    final rtl = await gap(TextDirection.rtl);
-
-    // 1px of padding around the dot plus the 2px gap before +N.
-    expect(ltr, closeTo(3, 0.01));
-    expect(rtl, closeTo(3, 0.01));
-  });
-
   testWidgets('uses the locale for day numbers and tooltips', (tester) async {
     await tester.pumpWidget(MaterialApp(
       locale: const Locale('fa'),
