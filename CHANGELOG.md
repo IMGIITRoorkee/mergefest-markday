@@ -14,3 +14,4 @@
 - `firstMonth` and `lastMonth` limit the months the user can move to.
 - Days with more than three events show "+N" after the dots.
 - `selectionMode: MarkdaySelectionMode.range` lets the user pick a range of days, reported through `onRangeSelected`.
+- `firstDayOfWeek` chooses the day each week starts on, Monday by default.

@@ -268,6 +268,23 @@ void main() {
     expect(cell(tester, DateTime(2026, 12, 14)).joinsPrevious, isTrue);
   });
 
+  testWidgets('the band still joins up when weeks start on Sunday',
+      (tester) async {
+    controller.selectRange(DateTime(2026, 12, 10), DateTime(2026, 12, 16));
+    await tester.pumpWidget(wrap(MarkdayCalendar(
+      controller: controller,
+      selectionMode: MarkdaySelectionMode.range,
+      firstDayOfWeek: DateTime.sunday,
+    )));
+
+    // Saturday 12th ends a row and Sunday 13th starts the next one.
+    final saturday = tester.getRect(cellOf(DateTime(2026, 12, 12)));
+    final sunday = tester.getRect(cellOf(DateTime(2026, 12, 13)));
+    expect(sunday.top, greaterThan(saturday.top));
+    expect(cell(tester, DateTime(2026, 12, 12)).joinsNext, isTrue);
+    expect(cell(tester, DateTime(2026, 12, 13)).joinsPrevious, isTrue);
+  });
+
   testWidgets('onDaySelected is not called in range mode', (tester) async {
     var calls = 0;
     await tester.pumpWidget(rangeCalendar(onDaySelected: (_, __) => calls++));
