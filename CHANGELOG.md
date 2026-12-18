@@ -13,6 +13,8 @@
 - `googleCalendarLink` and `outlookCalendarLink` build calendar links for an event.
 - `firstMonth` and `lastMonth` limit the months the user can move to.
 - Days with more than three events show "+N" after the dots.
+- `eventLoader` loads the events of each month as the user moves to it.
 - `firstDayOfWeek` chooses the day each week starts on, Monday by default.
 - Add optional `end` field to `MarkdayEvent`, render multi-day events as bars across weeks, and export `eventCoversDay`.
-- `MarkdayWeekView` shows a week with hours, with overlapping events side by side. It takes the same `firstDayOfWeek` as `MarkdayCalendar`.
+- `dimPastDays` fades the number and event dots of days before today.
+- `MarkdayWeekView` shows a week with hours, with overlapping events side by side, and events of 24 hours or more in a strip above the hours. It takes the same `firstDayOfWeek` as `MarkdayCalendar`.

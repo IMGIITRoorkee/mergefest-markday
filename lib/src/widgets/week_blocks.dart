@@ -155,23 +155,37 @@ class NowLine extends StatelessWidget {
 
 /// What a screen reader says for [segment]: the title and when it happens,
 /// with the dates too if it's on more than one day.
-String segmentLabel(BuildContext context, WeekSegment segment) {
+String segmentLabel(BuildContext context, WeekSegment segment) => eventLabel(
+      context,
+      segment.event.title,
+      segment.occurrenceStart,
+      segment.occurrenceEnd,
+      withDates: segment.continuesFromPrevious || segment.continuesToNext,
+    );
+
+/// What a screen reader says for an event called [title] from [start] to
+/// [end]: the times, and the dates too if [withDates].
+String eventLabel(
+  BuildContext context,
+  String title,
+  DateTime start,
+  DateTime? end, {
+  required bool withDates,
+}) {
   final localizations = MaterialLocalizations.of(context);
   String time(DateTime date) => localizations.formatTimeOfDay(
         TimeOfDay.fromDateTime(date),
         alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
       );
 
-  final start = segment.occurrenceStart;
-  final end = segment.occurrenceEnd;
   final String when;
   if (end == null) {
     when = time(start);
-  } else if (segment.continuesFromPrevious || segment.continuesToNext) {
+  } else if (withDates) {
     when = '${localizations.formatMediumDate(start)} ${time(start)} – '
         '${localizations.formatMediumDate(end)} ${time(end)}';
   } else {
     when = '${time(start)} – ${time(end)}';
   }
-  return '${segment.event.title}, $when';
+  return '$title, $when';
 }

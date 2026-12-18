@@ -5,6 +5,7 @@ import '../date_utils.dart';
 import '../markday_event.dart';
 import '../material.dart';
 import '../week_layout.dart';
+import 'all_day_strip.dart';
 import 'week_blocks.dart';
 
 /// A week with the days across the top and the hours down the side. Each event
@@ -21,6 +22,12 @@ import 'week_blocks.dart';
 /// An event without a [MarkdayEvent.end], or with one that isn't after its
 /// start, is shown as a 15-minute block. Shorter events are drawn that tall
 /// too.
+///
+/// Events that last 24 hours or more are bars in a strip above the hours, as
+/// [showsInAllDayStrip] explains, so they don't take a column all day. The
+/// strip shows up to four lines, or two when the view is narrower than 600
+/// pixels, as on a phone. If there are more, the last line has a "+N" under
+/// each day, which calls [onMoreTap].
 class MarkdayWeekView extends StatefulWidget {
   const MarkdayWeekView({
     super.key,
@@ -49,15 +56,17 @@ class MarkdayWeekView extends StatefulWidget {
   final double hourHeight;
 
   /// Called with the tapped event, as the object in [events], and the start of
-  /// the occurrence that was tapped.
+  /// the occurrence that was tapped, for a block in the hours or a bar in the
+  /// strip above them.
   ///
   /// For an event that doesn't repeat, that's [MarkdayEvent.date]. An event
   /// that goes over midnight has the same start on all its days.
   final void Function(MarkdayEvent event, DateTime start)? onEventTap;
 
-  /// Called when a "+N" block is tapped, which stands for events that don't
-  /// fit next to each other. Gets the day and all of its events, as the
-  /// objects in [events], like [MarkdayCalendar.onDaySelected] does.
+  /// Called when a "+N" is tapped, in the hours or in the strip, which stands
+  /// for events there was no room for. Gets the day and all of its events, in
+  /// the hours and in the strip, as the objects in [events], like
+  /// [MarkdayCalendar.onDaySelected] does.
   final void Function(DateTime day, List<MarkdayEvent> events)? onMoreTap;
 
   /// The day each week starts on, from [DateTime.monday] to
@@ -70,6 +79,12 @@ class MarkdayWeekView extends StatefulWidget {
 
 class _MarkdayWeekViewState extends State<MarkdayWeekView> {
   static const double _hoursWidth = 40;
+
+  /// Narrower than this, the view is on a phone, and the strip above the hours
+  /// shows fewer lines.
+  static const double _phoneWidth = 600;
+  static const int _stripLines = 4;
+  static const int _phoneStripLines = 2;
 
   /// The first day shown.
   late DateTime _weekStart;
@@ -142,7 +157,37 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
     final now = DateTime.now();
     final days = [for (var i = 0; i < 7; i++) _day(i)];
     final today = days.indexWhere((day) => isSameDay(day, now));
-    final segments = weekSegments(widget.events, _weekStart);
+    final segments = weekSegments(
+      [
+        for (final event in widget.events)
+          if (!showsInAllDayStrip(event)) event,
+      ],
+      _weekStart,
+    );
+    final strip = allDayStripLayout(
+      [
+        for (final event in widget.events)
+          if (showsInAllDayStrip(event)) event,
+      ],
+      _weekStart,
+    );
+
+    // All the events on a day, in the hours and in the strip, in the order
+    // the app gave them.
+    List<MarkdayEvent> eventsOn(int day) {
+      final onDay = {
+        for (final segment in strip.segments)
+          if (segment.startCol <= day && day <= segment.endCol) segment.event,
+        for (final segment in segments[day]) segment.event,
+      };
+      return {
+        for (final event in widget.events)
+          if (onDay.contains(event)) event,
+      }.toList();
+    }
+
+    final onEventTap = widget.onEventTap;
+    final onMoreTap = widget.onMoreTap;
 
     final view = Column(
       children: [
@@ -161,6 +206,33 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
             ],
           ),
         ),
+        if (strip.lineCount > 0)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final lines = constraints.maxWidth < _phoneWidth
+                  ? _phoneStripLines
+                  : _stripLines;
+              return Padding(
+                padding: const EdgeInsetsDirectional.only(start: _hoursWidth),
+                child: SizedBox(
+                  height: AllDayStrip.height(context, strip, lines),
+                  child: AllDayStrip(
+                    layout: strip,
+                    maxLines: lines,
+                    onBarTap: onEventTap == null
+                        ? null
+                        : (segment) => onEventTap(
+                              segment.event,
+                              segment.occurrenceStart,
+                            ),
+                    onMoreTap: onMoreTap == null
+                        ? null
+                        : (day) => onMoreTap(days[day], eventsOn(day)),
+                  ),
+                ),
+              );
+            },
+          ),
         const Divider(height: 1),
         Expanded(
           child: LayoutBuilder(
@@ -173,6 +245,7 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
                   dayWidth: max(0, constraints.maxWidth - _hoursWidth) / 7,
                   days: days,
                   segments: segments,
+                  eventsOn: eventsOn,
                   today: today,
                   now: now,
                 ),
@@ -195,6 +268,7 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
     required double dayWidth,
     required List<DateTime> days,
     required List<List<WeekSegment>> segments,
+    required List<MarkdayEvent> Function(int day) eventsOn,
     required int today,
     required DateTime now,
   }) {
@@ -229,7 +303,13 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
             child: ColoredBox(color: lineColor),
           ),
         for (var day = 0; day < 7; day++)
-          ..._buildDay(days[day], segments[day], day * dayWidth, dayWidth),
+          ..._buildDay(
+            days[day],
+            segments[day],
+            () => eventsOn(day),
+            day * dayWidth,
+            dayWidth,
+          ),
         if (today >= 0)
           PositionedDirectional(
             start: _hoursWidth + today * dayWidth,
@@ -245,6 +325,7 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
   List<Widget> _buildDay(
     DateTime day,
     List<WeekSegment> segments,
+    List<MarkdayEvent> Function() eventsOn,
     double dayStart,
     double dayWidth,
   ) {
@@ -291,10 +372,7 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
             onTap: onMoreTap == null
                 ? null
                 // A set, as a repeating event can be on one day twice.
-                : () => onMoreTap(
-                      day,
-                      {for (final segment in segments) segment.event}.toList(),
-                    ),
+                : () => onMoreTap(day, eventsOn()),
           ),
         ),
     ];

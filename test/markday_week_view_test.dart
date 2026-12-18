@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
 import 'package:markday/src/material.dart';
+import 'package:markday/src/widgets/all_day_strip.dart';
+import 'package:markday/src/widgets/week_bars.dart';
 import 'package:markday/src/widgets/week_blocks.dart';
 
 // Monday 14 December 2020. A week in the past, since this week opens at now.
@@ -27,6 +29,10 @@ Future<void> pump(
 
 Finder block(String title) => find.byWidgetPredicate((widget) =>
     widget is WeekEventBlock && widget.segment.event.title == title);
+
+/// A bar in the strip above the hours.
+Finder bar(String title) => find.byWidgetPredicate(
+    (widget) => widget is EventBar && widget.segment.event.title == title);
 
 ScrollPosition position(WidgetTester tester) =>
     tester.state<ScrollableState>(find.byType(Scrollable)).position;
@@ -442,7 +448,8 @@ void main() {
       tester,
       MarkdayWeekView(
         initialWeek: at(0, 0),
-        events: [MarkdayEvent(title: 'A', date: at(1, 20), end: at(3, 10))],
+        // Shorter than a day, so it stays in the hours.
+        events: [MarkdayEvent(title: 'A', date: at(1, 22), end: at(2, 2))],
       ),
     );
     final corners = [
@@ -455,7 +462,7 @@ void main() {
         for (final c in corners)
           (c.topLeft != Radius.zero, c.bottomLeft != Radius.zero),
       ],
-      [(true, false), (false, false), (false, true)],
+      [(true, false), (false, true)],
     );
   });
 
@@ -513,5 +520,245 @@ void main() {
     );
     expect(block('A'), findsOneWidget);
     expect(find.text('A'), findsNothing);
+  });
+
+  group('strip above the hours', () {
+    // Saturday 12 to Sunday 20 December: all of this week, and a bit more.
+    final camp = MarkdayEvent(
+      title: 'Winter camp',
+      date: at(-2, 9),
+      end: at(6, 18),
+    );
+    final oaTest =
+        MarkdayEvent(title: 'OA test', date: at(1, 10), end: at(1, 11));
+    final interview =
+        MarkdayEvent(title: 'Interview', date: at(2, 14), end: at(2, 15));
+
+    /// The top of the hours, which the strip is above.
+    double hoursTop(WidgetTester tester) =>
+        tester.getTopLeft(find.byType(SingleChildScrollView)).dy;
+
+    testWidgets('keeps a long camp out of the hours on a phone',
+        (tester) async {
+      final taps = <(MarkdayEvent, DateTime)>[];
+      await pump(
+        tester,
+        MarkdayWeekView(
+          initialWeek: at(0, 0),
+          events: [camp, oaTest, interview],
+          onEventTap: (event, start) => taps.add((event, start)),
+        ),
+        size: const Size(360, 640),
+      );
+      expect(tester.takeException(), isNull);
+
+      // The other two have their day to themselves.
+      expect(block('OA test'), findsOneWidget);
+      expect(block('Interview'), findsOneWidget);
+      expect(block('Winter camp'), findsNothing);
+      expect(find.byType(WeekMoreBlock), findsNothing);
+      final dayWidth = (360 - 40) / 7;
+      expect(tester.getSize(block('OA test')).width, closeTo(dayWidth - 1, 1));
+      expect(
+          tester.getSize(block('Interview')).width, closeTo(dayWidth - 1, 1));
+
+      // One bar over the whole week, above the hours. It goes on from last
+      // week, so it starts at the edge, and ends 2 pixels before Sunday's.
+      final campBar = tester.getRect(bar('Winter camp'));
+      expect(campBar.left, 40);
+      expect(campBar.right, 358);
+      expect(campBar.bottom, lessThanOrEqualTo(hoursTop(tester)));
+      expect(campBar.top,
+          greaterThanOrEqualTo(tester.getBottomLeft(find.text('20')).dy));
+
+      await tester.tap(bar('Winter camp'));
+      expect(taps, [(camp, at(-2, 9))]);
+    });
+
+    testWidgets('keeps short events that go over midnight in the hours',
+        (tester) async {
+      await pump(
+        tester,
+        MarkdayWeekView(
+          initialWeek: at(0, 0),
+          events: [
+            MarkdayEvent(title: 'Late talk', date: at(1, 22), end: at(2, 2)),
+            MarkdayEvent(title: 'Day', date: at(3, 9), end: at(4, 9)),
+          ],
+        ),
+      );
+      expect(block('Late talk'), findsNWidgets(2));
+      expect(bar('Late talk'), findsNothing);
+      // 24 hours is enough for the strip.
+      expect(bar('Day'), findsOneWidget);
+      expect(block('Day'), findsNothing);
+    });
+
+    testWidgets('is not there in a week without long events', (tester) async {
+      await pump(
+        tester,
+        MarkdayWeekView(initialWeek: at(0, 0), events: [oaTest, interview]),
+      );
+      expect(find.byType(AllDayStrip), findsNothing);
+    });
+
+    testWidgets('keeps each bar on its line, and the strip grows to 4 lines',
+        (tester) async {
+      await pump(
+        tester,
+        MarkdayWeekView(
+          initialWeek: at(0, 0),
+          events: [
+            MarkdayEvent(title: 'Mon-Wed', date: at(0, 9), end: at(2, 18)),
+            MarkdayEvent(title: 'Tue-Fri', date: at(1, 9), end: at(4, 18)),
+            MarkdayEvent(title: 'Thu-Sat', date: at(3, 9), end: at(5, 18)),
+            camp,
+          ],
+        ),
+      );
+      double top(String title) => tester.getTopLeft(bar(title)).dy;
+
+      // The camp starts first, so it has the top line. Thursday to Saturday
+      // fits under Monday to Wednesday, after it ends.
+      expect(top('Winter camp'), lessThan(top('Mon-Wed')));
+      expect(top('Mon-Wed'), lessThan(top('Tue-Fri')));
+      expect(top('Thu-Sat'), top('Mon-Wed'));
+      expect(find.byType(WeekMoreBlock), findsNothing);
+      expect(find.textContaining('+'), findsNothing);
+    });
+
+    group('on a phone', () {
+      final long = [
+        camp,
+        MarkdayEvent(title: 'Bootcamp', date: at(0, 9), end: at(2, 18)),
+        MarkdayEvent(title: 'Hackathon', date: at(1, 9), end: at(2, 9)),
+      ];
+
+      testWidgets('shows 2 lines, the second with a +N that gives the day',
+          (tester) async {
+        final taps = <(DateTime, List<MarkdayEvent>)>[];
+        await pump(
+          tester,
+          MarkdayWeekView(
+            initialWeek: at(0, 0),
+            events: [oaTest, ...long],
+            onMoreTap: (day, events) => taps.add((day, events)),
+          ),
+          size: const Size(360, 640),
+        );
+        final strip = tester.getRect(find.byType(AllDayStrip));
+        expect(strip.height, 2 * (18 + 2) + 2);
+
+        expect(bar('Winter camp'), findsOneWidget);
+        expect(bar('Bootcamp'), findsNothing);
+        expect(bar('Hackathon'), findsNothing);
+        // Bootcamp is on Monday to Wednesday, and the hackathon on Tuesday
+        // and Wednesday.
+        expect(find.text('+1'), findsOneWidget);
+        expect(find.text('+2'), findsNWidgets(2));
+        expect(
+          tester.getCenter(find.text('+1')).dx,
+          closeTo(40 + (360 - 40) / 7 / 2, 1),
+        );
+
+        await tester.tap(find.text('+2').first);
+        final (day, events) = taps.single;
+        expect(day, DateTime(2020, 12, 15));
+        // Everything on Tuesday, in the hours too, in the order given.
+        expect(events, [oaTest, ...long]);
+      });
+
+      testWidgets('copes with large text', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pump(
+          tester,
+          MarkdayWeekView(initialWeek: at(0, 0), events: [oaTest, ...long]),
+          size: const Size(360, 640),
+        );
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(bar('Winter camp')).height, greaterThan(18));
+      });
+    });
+
+    testWidgets('the +N in the hours gives the events in the strip too',
+        (tester) async {
+      final taps = <List<MarkdayEvent>>[];
+      final crowd = [
+        for (final title in ['A', 'B', 'C', 'D'])
+          MarkdayEvent(title: title, date: at(1, 10), end: at(1, 11)),
+      ];
+      await pump(
+        tester,
+        MarkdayWeekView(
+          initialWeek: at(0, 0),
+          events: [...crowd, camp],
+          onMoreTap: (_, events) => taps.add(events),
+        ),
+        size: const Size(360, 640),
+      );
+      await tester.tap(find.byType(WeekMoreBlock));
+      expect(taps.single, [...crowd, camp]);
+    });
+
+    testWidgets('mirrors the bars right to left', (tester) async {
+      await pump(
+        tester,
+        MarkdayWeekView(
+          initialWeek: at(0, 0),
+          events: [
+            camp,
+            MarkdayEvent(title: 'Mon-Tue', date: at(0, 9), end: at(1, 18)),
+          ],
+        ),
+        direction: TextDirection.rtl,
+      );
+
+      // Monday is next to the hours, on the right, and Sunday on the left.
+      final week = tester.getRect(bar('Winter camp'));
+      expect(week.right, 700);
+      expect(week.left, 2);
+      final monTue = tester.getRect(bar('Mon-Tue'));
+      expect(monTue.right, 698);
+      expect(monTue.left, 700 - 2 * 100 + 2);
+      expect(block('Mon-Tue'), findsNothing);
+    });
+
+    testWidgets('a bar says its title and dates', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(
+        tester,
+        MarkdayWeekView(
+          initialWeek: at(0, 0),
+          events: [camp],
+          onEventTap: (_, __) {},
+        ),
+      );
+      expect(
+        tester.getSemantics(bar('Winter camp')),
+        matchesSemantics(
+          label: 'Winter camp, Sat, Dec 12 9:00 AM – Sun, Dec 20 6:00 PM',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('starts the bars on the first day of the week', (tester) async {
+      await pump(
+        tester,
+        MarkdayWeekView(
+          initialWeek: at(0, 0),
+          firstDayOfWeek: DateTime.sunday,
+          events: [
+            MarkdayEvent(title: 'Sun-Mon', date: at(-1, 9), end: at(0, 18)),
+          ],
+        ),
+      );
+      final sunMon = tester.getRect(bar('Sun-Mon'));
+      expect(sunMon.left, 42);
+      expect(sunMon.right, 238);
+    });
   });
 }

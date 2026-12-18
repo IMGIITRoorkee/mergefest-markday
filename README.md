@@ -102,6 +102,8 @@ Expanded(
 - It opens about an hour before now if today is in the week, and at 8 in the morning if not.
 - Each event runs from its `date` to its `end`. One without an `end`, or shorter than 15 minutes, is drawn as 15 minutes.
 - Events that overlap sit side by side. If a day is too narrow for all of them, as on a phone, the rest become a "+N" block.
+- Events that last 24 hours or more go in a strip above the hours, as bars laid out like the month's, so they don't fill each day from top to bottom. The 24 hours are counted on the clock, from `date` to `end`, so daylight saving can't move an event. Shorter events stay in the hours, even when they go over midnight, like a talk from 10 pm to 2 am.
+- The strip shows up to 4 lines, or 2 when the week view is narrower than 600 pixels, as on a phone. If there are more, the last line has a "+N" under each day, which calls `onMoreTap` like the "+N" in the hours.
 
 To repeat an event, give it a `recurrence`:
 
@@ -133,6 +135,22 @@ MarkdayCalendar(controller: controller, events: events);
 controller.showMonth(DateTime(2027, 1));
 controller.selectDay(DateTime(2027, 1, 15));
 ```
+
+If your events come from a server, give an `eventLoader` instead of loading them all first. It's called with the first and last day of the grid each time the user moves to a month it hasn't loaded:
+
+```dart
+MarkdayCalendar(
+  controller: controller,
+  eventLoader: (firstDay, lastDay) => api.getEvents(firstDay, lastDay),
+)
+```
+
+- A thin bar shows under the header while a month loads, and the calendar can still be used.
+- An answer always fills the month it was asked for, even if it comes late or out of order.
+- An event sent more than once, or also in `events`, shows once. `events` and loaded events are shown together.
+- Loaded months are remembered while the calendar is shown. Call `controller.reloadEvents()` to load them again.
+- If a load fails, a message with a retry button shows, and the month is tried again when the user comes back to it. Use `loadErrorBuilder` to show your own.
+- `controller.loadedEvents`, `controller.isLoadingEvents` and `controller.eventsError` describe the month on screen, and the controller notifies its listeners when they change, so you can show the loaded events in your own list.
 
 Requires Flutter 3.24 or newer.
 

@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'add_event_dialog.dart';
 import 'ics_download.dart';
 import 'sample_events.dart';
+import 'server_demo.dart';
 
 void main() => runApp(const ExampleApp());
 
@@ -44,7 +45,6 @@ class ExamplePage extends StatefulWidget {
 
 class _ExamplePageState extends State<ExamplePage> {
   final _sampleEvents = sampleEvents(DateTime.now());
-  final _busyWeek = busyWeekEvents(DateTime.now());
   var _addedEvents = <MarkdayEvent>[];
   MarkdayEvent? _lastAdded;
   late final MarkdayController _controller;
@@ -56,10 +56,6 @@ class _ExamplePageState extends State<ExamplePage> {
   /// The sample events, or none when they're hidden in the settings drawer.
   List<MarkdayEvent> get _visibleEvents =>
       [if (_showEvents) ..._sampleEvents, ..._addedEvents];
-
-  /// The week view's own sample events, hidden by the same setting.
-  List<MarkdayEvent> get _weekEvents =>
-      [if (_showEvents) ..._busyWeek, ..._addedEvents];
 
   @override
   void initState() {
@@ -139,7 +135,7 @@ class _ExamplePageState extends State<ExamplePage> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         floatingActionButton: FloatingActionButton(
           onPressed: _addEvent,
@@ -169,6 +165,7 @@ class _ExamplePageState extends State<ExamplePage> {
             tabs: [
               Tab(text: 'Calendar'),
               Tab(text: 'Agenda'),
+              Tab(text: 'From a server'),
             ],
           ),
         ),
@@ -232,6 +229,13 @@ class _ExamplePageState extends State<ExamplePage> {
                 ),
               ),
             ),
+            Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: const ServerDemoPage(),
+              ),
+            ),
           ],
         ),
       ),
@@ -250,7 +254,7 @@ class _ExamplePageState extends State<ExamplePage> {
             // A new key makes it open at the week of the event just added.
             key: ObjectKey(_lastAdded),
             initialWeek: _lastAdded?.date,
-            events: _weekEvents,
+            events: _visibleEvents,
             onEventTap: (event, start) => _showDay(start, [event]),
             onMoreTap: _showDay,
           ),
@@ -308,6 +312,8 @@ class _ExamplePageState extends State<ExamplePage> {
               isDayEnabled: (day) =>
                   !_disableSundays || day.weekday != DateTime.sunday,
             ),
+            const SizedBox(height: 12),
+            const _EventLegend(),
             const Divider(height: 32),
             if (selectedDay == null)
               const Text('Tap a day or jump to the next event.')
@@ -373,6 +379,37 @@ class _ExamplePageState extends State<ExamplePage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EventLegend extends StatelessWidget {
+  const _EventLegend();
+
+  @override
+  Widget build(BuildContext context) {
+    final textStyle = Theme.of(context).textTheme.bodySmall;
+    return Wrap(
+      spacing: 16,
+      runSpacing: 8,
+      children: [
+        for (final type in SampleEventType.values)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: type.color,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(type.label, style: textStyle),
+            ],
+          ),
+      ],
     );
   }
 }

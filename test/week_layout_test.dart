@@ -332,4 +332,115 @@ void main() {
       }
     }
   });
+
+  group('showsInAllDayStrip', () {
+    test('picks events of 24 hours or more', () {
+      expect(showsInAllDayStrip(event('A', at(0, 9), at(1, 9))), isTrue);
+      expect(showsInAllDayStrip(event('A', at(0, 9), at(4, 8))), isTrue);
+      expect(showsInAllDayStrip(event('A', at(0, 0), at(1, 0))), isTrue);
+    });
+
+    test('leaves shorter ones in the hours, even over midnight', () {
+      expect(showsInAllDayStrip(event('A', at(0, 22), at(1, 2))), isFalse);
+      expect(showsInAllDayStrip(event('A', at(0, 9), at(1, 8, 59))), isFalse);
+      expect(showsInAllDayStrip(event('A', at(0, 9), at(0, 18))), isFalse);
+    });
+
+    test('leaves events without a usable end in the hours', () {
+      expect(showsInAllDayStrip(event('A', at(0, 9))), isFalse);
+      expect(showsInAllDayStrip(event('A', at(0, 9), at(0, 9))), isFalse);
+      expect(showsInAllDayStrip(event('A', at(2, 9), at(0, 9))), isFalse);
+    });
+
+    test('counts on the clock, whatever daylight saving does', () {
+      // Clocks go forward in Europe and back in the US on these nights, so a
+      // day there may have 23 or 25 hours.
+      expect(
+        showsInAllDayStrip(
+            event('A', DateTime(2026, 3, 28, 9), DateTime(2026, 3, 29, 9))),
+        isTrue,
+      );
+      expect(
+        showsInAllDayStrip(
+            event('A', DateTime(2026, 11, 1, 9), DateTime(2026, 11, 2, 8))),
+        isFalse,
+      );
+    });
+  });
+
+  group('allDayStripLayout', () {
+    test('gives each occurrence one bar that keeps its line', () {
+      final layout = allDayStripLayout([
+        event('Mon-Wed', at(0, 9), at(2, 18)),
+        event('Tue-Fri', at(1, 9), at(4, 18)),
+        event('Thu-Sat', at(3, 9), at(5, 18)),
+      ], monday);
+      expect(layout.lineCount, 2);
+      expect(
+        [
+          for (final s in layout.segments)
+            (s.event.title, s.startCol, s.endCol, s.line),
+        ],
+        [
+          ('Mon-Wed', 0, 2, 0),
+          ('Tue-Fri', 1, 4, 1),
+          ('Thu-Sat', 3, 5, 0),
+        ],
+      );
+    });
+
+    test('cuts bars at the edges of the week', () {
+      final layout = allDayStripLayout([
+        event('camp', at(-2, 9), at(9, 18)),
+      ], monday);
+      final segment = layout.segments.single;
+      expect((segment.startCol, segment.endCol), (0, 6));
+      expect(segment.continuesFromPrevious, isTrue);
+      expect(segment.continuesToNext, isTrue);
+      expect(segment.occurrenceStart, at(-2, 9));
+    });
+
+    test('follows the week, whichever day it starts on', () {
+      final segment = allDayStripLayout([
+        event('A', at(-1, 9), at(0, 18)),
+      ], at(-1, 0))
+          .segments
+          .single;
+      expect((segment.startCol, segment.endCol), (0, 1));
+    });
+
+    test('puts a whole day on that day only', () {
+      final segment = allDayStripLayout([
+        event('A', at(2, 0), at(3, 0)),
+      ], monday)
+          .segments
+          .single;
+      expect((segment.startCol, segment.endCol), (2, 2));
+    });
+
+    test('gives each time a repeating event happens its own bar', () {
+      final layout = allDayStripLayout([
+        MarkdayEvent(
+          title: 'A',
+          date: at(-7, 9),
+          end: at(-6, 18),
+          recurrence: MarkdayRecurrence(
+            frequency: MarkdayFrequency.weekly,
+            weekdays: {DateTime.monday, DateTime.thursday},
+          ),
+        ),
+      ], monday);
+      expect(
+        [for (final s in layout.segments) (s.startCol, s.endCol, s.line)],
+        [(0, 1, 0), (3, 4, 0)],
+      );
+      expect(layout.segments.last.occurrenceStart, at(3, 9));
+    });
+  });
+
+  test('occurrenceEnd moves the end with each occurrence', () {
+    final weekly = event('A', at(0, 22), at(1, 2));
+    expect(occurrenceEnd(weekly, at(7, 22)), at(8, 2));
+    expect(occurrenceEnd(event('A', at(0, 9)), at(0, 9)), isNull);
+  });
 }

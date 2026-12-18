@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'date_utils.dart';
+import 'event_layout.dart';
 import 'markday_event.dart';
 import 'recurrence.dart';
 
@@ -16,6 +17,72 @@ const double minColumnWidth = 28;
 
 /// The strip beside the columns for a "+N" block.
 const double moreBlockWidth = 18;
+
+/// Whether [event] goes in the strip above the week view's hours, rather than
+/// in the hours.
+///
+/// It does if it lasts 24 hours or more, from [MarkdayEvent.date] to
+/// [MarkdayEvent.end]. That is counted on the clock, as the dates and times
+/// show it, so daylight saving can't move an event between the two. Shorter
+/// events stay in the hours, even when they go over midnight, like a talk from
+/// 10 pm to 2 am. Events without an end, or with one that isn't after the
+/// start, stay in the hours too.
+///
+/// This is the one place that decides. All-day events can join the strip by
+/// returning true here as well.
+bool showsInAllDayStrip(MarkdayEvent event) {
+  final end = event.end;
+  if (end == null || !end.isAfter(event.date)) return false;
+  final length = Duration(days: dayNumber(end) - dayNumber(event.date)) +
+      timeOfDay(end) -
+      timeOfDay(event.date);
+  return length >= _day;
+}
+
+/// When the occurrence of [event] that starts at [start] ends, or null if the
+/// event has no end, or one that isn't after its start.
+///
+/// It's as many days and as late on the clock after [start] as
+/// [MarkdayEvent.end] is after [MarkdayEvent.date].
+DateTime? occurrenceEnd(MarkdayEvent event, DateTime start) {
+  final end = event.end;
+  if (end == null || !end.isAfter(event.date)) return null;
+  return atTimeOf(
+    end,
+    dayFromNumber(dayNumber(start) + dayNumber(end) - dayNumber(event.date)),
+  );
+}
+
+/// Lays out the strip above the hours for the week that starts on
+/// [weekStart], with the bar layout of the month grid: every occurrence is one
+/// bar that keeps its line across the week.
+///
+/// Give it the events that [showsInAllDayStrip] picks. An event that is on
+/// one day only gets a bar on that day.
+WeekBarLayout allDayStripLayout(
+  List<MarkdayEvent> events,
+  DateTime weekStart,
+) {
+  final firstDay = dayNumber(weekStart);
+  final occurrences = <MultiDayOccurrence>[];
+  for (final (i, event) in events.indexed) {
+    final extraDays = eventSpanDays(event.date, event.end) - 1;
+    for (final start in occurrencesBetween(
+      event,
+      dayFromNumber(firstDay - extraDays),
+      dayFromNumber(firstDay + 6),
+    )) {
+      occurrences.add(MultiDayOccurrence(
+        event: event,
+        start: start,
+        startDay: dayNumber(start),
+        endDay: dayNumber(start) + extraDays,
+        order: i,
+      ));
+    }
+  }
+  return layoutWeekBars(occurrences, firstDay);
+}
 
 /// The part of one occurrence of an event that falls on one day.
 class WeekSegment {
@@ -90,6 +157,9 @@ class DayLayout {
 /// Cuts the events of the week that starts on [weekStart], whichever day that
 /// is, into one segment per day, in a list for each day.
 ///
+/// The week view gives it only the events that stay in the hours, as
+/// [showsInAllDayStrip] decides.
+///
 /// Uses the date and time each event shows, like the month grid, so daylight
 /// saving can't move anything.
 List<List<WeekSegment>> weekSegments(
@@ -113,30 +183,25 @@ List<List<WeekSegment>> weekSegments(
     )) {
       final startDay = dayNumber(occurrence);
       final endDay = startDay + extraDays;
-      final occurrenceEnd = end == null
-          ? null
-          : atTimeOf(
-              end,
-              dayFromNumber(startDay + dayNumber(end) - dayNumber(event.date)),
-            );
+      final ends = occurrenceEnd(event, occurrence);
 
       for (var day = max(startDay, firstDay);
           day <= min(endDay, lastDay);
           day++) {
         final from = day == startDay ? timeOfDay(occurrence) : Duration.zero;
         final Duration to;
-        if (occurrenceEnd == null) {
+        if (ends == null) {
           to = from;
-        } else if (dayNumber(occurrenceEnd) > day) {
+        } else if (dayNumber(ends) > day) {
           to = _day;
         } else {
-          to = timeOfDay(occurrenceEnd);
+          to = timeOfDay(ends);
         }
         final (start, stop) = _atLeastMinLength(from, to);
         days[day - firstDay].add(WeekSegment(
           event: event,
           occurrenceStart: occurrence,
-          occurrenceEnd: occurrenceEnd,
+          occurrenceEnd: ends,
           day: day - firstDay,
           start: start,
           end: stop,
