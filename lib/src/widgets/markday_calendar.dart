@@ -1,9 +1,9 @@
 import '../date_utils.dart';
+import '../event_layout.dart';
 import '../event_loading.dart';
 import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
-import '../recurrence.dart';
 import 'month_grid.dart';
 import 'month_header.dart';
 
@@ -223,17 +223,14 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       controller.month,
       firstDayOfWeek: widget.firstDayOfWeek,
     );
-    final eventsByDay = <DateTime, List<MarkdayEvent>>{};
     final shown = widget.eventLoader == null
         ? widget.events
         : withoutRepeats([...widget.events, ...controller.loadedEvents]);
-    for (final event in shown) {
-      for (final date in occurrencesBetween(event, days.first, days.last)) {
-        eventsByDay.putIfAbsent(dateOnly(date), () => []).add(event);
-      }
-    }
+    final gridEvents = buildGridEvents(shown, days);
     List<MarkdayEvent> eventsOn(DateTime day) =>
-        eventsByDay[dateOnly(day)] ?? const [];
+        gridEvents.allEventsByDay[dateOnly(day)] ?? const [];
+    List<MarkdayEvent> singleDayEventsOn(DateTime day) =>
+        gridEvents.singleDayEventsByDay[dateOnly(day)] ?? const [];
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -248,10 +245,11 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           month: controller.month,
           today: DateTime.now(),
           selectedDay: controller.selectedDay,
-          eventsOn: eventsOn,
+          eventsOn: singleDayEventsOn,
           isDayEnabled: _isEnabled,
           onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
           highlightWeekends: widget.highlightWeekends,
+          weekLayouts: gridEvents.weekLayouts,
           firstDayOfWeek: widget.firstDayOfWeek,
         ),
       ],
