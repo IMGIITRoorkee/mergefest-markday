@@ -9,6 +9,8 @@ class MonthGrid extends StatelessWidget {
     required this.month,
     required this.today,
     required this.selectedDay,
+    this.rangeStart,
+    this.rangeEnd,
     required this.eventsOn,
     required this.isDayEnabled,
     required this.onDayTap,
@@ -18,6 +20,8 @@ class MonthGrid extends StatelessWidget {
   final DateTime month;
   final DateTime today;
   final DateTime? selectedDay;
+  final DateTime? rangeStart;
+  final DateTime? rangeEnd;
   final List<MarkdayEvent> Function(DateTime day) eventsOn;
   final bool Function(DateTime day) isDayEnabled;
   final ValueChanged<DateTime> onDayTap;
@@ -25,9 +29,20 @@ class MonthGrid extends StatelessWidget {
 
   static const double rowHeight = 52;
 
+  /// Whether [day] is strictly between [rangeStart] and [rangeEnd].
+  bool _isInsideRange(DateTime day) {
+    final start = rangeStart;
+    final end = rangeEnd;
+    if (start == null || end == null) return false;
+    return day.isAfter(start) && day.isBefore(end);
+  }
+
   @override
   Widget build(BuildContext context) {
     final days = monthGridDays(month);
+    final hasFullRange = rangeStart != null &&
+        rangeEnd != null &&
+        !isSameDay(rangeStart, rangeEnd);
     final weeks = [
       for (var i = 0; i < days.length; i += 7) days.sublist(i, i + 7),
     ];
@@ -49,7 +64,13 @@ class MonthGrid extends StatelessWidget {
                       isOutsideMonth: day.month != month.month,
                       isToday: isSameDay(day, today),
                       isEnabled: isDayEnabled(day),
-                      isSelected: isSameDay(day, selectedDay),
+                      isSelected: isSameDay(day, selectedDay) ||
+                          isSameDay(day, rangeStart) ||
+                          isSameDay(day, rangeEnd),
+                      joinsPrevious: hasFullRange &&
+                          (_isInsideRange(day) || isSameDay(day, rangeEnd)),
+                      joinsNext: hasFullRange &&
+                          (_isInsideRange(day) || isSameDay(day, rangeStart)),
                       onTap: () => onDayTap(day),
                       isWeekend: highlightWeekends &&
                           (day.weekday == DateTime.saturday ||

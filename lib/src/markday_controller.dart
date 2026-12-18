@@ -3,7 +3,9 @@ import 'package:flutter/scheduler.dart';
 
 import 'date_utils.dart';
 
-/// Controls the visible month and selected day of a [MarkdayCalendar].
+/// Controls the visible month and the selection of a [MarkdayCalendar]:
+/// one selected day, or a range of days when the calendar's
+/// `selectionMode` is `MarkdaySelectionMode.range`.
 class MarkdayController extends ChangeNotifier {
   MarkdayController({DateTime? initialMonth, DateTime? initialSelectedDay})
       : _month = firstOfMonth(
@@ -14,12 +16,21 @@ class MarkdayController extends ChangeNotifier {
 
   DateTime _month;
   DateTime? _selectedDay;
+  DateTime? _rangeStart;
+  DateTime? _rangeEnd;
   DateTime? _firstMonth;
   DateTime? _lastMonth;
   bool _disposed = false;
 
   DateTime get month => _month;
   DateTime? get selectedDay => _selectedDay;
+
+  /// The first day of the selected range, or null when no range is picked.
+  DateTime? get rangeStart => _rangeStart;
+
+  /// The last day of the selected range. Null while only [rangeStart] has
+  /// been picked. Never before [rangeStart]; equal to it for a one-day range.
+  DateTime? get rangeEnd => _rangeEnd;
 
   /// Whether [month] is inside the limits of the calendar this controller is
   /// attached to. Always true when the calendar has no limits.
@@ -67,7 +78,7 @@ class MarkdayController extends ChangeNotifier {
   void previousMonth() => showMonth(addMonths(_month, -1));
 
   /// Selects [day] and switches to its month without calling
-  /// [MarkdayCalendar.onDaySelected].
+  /// [MarkdayCalendar.onDaySelected]. Clears any selected range.
   ///
   /// The controller does not enforce [MarkdayCalendar.isDayEnabled] on its own;
   /// if attached to a calendar where [day] is disabled, the calendar clears the
@@ -78,16 +89,49 @@ class MarkdayController extends ChangeNotifier {
     final targetDay = dateOnly(day);
     final targetMonth = firstOfMonth(targetDay);
     if (!canShowMonth(targetMonth)) return;
-    if (isSameDay(_selectedDay, targetDay) && _month == targetMonth) return;
+    if (isSameDay(_selectedDay, targetDay) &&
+        _month == targetMonth &&
+        _rangeStart == null) {
+      return;
+    }
 
     _selectedDay = targetDay;
+    _rangeStart = null;
+    _rangeEnd = null;
     _month = targetMonth;
     notifyListeners();
   }
 
-  void clearSelection() {
-    if (_selectedDay == null) return;
+  /// Selects the days from [start] to [end], both included, without calling
+  /// [MarkdayCalendar.onRangeSelected]. Pass no [end] to pick only the start.
+  /// If [end] is before [start] the two are swapped. Clears [selectedDay].
+  ///
+  /// Unlike [selectDay] this does not change the visible month.
+  void selectRange(DateTime start, [DateTime? end]) {
+    var first = dateOnly(start);
+    var last = end == null ? null : dateOnly(end);
+    if (last != null && last.isBefore(first)) {
+      final earlier = last;
+      last = first;
+      first = earlier;
+    }
+    if (_selectedDay == null &&
+        isSameDay(_rangeStart, first) &&
+        (last == null ? _rangeEnd == null : isSameDay(_rangeEnd, last))) {
+      return;
+    }
     _selectedDay = null;
+    _rangeStart = first;
+    _rangeEnd = last;
+    notifyListeners();
+  }
+
+  /// Clears the selected day and the selected range.
+  void clearSelection() {
+    if (_selectedDay == null && _rangeStart == null) return;
+    _selectedDay = null;
+    _rangeStart = null;
+    _rangeEnd = null;
     notifyListeners();
   }
 
