@@ -150,6 +150,24 @@ How taps work in range mode:
 
 Read or set the range from code with `controller.rangeStart`, `controller.rangeEnd` and `controller.selectRange(start, end)`.
 
+To find events by text, use `searchEvents`. It returns each match with the date that occurrence starts, soonest first:
+
+```dart
+final matches = searchEvents(
+  events,
+  'acme interview',
+  firstDay: DateTime.now(),
+  lastDay: DateTime.now().add(const Duration(days: 365)),
+);
+for (final match in matches) {
+  print('${match.event.title} on ${match.date}');
+}
+```
+
+- Every word has to appear in the title or description, ignoring case, in any order and as part of a longer word, so "acme interview" finds "Acme Corp interviews".
+- A recurring event is found at each of its occurrences in the range. A multi-day event is found once, at its start, even if it started before `firstDay`.
+- A query with no words finds nothing.
+
 Requires Flutter 3.24 or newer.
 
 ## Contributing

@@ -5,6 +5,7 @@ import 'package:markday/markday.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'add_event_dialog.dart';
+import 'event_search_delegate.dart';
 import 'ics_download.dart';
 import 'sample_events.dart';
 import 'server_demo.dart';
@@ -129,6 +130,18 @@ class _ExamplePageState extends State<ExamplePage> {
     }
   }
 
+  /// Opens the search, and shows the day of the event the user picks.
+  Future<void> _search(BuildContext context) async {
+    final tabs = DefaultTabController.of(context);
+    final match = await showSearch(
+      context: context,
+      delegate: EventSearchDelegate(_visibleEvents),
+    );
+    if (match == null || !mounted) return;
+    tabs.animateTo(0);
+    _controller.selectDay(match.date);
+  }
+
   void _exportIcs() {
     final ics = eventsToIcs(_visibleEvents);
     downloadIcsFile('placement-events.ics', ics);
@@ -150,6 +163,13 @@ class _ExamplePageState extends State<ExamplePage> {
         appBar: AppBar(
           title: const Text('markday example'),
           actions: [
+            Builder(
+              builder: (context) => IconButton(
+                icon: const Icon(Icons.search),
+                tooltip: 'Search events',
+                onPressed: () => _search(context),
+              ),
+            ),
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 8),
               child: FilledButton.tonalIcon(
