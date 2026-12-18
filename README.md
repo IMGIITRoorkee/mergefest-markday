@@ -126,6 +126,30 @@ MarkdayCalendar(
 - If a load fails, a message with a retry button shows, and the month is tried again when the user comes back to it. Use `loadErrorBuilder` to show your own.
 - `controller.loadedEvents`, `controller.isLoadingEvents` and `controller.eventsError` describe the month on screen, and the controller notifies its listeners when they change, so you can show the loaded events in your own list.
 
+To let the user pick a range of days instead of one day, turn on range mode:
+
+```dart
+MarkdayCalendar(
+  events: events,
+  selectionMode: MarkdaySelectionMode.range,
+  onRangeSelected: (start, end) {
+    // end is null until the user picks the last day
+  },
+)
+```
+
+How taps work in range mode:
+
+- The first tap sets the start, and `onRangeSelected` gets a null `end`.
+- The second tap sets the end. If it's before the start, they swap, so `start` is always the earlier day. Tapping the start again picks just that one day (`start == end`).
+- A third tap starts a new range.
+- Days turned off with `isDayEnabled` can't be the start or end. A disabled day in the middle stays in the range: it looks faded inside the band, and `onRangeSelected` still reports the whole range, so skip those days yourself if you need to. If the start or end becomes disabled, the range is cleared.
+- The range stays while the user moves between months, and a faded day from the month before or after can be tapped as well without changing the month.
+- `onDaySelected` isn't called in range mode.
+- Changing `selectionMode` clears the selection, so a range never stays drawn in single mode.
+
+Read or set the range from code with `controller.rangeStart`, `controller.rangeEnd` and `controller.selectRange(start, end)`.
+
 Requires Flutter 3.24 or newer.
 
 ## Contributing
