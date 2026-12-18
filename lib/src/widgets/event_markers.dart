@@ -3,7 +3,26 @@ import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import '../markday_event.dart';
 import '../material.dart';
 
+/// How event indicators are drawn under a day number.
+enum MarkdayMarkerStyle {
+  /// Up to three small circular dots, one per event.
+  dots,
+
+  /// A single short rounded bar, split into coloured segments when a day's
+  /// events have different colours.
+  bar,
+}
+
 class EventMarkers extends StatelessWidget {
+  const EventMarkers({
+    super.key,
+    required this.events,
+    this.markerStyle = MarkdayMarkerStyle.dots,
+  });
+
+  final List<MarkdayEvent> events;
+  final MarkdayMarkerStyle markerStyle;
+
   const EventMarkers({super.key, required this.events, this.isFaded = false});
   final List<MarkdayEvent> events;
   final bool isFaded;
@@ -17,6 +36,16 @@ class EventMarkers extends StatelessWidget {
 
     // FittedBox asserts on a zero-width child in Flutter 3.24.
     if (events.isEmpty) return const SizedBox(height: MarkerDot.size);
+
+    if (markerStyle == MarkdayMarkerStyle.bar) {
+      final colors = [
+        for (final event in events.take(maxDots)) event.color ?? fallback,
+      ];
+      return SizedBox(
+        height: MarkerDot.size,
+        child: colors.isEmpty ? null : Center(child: MarkerBar(colors: colors)),
+      );
+    }
 
     // The row keeps the dots' height. A narrow cell scales it down instead of
     // overflowing.
@@ -61,6 +90,48 @@ class EventMarkers extends StatelessWidget {
                   ),
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class MarkerBar extends StatelessWidget {
+  const MarkerBar({super.key, required this.colors});
+
+  final List<Color> colors;
+
+  static const double width = 24;
+  static const double height = 4;
+  static const double segmentGap = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(height / 2);
+    if (colors.length == 1) {
+      return Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: colors.first,
+          borderRadius: radius,
+        ),
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: radius,
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < colors.length; i++) ...[
+              if (i > 0) const SizedBox(width: segmentGap),
+              Expanded(child: ColoredBox(color: colors[i])),
+            ],
           ],
         ),
       ),

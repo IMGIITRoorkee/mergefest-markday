@@ -13,6 +13,7 @@ class DayCell extends StatelessWidget {
     required this.isSelected,
     required this.isWeekend,
     required this.onTap,
+    this.markerStyle = MarkdayMarkerStyle.dots,
     this.barsAreaHeight = 0,
     this.isPast = false,
   });
@@ -25,6 +26,7 @@ class DayCell extends StatelessWidget {
   final bool isSelected;
   final bool isWeekend;
   final VoidCallback onTap;
+  final MarkdayMarkerStyle markerStyle;
   final double barsAreaHeight;
   final bool isPast;
 
@@ -80,6 +82,8 @@ class DayCell extends StatelessWidget {
               style: TextStyle(color: textColor),
             ),
           ),
+          const SizedBox(height: 4),
+          EventMarkers(events: events, markerStyle: markerStyle),
           const SizedBox(height: markersGap),
           EventMarkers(events: events, isFaded: isPast),
         ],

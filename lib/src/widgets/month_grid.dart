@@ -3,6 +3,7 @@ import '../event_layout.dart';
 import '../markday_event.dart';
 import '../material.dart';
 import 'day_cell.dart';
+import 'event_markers.dart';
 import 'week_bars.dart';
 
 class MonthGrid extends StatelessWidget {
@@ -15,6 +16,7 @@ class MonthGrid extends StatelessWidget {
     required this.isDayEnabled,
     required this.onDayTap,
     required this.highlightWeekends,
+    this.markerStyle = MarkdayMarkerStyle.dots,
     this.weekLayouts = const [],
     required this.firstDayOfWeek,
     this.dimPastDays = false,
@@ -27,6 +29,7 @@ class MonthGrid extends StatelessWidget {
   final bool Function(DateTime day) isDayEnabled;
   final ValueChanged<DateTime> onDayTap;
   final bool highlightWeekends;
+  final MarkdayMarkerStyle markerStyle;
   final List<WeekBarLayout> weekLayouts;
   final int firstDayOfWeek;
   final bool dimPastDays;
@@ -43,16 +46,30 @@ class MonthGrid extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _WeekdayLabels(
-          highlightWeekends: highlightWeekends,
-          firstDayOfWeek: firstDayOfWeek,
-        ),
-        for (var weekIndex = 0; weekIndex < weeks.length; weekIndex++)
-          _buildWeekRow(
-            weeks[weekIndex],
-            weekIndex < weekLayouts.length
-                ? weekLayouts[weekIndex]
-                : WeekBarLayout.empty,
+        _WeekdayLabels(highlightWeekends: highlightWeekends),
+        for (final week in weeks)
+          SizedBox(
+            height: rowHeight,
+            child: Row(
+              children: [
+                for (final day in week)
+                  Expanded(
+                    child: DayCell(
+                      day: day,
+                      events: eventsOn(day),
+                      isOutsideMonth: day.month != month.month,
+                      isToday: isSameDay(day, today),
+                      isEnabled: isDayEnabled(day),
+                      isSelected: isSameDay(day, selectedDay),
+                      onTap: () => onDayTap(day),
+                      markerStyle: markerStyle,
+                      isWeekend: highlightWeekends &&
+                          (day.weekday == DateTime.saturday ||
+                              day.weekday == DateTime.sunday),
+                    ),
+                  ),
+              ],
+            ),
           ),
       ],
     );
