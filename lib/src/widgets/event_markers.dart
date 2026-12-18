@@ -53,7 +53,9 @@ class EventMarkers extends StatelessWidget {
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontSize: 9,
                         height: 1,
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: isFaded
+                            ? theme.colorScheme.onSurfaceVariant.withAlpha(97)
+                            : theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),

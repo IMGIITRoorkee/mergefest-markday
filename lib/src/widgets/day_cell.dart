@@ -12,8 +12,9 @@ class DayCell extends StatelessWidget {
     required this.isEnabled,
     required this.isSelected,
     required this.isWeekend,
-    this.isPast = false,
     required this.onTap,
+    this.barsAreaHeight = 0,
+    this.isPast = false,
   });
 
   final DateTime day;
@@ -23,8 +24,15 @@ class DayCell extends StatelessWidget {
   final bool isEnabled;
   final bool isSelected;
   final bool isWeekend;
-  final bool isPast;
   final VoidCallback onTap;
+  final double barsAreaHeight;
+  final bool isPast;
+
+  static const double topPadding = 5;
+  static const double dayNumberSize = 32;
+  static const double markersGap = 4;
+  static const double barsTop =
+      topPadding + dayNumberSize + markersGap + MarkerDot.size;
 
   @override
   Widget build(BuildContext context) {
@@ -49,13 +57,16 @@ class DayCell extends StatelessWidget {
 
     return InkWell(
       onTap: isEnabled ? onTap : null,
-      customBorder: const CircleBorder(),
+      customBorder: barsAreaHeight > 0
+          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
+          : const CircleBorder(),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.start,
         children: [
+          const SizedBox(height: topPadding),
           Container(
-            width: 32,
-            height: 32,
+            width: dayNumberSize,
+            height: dayNumberSize,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
@@ -69,7 +80,7 @@ class DayCell extends StatelessWidget {
               style: TextStyle(color: textColor),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: markersGap),
           EventMarkers(events: events, isFaded: isPast),
         ],
       ),
