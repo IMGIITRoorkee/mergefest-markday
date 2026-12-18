@@ -1188,6 +1188,28 @@ void main() {
       expect(colors.take(2), everyElement(error));
       expect(colors.skip(2), everyElement(isNot(error)));
     });
+    testWidgets('Today button returns to the current month', (tester) async {
+      final controller = MarkdayController();
+      await tester.pumpWidget(wrap(MarkdayCalendar(controller: controller)));
+
+      final current = controller.month;
+      final button = find.byKey(const Key('today_button'));
+      bool enabled() => tester.widget<TextButton>(button).enabled;
+
+      expect(enabled(), isFalse);
+
+      // Move three months ahead
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byTooltip('Next month'));
+        await tester.pump();
+      }
+      expect(enabled(), isTrue);
+
+      await tester.tap(button);
+      await tester.pump();
+      expect(controller.month, current);
+      expect(enabled(), isFalse);
+    });
   });
 }
 
