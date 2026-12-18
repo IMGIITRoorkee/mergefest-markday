@@ -145,6 +145,42 @@ void main() {
     expect(tappedEvents!.map((e) => e.title), ['OA']);
   });
 
+  testWidgets('tapping a day outside the month opens that month',
+      (tester) async {
+    var callCount = 0;
+    DateTime? tappedDay;
+    List<MarkdayEvent>? tappedEvents;
+
+    await tester.pumpWidget(
+      wrap(MarkdayCalendar(
+        initialMonth: DateTime(2026, 12),
+        events: [
+          MarkdayEvent(title: 'New Year', date: DateTime(2027, 1, 1)),
+        ],
+        onDaySelected: (day, events) {
+          callCount++;
+          tappedDay = day;
+          tappedEvents = events;
+        },
+      )),
+    );
+
+    // December 2026 grid has 1 Dec (first) and trailing 1 Jan 2027 (last).
+    await tester.tap(find.text('1').last);
+    await tester.pump();
+
+    expect(find.text('January 2027'), findsOneWidget);
+    expect(callCount, 1);
+    expect(tappedDay, DateTime(2027, 1, 1));
+    expect(tappedEvents!.map((e) => e.title), ['New Year']);
+
+    final cell = tester.widget<DayCell>(
+      find.ancestor(of: find.text('1'), matching: find.byType(DayCell)),
+    );
+    expect(cell.isSelected, isTrue);
+    expect(cell.isOutsideMonth, isFalse);
+  });
+
   testWidgets('shows events at 9 AM on the last day of the grid',
       (tester) async {
     List<MarkdayEvent>? tappedEvents;
