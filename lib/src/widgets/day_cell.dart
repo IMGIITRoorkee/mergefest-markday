@@ -15,6 +15,7 @@ class DayCell extends StatelessWidget {
     required this.onTap,
     this.markerStyle = MarkdayMarkerStyle.dots,
     this.barsAreaHeight = 0,
+    this.isPast = false,
   });
 
   final DateTime day;
@@ -27,6 +28,7 @@ class DayCell extends StatelessWidget {
   final VoidCallback onTap;
   final MarkdayMarkerStyle markerStyle;
   final double barsAreaHeight;
+  final bool isPast;
 
   static const double topPadding = 5;
   static const double dayNumberSize = 32;
@@ -44,6 +46,9 @@ class DayCell extends StatelessWidget {
       textColor = colors.onSurface.withAlpha(97);
     } else if (isSelected) {
       textColor = colors.onPrimary;
+    } else if (isPast) {
+      textColor =
+          (isOutsideMonth ? colors.outline : colors.onSurface).withAlpha(97);
     } else if (isOutsideMonth) {
       textColor = colors.outline;
     } else if (isWeekend) {
@@ -79,6 +84,8 @@ class DayCell extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           EventMarkers(events: events, markerStyle: markerStyle),
+          const SizedBox(height: markersGap),
+          EventMarkers(events: events, isFaded: isPast),
         ],
       ),
     );

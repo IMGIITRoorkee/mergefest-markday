@@ -1388,6 +1388,88 @@ void main() {
       expect(colors.skip(2), everyElement(isNot(error)));
     });
   });
+
+  group('dimPastDays', () {
+    // January 2020 is entirely in the past and January 2100 entirely in the
+    // future, so these tests don't depend on today's date.
+    Color? colorOf(WidgetTester tester, String day) =>
+        tester.widget<Text>(find.text(day)).style?.color;
+
+    List<Color> dotColors(WidgetTester tester) => [
+          for (final dot in tester.widgetList<MarkerDot>(
+            find.byType(MarkerDot),
+          ))
+            dot.color,
+        ];
+
+    ColorScheme colorsOf(WidgetTester tester) =>
+        Theme.of(tester.element(find.byType(MarkdayCalendar))).colorScheme;
+
+    Future<void> pumpMonth(
+      WidgetTester tester,
+      DateTime month, {
+      bool? dimPastDays,
+      void Function(DateTime, List<MarkdayEvent>)? onDaySelected,
+    }) {
+      return tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: month,
+          dimPastDays: dimPastDays ?? false,
+          onDaySelected: onDaySelected,
+          events: [
+            MarkdayEvent(
+              title: 'OA',
+              date: DateTime(month.year, month.month, 15, 9),
+            ),
+          ],
+        )),
+      );
+    }
+
+    testWidgets('is off by default', (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2020, 1),
+          events: [MarkdayEvent(title: 'OA', date: DateTime(2020, 1, 15, 9))],
+        )),
+      );
+
+      final colors = colorsOf(tester);
+      expect(colorOf(tester, '15'), colors.onSurface);
+      expect(dotColors(tester), [colors.primary]);
+    });
+
+    testWidgets('fades past days and their dots when on', (tester) async {
+      await pumpMonth(tester, DateTime(2020, 1), dimPastDays: true);
+
+      final colors = colorsOf(tester);
+      expect(colorOf(tester, '15'), colors.onSurface.withAlpha(97));
+      expect(dotColors(tester), [colors.primary.withAlpha(97)]);
+    });
+
+    testWidgets('leaves later days alone when on', (tester) async {
+      await pumpMonth(tester, DateTime(2100, 1), dimPastDays: true);
+
+      final colors = colorsOf(tester);
+      expect(colorOf(tester, '15'), colors.onSurface);
+      expect(dotColors(tester), [colors.primary]);
+    });
+
+    testWidgets('still lets a faded past day be tapped', (tester) async {
+      final tapped = <DateTime>[];
+
+      await pumpMonth(
+        tester,
+        DateTime(2020, 1),
+        dimPastDays: true,
+        onDaySelected: (day, events) => tapped.add(day),
+      );
+      await tester.tap(find.text('15'));
+      await tester.pump();
+
+      expect(tapped, [DateTime(2020, 1, 15)]);
+    });
+  });
 }
 
 class _CompanyEvent extends MarkdayEvent {

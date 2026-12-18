@@ -15,3 +15,4 @@
 - Days with more than three events show "+N" after the dots.
 - `firstDayOfWeek` chooses the day each week starts on, Monday by default.
 - Add optional `end` field to `MarkdayEvent`, render multi-day events as bars across weeks, and export `eventCoversDay`.
+- `dimPastDays` fades the number and event dots of days before today.
