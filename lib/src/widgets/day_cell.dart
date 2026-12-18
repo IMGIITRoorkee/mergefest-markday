@@ -14,6 +14,7 @@ class DayCell extends StatelessWidget {
     required this.isWeekend,
     required this.onTap,
     this.markerStyle = MarkdayMarkerStyle.dots,
+    this.barsAreaHeight = 0,
   });
 
   final DateTime day;
@@ -25,6 +26,13 @@ class DayCell extends StatelessWidget {
   final bool isWeekend;
   final VoidCallback onTap;
   final MarkdayMarkerStyle markerStyle;
+  final double barsAreaHeight;
+
+  static const double topPadding = 5;
+  static const double dayNumberSize = 32;
+  static const double markersGap = 4;
+  static const double barsTop =
+      topPadding + dayNumberSize + markersGap + MarkerDot.size;
 
   @override
   Widget build(BuildContext context) {
@@ -46,13 +54,16 @@ class DayCell extends StatelessWidget {
 
     return InkWell(
       onTap: isEnabled ? onTap : null,
-      customBorder: const CircleBorder(),
+      customBorder: barsAreaHeight > 0
+          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
+          : const CircleBorder(),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.start,
         children: [
+          const SizedBox(height: topPadding),
           Container(
-            width: 32,
-            height: 32,
+            width: dayNumberSize,
+            height: dayNumberSize,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,

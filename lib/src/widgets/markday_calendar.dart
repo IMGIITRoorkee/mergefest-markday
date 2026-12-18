@@ -1,4 +1,5 @@
 import '../date_utils.dart';
+import '../event_layout.dart';
 import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
@@ -23,6 +24,12 @@ class MarkdayCalendar extends StatefulWidget {
     this.highlightWeekends = true,
     this.markerStyle = MarkdayMarkerStyle.dots,
   });
+    this.firstDayOfWeek = DateTime.monday,
+  }) : assert(
+          firstDayOfWeek >= DateTime.monday &&
+              firstDayOfWeek <= DateTime.sunday,
+          'firstDayOfWeek must be from DateTime.monday (1) to DateTime.sunday (7)',
+        );
 
   final List<MarkdayEvent> events;
 
@@ -71,6 +78,9 @@ class MarkdayCalendar extends StatefulWidget {
   ///
   /// Defaults to [MarkdayMarkerStyle.dots].
   final MarkdayMarkerStyle markerStyle;
+  /// The day each week starts on, from [DateTime.monday] to
+  /// [DateTime.sunday]. Defaults to Monday.
+  final int firstDayOfWeek;
 
   @override
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
@@ -172,15 +182,15 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   @override
   Widget build(BuildContext context) {
     final controller = _effectiveController;
-    final days = monthGridDays(controller.month);
-    final eventsByDay = <DateTime, List<MarkdayEvent>>{};
-    for (final event in widget.events) {
-      for (final date in occurrencesBetween(event, days.first, days.last)) {
-        eventsByDay.putIfAbsent(dateOnly(date), () => []).add(event);
-      }
-    }
+    final days = monthGridDays(
+      controller.month,
+      firstDayOfWeek: widget.firstDayOfWeek,
+    );
+    final gridEvents = buildGridEvents(widget.events, days);
     List<MarkdayEvent> eventsOn(DateTime day) =>
-        eventsByDay[dateOnly(day)] ?? const [];
+        gridEvents.allEventsByDay[dateOnly(day)] ?? const [];
+    List<MarkdayEvent> singleDayEventsOn(DateTime day) =>
+        gridEvents.singleDayEventsByDay[dateOnly(day)] ?? const [];
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -194,11 +204,13 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           month: controller.month,
           today: DateTime.now(),
           selectedDay: controller.selectedDay,
-          eventsOn: eventsOn,
+          eventsOn: singleDayEventsOn,
           isDayEnabled: _isEnabled,
           onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
           highlightWeekends: widget.highlightWeekends,
           markerStyle: widget.markerStyle,
+          weekLayouts: gridEvents.weekLayouts,
+          firstDayOfWeek: widget.firstDayOfWeek,
         ),
       ],
     );
