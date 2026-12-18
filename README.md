@@ -33,6 +33,17 @@ MarkdayCalendar(
 )
 ```
 
+To start with a day selected, pass `initialSelectedDay`. The calendar opens on that day's month unless you also set `initialMonth`, and `onDaySelected` is not called for it:
+
+```dart
+MarkdayCalendar(
+  events: events,
+  initialSelectedDay: DateTime.now(),
+)
+```
+
+If you pass a `controller`, give it the day instead: `MarkdayController(initialSelectedDay: DateTime.now())`.
+
 To list the selected day's events, pass what `onDaySelected` gives you to `MarkdayDayEvents`:
 
 ```dart
