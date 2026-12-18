@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:math';
 
 import 'package:flutter/gestures.dart';
@@ -497,7 +498,7 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
           width: markerWidth,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: colorScheme.primaryContainer.withValues(alpha: 0.75),
+              color: colorScheme.primaryContainer.withOpacity(0.75),
               border: Border(
                 left: !isRtl
                     ? BorderSide(color: colorScheme.primary, width: 1.5)
@@ -540,10 +541,10 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
               decoration: BoxDecoration(
                 border: Border(
                   left: !isRtl
-                      ? BorderSide(color: dividerColor.withValues(alpha: 0.5))
+                      ? BorderSide(color: dividerColor.withOpacity(0.5))
                       : BorderSide.none,
                   right: isRtl
-                      ? BorderSide(color: dividerColor.withValues(alpha: 0.5))
+                      ? BorderSide(color: dividerColor.withOpacity(0.5))
                       : BorderSide.none,
                 ),
               ),
@@ -934,7 +935,7 @@ class _TimelineRowTrack extends StatelessWidget {
             top: 0,
             bottom: 0,
             width: 1,
-            child: ColoredBox(color: dividerColor.withValues(alpha: 0.25)),
+            child: ColoredBox(color: dividerColor.withOpacity(0.25)),
           ),
         );
       }
@@ -951,17 +952,17 @@ class _TimelineRowTrack extends StatelessWidget {
           width: max(2.0, dayWidth),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: colorScheme.primary.withValues(alpha: 0.10),
+              color: colorScheme.primary.withOpacity(0.10),
               border: Border(
                 left: !isRtl
                     ? BorderSide(
-                        color: colorScheme.primary.withValues(alpha: 0.65),
+                        color: colorScheme.primary.withOpacity(0.65),
                         width: 1.5,
                       )
                     : BorderSide.none,
                 right: isRtl
                     ? BorderSide(
-                        color: colorScheme.primary.withValues(alpha: 0.65),
+                        color: colorScheme.primary.withOpacity(0.65),
                         width: 1.5,
                       )
                     : BorderSide.none,

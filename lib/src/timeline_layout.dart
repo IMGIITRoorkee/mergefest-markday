@@ -158,7 +158,20 @@ TimelineGroupRow layoutGroupOccurrences({
   final bars = <TimelineBar>[];
 
   for (final item in raw) {
-    const span = 1;
+    final end = item.event.end;
+    var span = 1;
+    if (end != null) {
+      final startNum = dayNumber(item.event.date);
+      final isMidnight = end.hour == 0 &&
+          end.minute == 0 &&
+          end.second == 0 &&
+          end.millisecond == 0 &&
+          end.microsecond == 0;
+      final endNum = dayNumber(end) - (isMidnight ? 1 : 0);
+      if (endNum > startNum) {
+        span = endNum - startNum + 1;
+      }
+    }
     final left = item.offset * dayWidth;
 
     final compact = dayWidth < 28.0;

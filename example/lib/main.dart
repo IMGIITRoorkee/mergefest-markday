@@ -257,7 +257,7 @@ class _ExamplePageState extends State<ExamplePage> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: MarkdayTimeline(
-                events: _events,
+                events: _visibleEvents,
                 onEventTap: (event, day) {
                   final formatted =
                       MaterialLocalizations.of(context).formatMediumDate(day);
