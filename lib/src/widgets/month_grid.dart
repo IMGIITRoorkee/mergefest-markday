@@ -19,6 +19,7 @@ class MonthGrid extends StatelessWidget {
     required this.highlightWeekends,
     this.weekLayouts = const [],
     required this.firstDayOfWeek,
+    this.dimPastDays = false,
   });
 
   final DateTime month;
@@ -30,6 +31,7 @@ class MonthGrid extends StatelessWidget {
   final bool highlightWeekends;
   final List<WeekBarLayout> weekLayouts;
   final int firstDayOfWeek;
+  final bool dimPastDays;
 
   static const double rowHeight = 52;
 
@@ -84,6 +86,7 @@ class MonthGrid extends StatelessWidget {
                     isOutsideMonth: day.month != month.month,
                     isToday: isSameDay(day, today),
                     isEnabled: isDayEnabled(day),
+                    isPast: dimPastDays && day.isBefore(dateOnly(today)),
                     isSelected: isSameDay(day, selectedDay),
                     onTap: () => onDayTap(day),
                     isWeekend: highlightWeekends &&
