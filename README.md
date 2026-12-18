@@ -1,6 +1,6 @@
 # markday
 
-A Flutter month calendar that puts a coloured dot under each day that has events, such as tests, online assessments and interviews.
+A Flutter month calendar that puts a coloured dot under each day that has events, such as tests, online assessments and interviews. A day with more than three events shows a "+N" after its dots.
 
 [Try the example in your browser](https://imgiitroorkee.github.io/mergefest-markday/)
 
@@ -32,6 +32,19 @@ MarkdayCalendar(
   },
 )
 ```
+
+Pass an optional `end` to `MarkdayEvent` for multi-day events such as a hiring drive or bootcamp:
+
+```dart
+MarkdayEvent(
+  title: 'Hiring drive',
+  date: DateTime(2026, 12, 10, 9),
+  end: DateTime(2026, 12, 12, 18),
+  color: Colors.teal,
+)
+```
+
+Multi-day events render as horizontal bars across the days they cover (wrapping onto the next week row when needed), while single-day events keep their dots. An `end` at exact midnight (`00:00:00.000`) ends at the close of the previous day and does not mark the midnight date. If `end` is before `date`, it is clamped to `date` and treated as a single-day event. `onDaySelected` includes the event on every day it covers.
 
 To list the selected day's events, pass what `onDaySelected` gives you to `MarkdayDayEvents`:
 
@@ -96,6 +109,22 @@ MarkdayCalendar(controller: controller, events: events);
 controller.showMonth(DateTime(2027, 1));
 controller.selectDay(DateTime(2027, 1, 15));
 ```
+
+If your events come from a server, give an `eventLoader` instead of loading them all first. It's called with the first and last day of the grid each time the user moves to a month it hasn't loaded:
+
+```dart
+MarkdayCalendar(
+  controller: controller,
+  eventLoader: (firstDay, lastDay) => api.getEvents(firstDay, lastDay),
+)
+```
+
+- A thin bar shows under the header while a month loads, and the calendar can still be used.
+- An answer always fills the month it was asked for, even if it comes late or out of order.
+- An event sent more than once, or also in `events`, shows once. `events` and loaded events are shown together.
+- Loaded months are remembered while the calendar is shown. Call `controller.reloadEvents()` to load them again.
+- If a load fails, a message with a retry button shows, and the month is tried again when the user comes back to it. Use `loadErrorBuilder` to show your own.
+- `controller.loadedEvents`, `controller.isLoadingEvents` and `controller.eventsError` describe the month on screen, and the controller notifies its listeners when they change, so you can show the loaded events in your own list.
 
 Requires Flutter 3.24 or newer.
 

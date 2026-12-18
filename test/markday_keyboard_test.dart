@@ -332,4 +332,50 @@ void main() {
     await tester.pump();
     expect(selected, DateTime(2025, 6, 30));
   });
+
+  testWidgets(
+    'arrow keys and focus ring work with Sunday-start weeks and multi-day event bars',
+    (tester) async {
+      DateTime? selected;
+      List<MarkdayEvent> selectedEvents = const [];
+      final controller = MarkdayController(initialMonth: DateTime(2025, 6));
+      final multiDay = MarkdayEvent(
+        title: 'Hiring drive',
+        date: DateTime(2025, 6, 10, 9),
+        end: DateTime(2025, 6, 12, 18),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MarkdayCalendar(
+              controller: controller,
+              firstDayOfWeek: DateTime.sunday,
+              events: [multiDay],
+              onDaySelected: (day, events) {
+                selected = day;
+                selectedEvents = events;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Default initial focus is Jun 1; move down one week to Jun 8 (Sunday),
+      // then right three days to Jun 11 (covered by the multi-day bar).
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // Jun 8
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 9
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 10
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Jun 11
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      expect(selected, DateTime(2025, 6, 11));
+      expect(selectedEvents, [multiDay]);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
