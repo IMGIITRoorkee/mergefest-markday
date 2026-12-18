@@ -281,6 +281,7 @@ void main() {
       wrap(
         MarkdayCalendar(
           controller: controller,
+          autofocus: true,
           firstMonth: DateTime(2025, 6),
           lastMonth: DateTime(2025, 6),
           onDaySelected: (day, _) => selected = day,
@@ -328,6 +329,7 @@ void main() {
           home: Scaffold(
             body: MarkdayCalendar(
               controller: controller,
+              autofocus: true,
               firstDayOfWeek: DateTime.sunday,
               events: [multiDay],
               onDaySelected: (day, events) {
@@ -363,6 +365,7 @@ void main() {
           home: Scaffold(
             body: MarkdayCalendar(
               controller: controller,
+              autofocus: true,
               selectionMode: MarkdaySelectionMode.range,
               isDayEnabled: (day) => day.day != 2,
               onDaySelected: (_, __) => tapCallbackCount++,
@@ -419,7 +422,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: MarkdayCalendar(controller: controller),
+          body: MarkdayCalendar(controller: controller, autofocus: true),
         ),
       ),
     );
@@ -434,5 +437,18 @@ void main() {
     await tester.pump();
     expect(controller.month, DateTime(today.year, today.month));
     expect(buttonEnabled(), isFalse);
+  });
+
+  testWidgets(
+      'autofocus defaults to false so MarkdayCalendar does not steal focus', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(MarkdayCalendar(initialMonth: DateTime(2026, 12))),
+    );
+    await tester.pump();
+
+    expect(FocusManager.instance.primaryFocus?.debugLabel,
+        isNot('MarkdayCalendarGrid'));
   });
 }

@@ -36,6 +36,7 @@ class MarkdayCalendar extends StatefulWidget {
     this.loadErrorBuilder,
     this.firstDayOfWeek = DateTime.monday,
     this.dimPastDays = false,
+    this.autofocus = false,
   }) : assert(
           firstDayOfWeek >= DateTime.monday &&
               firstDayOfWeek <= DateTime.sunday,
@@ -144,6 +145,9 @@ class MarkdayCalendar extends StatefulWidget {
   ///
   /// Past days can still be tapped, and today and later days look the same.
   final bool dimPastDays;
+
+  /// Whether the calendar grid should request focus when first mounted.
+  final bool autofocus;
 
   @override
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
@@ -497,7 +501,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           if (widget.eventLoader != null) _buildLoadState(context, controller),
           Focus(
             focusNode: _gridFocusNode,
-            autofocus: true,
+            autofocus: widget.autofocus,
             canRequestFocus: true,
             descendantsAreFocusable: false,
             onFocusChange: (hasFocus) {
