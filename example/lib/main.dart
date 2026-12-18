@@ -43,13 +43,23 @@ class ExamplePage extends StatefulWidget {
 }
 
 class _ExamplePageState extends State<ExamplePage> {
-  var _events = sampleEvents(DateTime.now());
-  var _weekEvents = busyWeekEvents(DateTime.now());
+  final _sampleEvents = sampleEvents(DateTime.now());
+  final _busyWeek = busyWeekEvents(DateTime.now());
+  var _addedEvents = <MarkdayEvent>[];
   MarkdayEvent? _lastAdded;
   late final MarkdayController _controller;
 
   bool _disableSundays = false;
+  bool _showEvents = true;
   bool _showWeek = false;
+
+  /// The sample events, or none when they're hidden in the settings drawer.
+  List<MarkdayEvent> get _visibleEvents =>
+      [if (_showEvents) ..._sampleEvents, ..._addedEvents];
+
+  /// The week view's own sample events, hidden by the same setting.
+  List<MarkdayEvent> get _weekEvents =>
+      [if (_showEvents) ..._busyWeek, ..._addedEvents];
 
   @override
   void initState() {
@@ -67,39 +77,20 @@ class _ExamplePageState extends State<ExamplePage> {
 
   void _onControllerChanged() => setState(() {});
 
-  bool _coversDay(MarkdayEvent event, DateTime target) {
-    final end = event.end;
-    if (end == null || !end.isAfter(event.date)) {
-      return occurrencesBetween(event, target, target).isNotEmpty;
-    }
-    final isEndMidnight = end.hour == 0 &&
-        end.minute == 0 &&
-        end.second == 0 &&
-        end.millisecond == 0 &&
-        end.microsecond == 0;
-    final startDay =
-        DateTime.utc(event.date.year, event.date.month, event.date.day);
-    final endDay = DateTime.utc(end.year, end.month, end.day);
-    final lastOffset =
-        endDay.difference(startDay).inDays - (isEndMidnight ? 1 : 0);
-    if (lastOffset <= 0) {
-      return occurrencesBetween(event, target, target).isNotEmpty;
-    }
-    final queryStart =
-        DateTime(target.year, target.month, target.day - lastOffset);
-    return occurrencesBetween(event, queryStart, target).isNotEmpty;
-  }
-
   List<MarkdayEvent> _eventsFor(DateTime day) {
     final target = DateTime(day.year, day.month, day.day);
-    return _events.where((e) => _coversDay(e, target)).toList();
+    return _visibleEvents
+        .where((e) =>
+            eventCoversDay(e, target) ||
+            occurrencesBetween(e, target, target).isNotEmpty)
+        .toList();
   }
 
   void _jumpToNextUpcomingEvent() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final horizon = DateTime(today.year + 1, today.month, today.day);
-    final upcomingDays = _events
+    final upcomingDays = _visibleEvents
         .expand((e) => occurrencesBetween(e, today, horizon))
         .map((d) => DateTime(d.year, d.month, d.day))
         .where((day) => !_disableSundays || day.weekday != DateTime.sunday)
@@ -130,8 +121,7 @@ class _ExamplePageState extends State<ExamplePage> {
     if (event == null || !mounted) return;
 
     setState(() {
-      _events = [..._events, event];
-      _weekEvents = [..._weekEvents, event];
+      _addedEvents = [..._addedEvents, event];
       _lastAdded = event;
     });
 
@@ -142,7 +132,7 @@ class _ExamplePageState extends State<ExamplePage> {
   }
 
   void _exportIcs() {
-    final ics = eventsToIcs(_events);
+    final ics = eventsToIcs(_visibleEvents);
     downloadIcsFile('placement-events.ics', ics);
   }
 
@@ -167,12 +157,46 @@ class _ExamplePageState extends State<ExamplePage> {
                 label: const Text('Export .ics'),
               ),
             ),
+            Builder(
+              builder: (context) => IconButton(
+                icon: const Icon(Icons.settings),
+                tooltip: 'Settings',
+                onPressed: () => Scaffold.of(context).openEndDrawer(),
+              ),
+            ),
           ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Calendar'),
               Tab(text: 'Agenda'),
             ],
+          ),
+        ),
+        endDrawer: Drawer(
+          child: SafeArea(
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Text(
+                    'Settings',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                SwitchListTile(
+                  title: const Text('Show sample events'),
+                  value: _showEvents,
+                  onChanged: (value) => setState(() => _showEvents = value),
+                ),
+                SwitchListTile(
+                  title: const Text('Disable Sundays'),
+                  value: _disableSundays,
+                  onChanged: (value) => setState(() {
+                    _disableSundays = value;
+                  }),
+                ),
+              ],
+            ),
           ),
         ),
         body: TabBarView(
@@ -201,7 +225,7 @@ class _ExamplePageState extends State<ExamplePage> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
                 child: MarkdayAgenda(
-                  events: _events,
+                  events: _visibleEvents,
                   padding: const EdgeInsets.all(16),
                   eventBuilder: (context, event, day) =>
                       _buildEventTile(context, event, day: day),
@@ -279,18 +303,10 @@ class _ExamplePageState extends State<ExamplePage> {
             ),
             const SizedBox(height: 12),
             MarkdayCalendar(
-              events: _events,
+              events: _visibleEvents,
               controller: _controller,
               isDayEnabled: (day) =>
                   !_disableSundays || day.weekday != DateTime.sunday,
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Disable Sundays'),
-              value: _disableSundays,
-              onChanged: (value) => setState(() {
-                _disableSundays = value;
-              }),
             ),
             const Divider(height: 32),
             if (selectedDay == null)

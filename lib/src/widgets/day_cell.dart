@@ -26,6 +26,12 @@ class DayCell extends StatelessWidget {
   final VoidCallback onTap;
   final double barsAreaHeight;
 
+  static const double topPadding = 5;
+  static const double dayNumberSize = 32;
+  static const double markersGap = 4;
+  static const double barsTop =
+      topPadding + dayNumberSize + markersGap + MarkerDot.size;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -52,10 +58,10 @@ class DayCell extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.start,
         children: [
-          const SizedBox(height: 5),
+          const SizedBox(height: topPadding),
           Container(
-            width: 32,
-            height: 32,
+            width: dayNumberSize,
+            height: dayNumberSize,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
@@ -69,7 +75,7 @@ class DayCell extends StatelessWidget {
               style: TextStyle(color: textColor),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: markersGap),
           EventMarkers(events: events),
         ],
       ),

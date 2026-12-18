@@ -12,5 +12,7 @@
 - `highlightWeekends` colours Saturdays and Sundays, on by default.
 - `googleCalendarLink` and `outlookCalendarLink` build calendar links for an event.
 - `firstMonth` and `lastMonth` limit the months the user can move to.
-- `MarkdayWeekView` shows a week with hours, with overlapping events side by side.
 - Days with more than three events show "+N" after the dots.
+- `firstDayOfWeek` chooses the day each week starts on, Monday by default.
+- Add optional `end` field to `MarkdayEvent`, render multi-day events as bars across weeks, and export `eventCoversDay`.
+- `MarkdayWeekView` shows a week with hours, with overlapping events side by side. It takes the same `firstDayOfWeek` as `MarkdayCalendar`.

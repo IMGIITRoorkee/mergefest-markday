@@ -87,6 +87,7 @@ Expanded(
     events: events,
     initialWeek: DateTime(2026, 12, 18), // any date in the week; defaults to this week
     hourHeight: 48,
+    firstDayOfWeek: DateTime.sunday, // Monday by default, as in MarkdayCalendar
     onEventTap: (event, start) {
       // start is when the tapped occurrence starts
     },

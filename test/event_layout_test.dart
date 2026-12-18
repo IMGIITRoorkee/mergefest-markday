@@ -192,4 +192,46 @@ void main() {
       );
     });
   });
+
+  group('eventCoversDay', () {
+    test('checks single-day, multi-day, midnight, invalid end, and recurrence',
+        () {
+      final single = MarkdayEvent(
+        title: 'OA',
+        date: DateTime(2026, 12, 10, 18),
+      );
+      expect(eventCoversDay(single, DateTime(2026, 12, 10, 9)), isTrue);
+      expect(eventCoversDay(single, DateTime(2026, 12, 11)), isFalse);
+
+      final midnight = MarkdayEvent(
+        title: 'Midnight',
+        date: DateTime(2026, 12, 10, 20),
+        end: DateTime(2026, 12, 11, 0, 0),
+      );
+      expect(eventCoversDay(midnight, DateTime(2026, 12, 10)), isTrue);
+      expect(eventCoversDay(midnight, DateTime(2026, 12, 11)), isFalse);
+
+      final invalidEnd = MarkdayEvent(
+        title: 'Clamped',
+        date: DateTime(2026, 12, 15, 10),
+        end: DateTime(2026, 12, 13, 10),
+      );
+      expect(eventCoversDay(invalidEnd, DateTime(2026, 12, 14)), isFalse);
+      expect(eventCoversDay(invalidEnd, DateTime(2026, 12, 15)), isTrue);
+
+      final recurring = MarkdayEvent(
+        title: 'Sprint',
+        date: DateTime(2026, 12, 12, 9),
+        end: DateTime(2026, 12, 14, 18),
+        recurrence: MarkdayRecurrence(
+          frequency: MarkdayFrequency.weekly,
+          count: 2,
+        ),
+      );
+      expect(eventCoversDay(recurring, DateTime(2026, 12, 13)), isTrue);
+      expect(eventCoversDay(recurring, DateTime(2026, 12, 20)), isTrue);
+      expect(eventCoversDay(recurring, DateTime(2026, 12, 21)), isTrue);
+      expect(eventCoversDay(recurring, DateTime(2026, 12, 22)), isFalse);
+    });
+  });
 }

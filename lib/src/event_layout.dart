@@ -229,3 +229,22 @@ GridEvents buildGridEvents(
     weekLayouts: weekLayouts,
   );
 }
+
+/// Whether [event] covers [day].
+///
+/// The time of day is ignored for both [day] and the event's dates.
+/// An [MarkdayEvent.end] at exact midnight (`00:00:00.000`) is excluded
+/// from that day, and an end before [MarkdayEvent.date] falls back to a
+/// single-day event.
+bool eventCoversDay(MarkdayEvent event, DateTime day) {
+  final targetDay = dayNumber(day);
+  final extraDays = eventSpanDays(event.date, event.end) - 1;
+  final queryFirst = extraDays > 0 ? dayFromNumber(targetDay - extraDays) : day;
+  for (final occurrence in occurrencesBetween(event, queryFirst, day)) {
+    final occStartDay = dayNumber(occurrence);
+    if (occStartDay <= targetDay && occStartDay + extraDays >= targetDay) {
+      return true;
+    }
+  }
+  return false;
+}

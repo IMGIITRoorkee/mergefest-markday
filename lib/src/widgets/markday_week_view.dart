@@ -15,7 +15,8 @@ import 'week_blocks.dart';
 /// [ListView], it is [defaultHeight] pixels tall.
 ///
 /// It opens about an hour before now if today is in the week, and at 8 in the
-/// morning if not. Weeks start on Monday, like in the month calendar.
+/// morning if not. Weeks start on [firstDayOfWeek], Monday by default, like in
+/// [MarkdayCalendar].
 ///
 /// An event without a [MarkdayEvent.end], or with one that isn't after its
 /// start, is shown as a 15-minute block. Shorter events are drawn that tall
@@ -28,7 +29,13 @@ class MarkdayWeekView extends StatefulWidget {
     this.hourHeight = 48,
     this.onEventTap,
     this.onMoreTap,
-  }) : assert(hourHeight > 0, 'hourHeight must be more than 0');
+    this.firstDayOfWeek = DateTime.monday,
+  })  : assert(hourHeight > 0, 'hourHeight must be more than 0'),
+        assert(
+          firstDayOfWeek >= DateTime.monday &&
+              firstDayOfWeek <= DateTime.sunday,
+          'firstDayOfWeek must be from DateTime.monday (1) to DateTime.sunday (7)',
+        );
 
   /// The height when the parent doesn't limit it.
   static const double defaultHeight = 480;
@@ -53,6 +60,10 @@ class MarkdayWeekView extends StatefulWidget {
   /// objects in [events], like [MarkdayCalendar.onDaySelected] does.
   final void Function(DateTime day, List<MarkdayEvent> events)? onMoreTap;
 
+  /// The day each week starts on, from [DateTime.monday] to
+  /// [DateTime.sunday]. Defaults to Monday.
+  final int firstDayOfWeek;
+
   @override
   State<MarkdayWeekView> createState() => _MarkdayWeekViewState();
 }
@@ -60,7 +71,8 @@ class MarkdayWeekView extends StatefulWidget {
 class _MarkdayWeekViewState extends State<MarkdayWeekView> {
   static const double _hoursWidth = 40;
 
-  late DateTime _monday;
+  /// The first day shown.
+  late DateTime _weekStart;
   late final Timer _clock;
 
   // Made with the first layout, as where to start depends on the height.
@@ -69,18 +81,32 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
   @override
   void initState() {
     super.initState();
-    final date = widget.initialWeek ?? DateTime.now();
-    _monday = DateTime(
-      date.year,
-      date.month,
-      date.day - (date.weekday - DateTime.monday),
-    );
+    _weekStart = _startOfWeek(widget.initialWeek ?? DateTime.now());
     // Moves the line that shows the time, and today's mark at midnight.
     _clock = Timer.periodic(
       const Duration(minutes: 1),
       (_) => setState(() {}),
     );
   }
+
+  @override
+  void didUpdateWidget(MarkdayWeekView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.firstDayOfWeek != oldWidget.firstDayOfWeek) {
+      // Keeps today in view if it was, and otherwise the first day shown.
+      final now = DateTime.now();
+      final days = [for (var i = 0; i < 7; i++) _day(i)];
+      final today = days.any((day) => isSameDay(day, now));
+      _weekStart = _startOfWeek(today ? now : _weekStart);
+    }
+  }
+
+  /// The first day of the week that [date] is in.
+  DateTime _startOfWeek(DateTime date) => DateTime(
+        date.year,
+        date.month,
+        date.day - (date.weekday - widget.firstDayOfWeek) % 7,
+      );
 
   @override
   void dispose() {
@@ -92,9 +118,9 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
   // Built from the date rather than by adding a Duration, which is off by an
   // hour around daylight saving.
   DateTime _day(int offset) =>
-      DateTime(_monday.year, _monday.month, _monday.day + offset);
+      DateTime(_weekStart.year, _weekStart.month, _weekStart.day + offset);
 
-  void _moveWeeks(int weeks) => setState(() => _monday = _day(7 * weeks));
+  void _moveWeeks(int weeks) => setState(() => _weekStart = _day(7 * weeks));
 
   double _top(Duration time) =>
       time.inMicroseconds / Duration.microsecondsPerHour * widget.hourHeight;
@@ -116,7 +142,7 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
     final now = DateTime.now();
     final days = [for (var i = 0; i < 7; i++) _day(i)];
     final today = days.indexWhere((day) => isSameDay(day, now));
-    final segments = weekSegments(widget.events, _monday);
+    final segments = weekSegments(widget.events, _weekStart);
 
     final view = Column(
       children: [

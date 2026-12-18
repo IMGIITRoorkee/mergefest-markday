@@ -36,7 +36,7 @@ class WeekSegment {
   /// Null if the event has no end, or one that isn't after its start.
   final DateTime? occurrenceEnd;
 
-  /// 0 for Monday to 6 for Sunday.
+  /// 0 for the first day of the week to 6 for the last.
   final int day;
 
   /// From midnight, and at least [minBlockLength] apart.
@@ -87,17 +87,17 @@ class DayLayout {
   final List<MoreBlock> more;
 }
 
-/// Cuts the events of the week that starts on [monday] into one segment per
-/// day, in a list for each day.
+/// Cuts the events of the week that starts on [weekStart], whichever day that
+/// is, into one segment per day, in a list for each day.
 ///
 /// Uses the date and time each event shows, like the month grid, so daylight
 /// saving can't move anything.
 List<List<WeekSegment>> weekSegments(
   List<MarkdayEvent> events,
-  DateTime monday,
+  DateTime weekStart,
 ) {
   final days = List.generate(7, (_) => <WeekSegment>[]);
-  final firstDay = dayNumber(monday);
+  final firstDay = dayNumber(weekStart);
   final lastDay = firstDay + 6;
 
   for (final event in events) {

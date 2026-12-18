@@ -257,6 +257,173 @@ void main() {
     expect(find.text('Dec 21 – Dec 27, 2020'), findsOneWidget);
   });
 
+  group('firstDayOfWeek', () {
+    double x(WidgetTester tester, Finder finder) => tester.getCenter(finder).dx;
+
+    // The centre of a day's column, 0 being the first: 40 for the hours, then
+    // 100 for each day.
+    double column(int day) => 40 + (day + 0.5) * 100;
+
+    // The weekday letters above the days, left to right.
+    List<String?> letters(WidgetTester tester) {
+      final labels = find
+          .byWidgetPredicate((widget) =>
+              widget is Text && 'MTWFS'.contains(widget.data ?? '-'))
+          .evaluate()
+          .map((element) => element.widget as Text)
+          .toList()
+        ..sort((a, b) =>
+            x(tester, find.byWidget(a)).compareTo(x(tester, find.byWidget(b))));
+      return [for (final label in labels) label.data];
+    }
+
+    final events = [
+      MarkdayEvent(title: 'Sunday before', date: at(-1, 9), end: at(-1, 10)),
+      MarkdayEvent(title: 'Monday', date: at(0, 9), end: at(0, 10)),
+      MarkdayEvent(title: 'Saturday', date: at(5, 9), end: at(5, 10)),
+      MarkdayEvent(title: 'Sunday after', date: at(6, 9), end: at(6, 10)),
+    ];
+
+    testWidgets('starts weeks on Monday by default', (tester) async {
+      // A Wednesday.
+      await pump(
+          tester, MarkdayWeekView(initialWeek: at(2, 0), events: events));
+
+      expect(find.text('Dec 14 – Dec 20, 2020'), findsOneWidget);
+      expect(x(tester, find.text('14')), column(0));
+      expect(x(tester, find.text('20')), column(6));
+      expect(tester.getRect(block('Monday')).left, 41);
+      expect(tester.getRect(block('Sunday after')).left, 641);
+      expect(block('Sunday before'), findsNothing);
+
+      expect(letters(tester), ['M', 'T', 'W', 'T', 'F', 'S', 'S']);
+    });
+
+    testWidgets('can start weeks on Sunday', (tester) async {
+      await pump(
+        tester,
+        MarkdayWeekView(
+          initialWeek: at(2, 0),
+          events: events,
+          firstDayOfWeek: DateTime.sunday,
+        ),
+      );
+
+      expect(find.text('Dec 13 – Dec 19, 2020'), findsOneWidget);
+      expect(x(tester, find.text('13')), column(0));
+      expect(x(tester, find.text('14')), column(1));
+      expect(x(tester, find.text('19')), column(6));
+      expect(find.text('20'), findsNothing);
+      expect(tester.getRect(block('Sunday before')).left, 41);
+      expect(tester.getRect(block('Monday')).left, 141);
+      expect(tester.getRect(block('Saturday')).left, 641);
+      expect(block('Sunday after'), findsNothing);
+
+      expect(letters(tester), ['S', 'M', 'T', 'W', 'T', 'F', 'S']);
+
+      // A whole week at a time, from Sunday to Saturday.
+      await tester.tap(find.byTooltip('Next page'));
+      await tester.pump();
+      expect(find.text('Dec 20 – Dec 26, 2020'), findsOneWidget);
+      expect(tester.getRect(block('Sunday after')).left, 41);
+
+      await tester.tap(find.byTooltip('Previous page'));
+      await tester.tap(find.byTooltip('Previous page'));
+      await tester.pump();
+      expect(find.text('Dec 6 – Dec 12, 2020'), findsOneWidget);
+    });
+
+    testWidgets('puts a Sunday or a Saturday in the right week',
+        (tester) async {
+      Future<void> expectWeek(DateTime date, int first, String text) async {
+        await pump(
+          tester,
+          MarkdayWeekView(
+            // A new key, so that it opens at the date again.
+            key: UniqueKey(),
+            initialWeek: date,
+            firstDayOfWeek: first,
+          ),
+        );
+        expect(find.text(text), findsOneWidget);
+      }
+
+      // Sunday 20 December.
+      await expectWeek(at(6, 0), DateTime.sunday, 'Dec 20 – Dec 26, 2020');
+      await expectWeek(at(6, 0), DateTime.monday, 'Dec 14 – Dec 20, 2020');
+      // Saturday 19 December.
+      await expectWeek(at(5, 23), DateTime.sunday, 'Dec 13 – Dec 19, 2020');
+      await expectWeek(at(5, 23), DateTime.saturday, 'Dec 19 – Dec 25, 2020');
+      // Monday 14 December.
+      await expectWeek(at(0, 0), DateTime.sunday, 'Dec 13 – Dec 19, 2020');
+      await expectWeek(at(0, 0), DateTime.monday, 'Dec 14 – Dec 20, 2020');
+    });
+
+    testWidgets('marks today in its column, whichever day comes first',
+        (tester) async {
+      for (final first in [DateTime.monday, DateTime.sunday]) {
+        final now = DateTime.now();
+        await pump(
+          tester,
+          MarkdayWeekView(key: UniqueKey(), firstDayOfWeek: first),
+        );
+        final today = (now.weekday - first) % 7;
+        expect(
+          x(tester, find.byType(NowLine)),
+          closeTo(column(today), 1),
+          reason: 'first day $first',
+        );
+        expect(
+          x(tester, find.text('${now.day}').first),
+          closeTo(column(today), 1),
+          reason: 'first day $first',
+        );
+      }
+    });
+
+    testWidgets('puts Sunday next to the hours right to left', (tester) async {
+      await pump(
+        tester,
+        MarkdayWeekView(
+          initialWeek: at(2, 0),
+          events: events,
+          firstDayOfWeek: DateTime.sunday,
+        ),
+        direction: TextDirection.rtl,
+      );
+
+      // The hours are on the right, then Sunday, and Saturday is on the left.
+      expect(x(tester, find.text('9 AM')),
+          greaterThan(x(tester, find.text('13'))));
+      expect(x(tester, find.text('13')), 740 - column(0));
+      expect(x(tester, find.text('19')), 740 - column(6));
+      expect(x(tester, block('Sunday before')),
+          closeTo(x(tester, find.text('13')), 1));
+      expect(
+          x(tester, block('Saturday')), closeTo(x(tester, find.text('19')), 1));
+
+      await tester.tap(find.byTooltip('Next page'));
+      await tester.pump();
+      expect(find.text('Dec 20 – Dec 26, 2020'), findsOneWidget);
+    });
+
+    testWidgets('keeps the days in view when it changes', (tester) async {
+      await pump(tester, MarkdayWeekView(initialWeek: at(0, 0)));
+      expect(find.text('Dec 14 – Dec 20, 2020'), findsOneWidget);
+
+      await pump(
+        tester,
+        MarkdayWeekView(initialWeek: at(0, 0), firstDayOfWeek: DateTime.sunday),
+      );
+      expect(find.text('Dec 13 – Dec 19, 2020'), findsOneWidget);
+    });
+
+    test('must be a weekday from Monday to Sunday', () {
+      expect(() => MarkdayWeekView(firstDayOfWeek: 0), throwsAssertionError);
+      expect(() => MarkdayWeekView(firstDayOfWeek: 8), throwsAssertionError);
+    });
+  });
+
   testWidgets('has a default height where the height is unbounded',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
