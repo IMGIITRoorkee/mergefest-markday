@@ -1,7 +1,9 @@
 import '../date_utils.dart';
+import '../event_layout.dart';
 import '../markday_event.dart';
 import '../material.dart';
 import 'day_cell.dart';
+import 'week_bars.dart';
 
 class MonthGrid extends StatelessWidget {
   const MonthGrid({
@@ -13,6 +15,8 @@ class MonthGrid extends StatelessWidget {
     required this.isDayEnabled,
     required this.onDayTap,
     required this.highlightWeekends,
+    this.weekLayouts = const [],
+    required this.firstDayOfWeek,
   });
 
   final DateTime month;
@@ -22,6 +26,8 @@ class MonthGrid extends StatelessWidget {
   final bool Function(DateTime day) isDayEnabled;
   final ValueChanged<DateTime> onDayTap;
   final bool highlightWeekends;
+  final List<WeekBarLayout> weekLayouts;
+  final int firstDayOfWeek;
 
   static const double rowHeight = 52;
 
@@ -35,31 +41,61 @@ class MonthGrid extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _WeekdayLabels(highlightWeekends: highlightWeekends),
-        for (final week in weeks)
-          SizedBox(
-            height: rowHeight,
-            child: Row(
-              children: [
-                for (final day in week)
-                  Expanded(
-                    child: DayCell(
-                      day: day,
-                      events: eventsOn(day),
-                      isOutsideMonth: day.month != month.month,
-                      isToday: isSameDay(day, today),
-                      isEnabled: isDayEnabled(day),
-                      isSelected: isSameDay(day, selectedDay),
-                      onTap: () => onDayTap(day),
-                      isWeekend: highlightWeekends &&
-                          (day.weekday == DateTime.saturday ||
-                              day.weekday == DateTime.sunday),
-                    ),
-                  ),
-              ],
-            ),
+        _WeekdayLabels(
+          highlightWeekends: highlightWeekends,
+          firstDayOfWeek: firstDayOfWeek,
+        ),
+        for (var weekIndex = 0; weekIndex < weeks.length; weekIndex++)
+          _buildWeekRow(
+            weeks[weekIndex],
+            weekIndex < weekLayouts.length
+                ? weekLayouts[weekIndex]
+                : WeekBarLayout.empty,
           ),
       ],
+    );
+  }
+
+  Widget _buildWeekRow(List<DateTime> week, WeekBarLayout layout) {
+    final barsHeight = weekBarsAreaHeight(layout);
+
+    return SizedBox(
+      height: rowHeight + barsHeight,
+      child: Stack(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final day in week)
+                Expanded(
+                  child: DayCell(
+                    day: day,
+                    events: eventsOn(day),
+                    isOutsideMonth: day.month != month.month,
+                    isToday: isSameDay(day, today),
+                    isEnabled: isDayEnabled(day),
+                    isSelected: isSameDay(day, selectedDay),
+                    onTap: () => onDayTap(day),
+                    isWeekend: highlightWeekends &&
+                        (day.weekday == DateTime.saturday ||
+                            day.weekday == DateTime.sunday),
+                    barsAreaHeight: barsHeight,
+                  ),
+                ),
+            ],
+          ),
+          if (barsHeight > 0)
+            PositionedDirectional(
+              start: 0,
+              end: 0,
+              top: DayCell.barsTop,
+              height: barsHeight,
+              child: IgnorePointer(
+                child: WeekBarsOverlay(layout: layout),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

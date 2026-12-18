@@ -1,8 +1,8 @@
 import '../date_utils.dart';
+import '../event_layout.dart';
 import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
-import '../recurrence.dart';
 import 'month_grid.dart';
 import 'month_header.dart';
 
@@ -163,20 +163,20 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   @override
   Widget build(BuildContext context) {
     final controller = _effectiveController;
-    final days = monthGridDays(controller.month);
-    final eventsByDay = <DateTime, List<MarkdayEvent>>{};
-
+    final days = monthGridDays(
+      controller.month,
+      firstDayOfWeek: widget.firstDayOfWeek,
+    );
+    final gridEvents = buildGridEvents(widget.events, days);
+    List<MarkdayEvent> eventsOn(DateTime day) =>
+        gridEvents.allEventsByDay[dateOnly(day)] ?? const [];
+    List<MarkdayEvent> singleDayEventsOn(DateTime day) =>
+        gridEvents.singleDayEventsByDay[dateOnly(day)] ?? const [];
+    
+    
     final today = DateTime.now();
     final canGoToToday = controller.month != firstOfMonth(today) &&
         controller.canShowMonth(today);
-
-    for (final event in widget.events) {
-      for (final date in occurrencesBetween(event, days.first, days.last)) {
-        eventsByDay.putIfAbsent(dateOnly(date), () => []).add(event);
-      }
-    }
-    List<MarkdayEvent> eventsOn(DateTime day) =>
-        eventsByDay[dateOnly(day)] ?? const [];
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -192,10 +192,12 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           month: controller.month,
           today: DateTime.now(),
           selectedDay: controller.selectedDay,
-          eventsOn: eventsOn,
+          eventsOn: singleDayEventsOn,
           isDayEnabled: _isEnabled,
           onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
           highlightWeekends: widget.highlightWeekends,
+          weekLayouts: gridEvents.weekLayouts,
+          firstDayOfWeek: widget.firstDayOfWeek,
         ),
       ],
     );

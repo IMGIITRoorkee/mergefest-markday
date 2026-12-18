@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
 import 'package:markday/src/material.dart';
 import 'package:markday/src/widgets/event_markers.dart';
+import 'package:markday/src/widgets/week_bars.dart';
 
 void main() {
   testWidgets('mirrors the days, dots and arrows right to left',
@@ -78,5 +79,34 @@ void main() {
       findsOneWidget,
     );
     expect(find.byTooltip(localizations.nextMonthTooltip), findsOneWidget);
+  });
+
+  testWidgets('mirrors multi-day event bars right to left', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: MarkdayCalendar(
+            initialMonth: DateTime(2026, 12),
+            events: [
+              MarkdayEvent(
+                title: 'Hiring drive',
+                date: DateTime(2026, 12, 7, 9),
+                end: DateTime(2026, 12, 9, 18),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+
+    final barRect = tester.getRect(find.byType(EventBar));
+    final monCenter = tester.getCenter(find.text('7')).dx;
+    final wedCenter = tester.getCenter(find.text('9')).dx;
+    final thuCenter = tester.getCenter(find.text('10')).dx;
+
+    expect(barRect.right, greaterThan(monCenter));
+    expect(barRect.left, lessThan(wedCenter));
+    expect(barRect.left, greaterThan(thuCenter));
   });
 }

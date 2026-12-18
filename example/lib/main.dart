@@ -65,8 +65,10 @@ class _ExamplePageState extends State<ExamplePage> {
 
   List<MarkdayEvent> _eventsFor(DateTime day) {
     final target = DateTime(day.year, day.month, day.day);
-    return _events
-        .where((e) => occurrencesBetween(e, target, target).isNotEmpty)
+    return _visibleEvents
+        .where((e) =>
+            eventCoversDay(e, target) ||
+            occurrencesBetween(e, target, target).isNotEmpty)
         .toList();
   }
 
