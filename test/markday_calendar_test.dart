@@ -1194,7 +1194,7 @@ void main() {
 
       final current = controller.month;
       final button = find.byKey(const Key('today_button'));
-      bool enabled() => tester.widget<TextButton>(button).enabled;
+      bool enabled() => tester.widget<IconButton>(button).onPressed != null;
 
       expect(enabled(), isFalse);
 

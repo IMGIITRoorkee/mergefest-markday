@@ -34,10 +34,11 @@ class MonthHeader extends StatelessWidget {
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
-        TextButton.icon(
+        IconButton(
           key: const Key('today_button'),
           icon: const Icon(Icons.today),
-          label: const Text('Today'),
+          // label: const Text('Today'),
+          tooltip: "Today",
           onPressed: onToday,
         ),
         IconButton(
