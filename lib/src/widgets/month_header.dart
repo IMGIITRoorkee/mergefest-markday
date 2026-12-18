@@ -37,8 +37,7 @@ class MonthHeader extends StatelessWidget {
         IconButton(
           key: const Key('today_button'),
           icon: const Icon(Icons.today),
-          // label: const Text('Today'),
-          tooltip: "Today",
+          tooltip: localizations.currentDateLabel,
           onPressed: onToday,
         ),
         IconButton(
