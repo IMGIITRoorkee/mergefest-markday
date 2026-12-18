@@ -33,6 +33,19 @@ MarkdayCalendar(
 )
 ```
 
+Pass an optional `end` to `MarkdayEvent` for multi-day events such as a hiring drive or bootcamp:
+
+```dart
+MarkdayEvent(
+  title: 'Hiring drive',
+  date: DateTime(2026, 12, 10, 9),
+  end: DateTime(2026, 12, 12, 18),
+  color: Colors.teal,
+)
+```
+
+Multi-day events render as horizontal bars across the days they cover (wrapping onto the next week row when needed), while single-day events keep their dots. An `end` at exact midnight (`00:00:00.000`) ends at the close of the previous day and does not mark the midnight date. If `end` is before `date`, it is clamped to `date` and treated as a single-day event. `onDaySelected` includes the event on every day it covers.
+
 To start with a day selected, pass `initialSelectedDay`. The calendar opens on that day's month unless you also set `initialMonth`, and `onDaySelected` is not called for it:
 
 ```dart

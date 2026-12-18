@@ -3,6 +3,7 @@ import 'package:markday/markday.dart';
 import 'package:markday/src/material.dart';
 import 'package:markday/src/widgets/day_cell.dart';
 import 'package:markday/src/widgets/event_markers.dart';
+import 'package:markday/src/widgets/week_bars.dart';
 
 Widget wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
 
@@ -142,6 +143,42 @@ void main() {
 
     expect(tappedDay, DateTime(2026, 12, 10));
     expect(tappedEvents!.map((e) => e.title), ['OA']);
+  });
+
+  testWidgets('tapping a day outside the month opens that month',
+      (tester) async {
+    var callCount = 0;
+    DateTime? tappedDay;
+    List<MarkdayEvent>? tappedEvents;
+
+    await tester.pumpWidget(
+      wrap(MarkdayCalendar(
+        initialMonth: DateTime(2026, 12),
+        events: [
+          MarkdayEvent(title: 'New Year', date: DateTime(2027, 1, 1)),
+        ],
+        onDaySelected: (day, events) {
+          callCount++;
+          tappedDay = day;
+          tappedEvents = events;
+        },
+      )),
+    );
+
+    // December 2026 grid has 1 Dec (first) and trailing 1 Jan 2027 (last).
+    await tester.tap(find.text('1').last);
+    await tester.pump();
+
+    expect(find.text('January 2027'), findsOneWidget);
+    expect(callCount, 1);
+    expect(tappedDay, DateTime(2027, 1, 1));
+    expect(tappedEvents!.map((e) => e.title), ['New Year']);
+
+    final cell = tester.widget<DayCell>(
+      find.ancestor(of: find.text('1'), matching: find.byType(DayCell)),
+    );
+    expect(cell.isSelected, isTrue);
+    expect(cell.isOutsideMonth, isFalse);
   });
 
   testWidgets('shows events at 9 AM on the last day of the grid',
@@ -726,6 +763,249 @@ void main() {
     expect(colorOf(find.text('13')), colors.onSurface);
   });
 
+  group('multi-day event bars', () {
+    testWidgets('shows multi-day event as a bar and keeps dots for single-day',
+        (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          events: [
+            MarkdayEvent(
+              title: 'Hiring drive',
+              date: DateTime(2026, 12, 8, 9),
+              end: DateTime(2026, 12, 10, 18),
+              color: Colors.teal,
+            ),
+            MarkdayEvent(
+              title: 'OA',
+              date: DateTime(2026, 12, 9, 14),
+            ),
+          ],
+        )),
+      );
+
+      expect(find.byType(EventBar), findsOneWidget);
+      expect(find.text('Hiring drive'), findsOneWidget);
+      expect(find.byType(MarkerDot), findsOneWidget);
+    });
+
+    testWidgets('wraps bars across weeks and spans faded outside-month days',
+        (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          events: [
+            MarkdayEvent(
+              title: 'Week crosser',
+              date: DateTime(2026, 12, 11, 9),
+              end: DateTime(2026, 12, 15, 18),
+            ),
+            MarkdayEvent(
+              title: 'Month crosser',
+              date: DateTime(2026, 12, 30, 9),
+              end: DateTime(2027, 1, 2, 18),
+            ),
+          ],
+        )),
+      );
+
+      final weekSegments = tester
+          .widgetList<EventBar>(find.byType(EventBar))
+          .where((b) => b.segment.event.title == 'Week crosser')
+          .toList();
+      expect(weekSegments.length, 2);
+      expect(weekSegments[0].segment.continuesFromPrevious, isFalse);
+      expect(weekSegments[0].segment.continuesToNext, isTrue);
+      expect(weekSegments[1].segment.continuesFromPrevious, isTrue);
+      expect(weekSegments[1].segment.continuesToNext, isFalse);
+
+      final monthSegment = tester
+          .widgetList<EventBar>(find.byType(EventBar))
+          .singleWhere((b) => b.segment.event.title == 'Month crosser');
+      expect(monthSegment.segment.startCol, 2);
+      expect(monthSegment.segment.endCol, 5);
+    });
+
+    testWidgets(
+        'keeps three overlapping bars on separate lines without jumping',
+        (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          events: [
+            MarkdayEvent(
+              title: 'Drive A',
+              date: DateTime(2026, 12, 7, 9),
+              end: DateTime(2026, 12, 10, 18),
+              color: Colors.indigo,
+            ),
+            MarkdayEvent(
+              title: 'Drive B',
+              date: DateTime(2026, 12, 7, 10),
+              end: DateTime(2026, 12, 8, 18),
+              color: Colors.orange,
+            ),
+            MarkdayEvent(
+              title: 'Drive C',
+              date: DateTime(2026, 12, 8, 11),
+              end: DateTime(2026, 12, 11, 18),
+              color: Colors.green,
+            ),
+          ],
+        )),
+      );
+
+      final rectA = tester.getRect(find.widgetWithText(EventBar, 'Drive A'));
+      final rectB = tester.getRect(find.widgetWithText(EventBar, 'Drive B'));
+      final rectC = tester.getRect(find.widgetWithText(EventBar, 'Drive C'));
+
+      expect(rectA.bottom, lessThanOrEqualTo(rectB.top));
+      expect(rectB.bottom, lessThanOrEqualTo(rectC.top));
+      expect(rectA.height, rectB.height);
+      expect(rectB.height, rectC.height);
+    });
+
+    testWidgets('caps visible lines at 3 and shows overflow count',
+        (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          events: [
+            for (var i = 0; i < 5; i++)
+              MarkdayEvent(
+                title: 'Event $i',
+                date: DateTime(2026, 12, 7, 9),
+                end: DateTime(2026, 12, 9, 18),
+              ),
+          ],
+        )),
+      );
+
+      expect(find.byType(EventBar), findsNWidgets(3));
+      expect(find.text('+2'), findsNWidgets(3));
+    });
+
+    testWidgets('onDaySelected reports multi-day event on every covered day',
+        (tester) async {
+      final tapped = <DateTime, List<String>>{};
+      final drive = MarkdayEvent(
+        title: 'Hiring drive',
+        date: DateTime(2026, 12, 30, 9),
+        end: DateTime(2027, 1, 2, 18),
+      );
+
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          events: [drive],
+          onDaySelected: (day, events) =>
+              tapped[day] = events.map((e) => e.title).toList(),
+        )),
+      );
+
+      await tester.tap(find.text('30').last);
+      await tester.tap(find.text('31'));
+      await tester.tap(find.text('1').last);
+      await tester.tap(find.text('2').last);
+      await tester.tap(find.text('3').last);
+
+      expect(tapped, {
+        DateTime(2026, 12, 30): ['Hiring drive'],
+        DateTime(2026, 12, 31): ['Hiring drive'],
+        DateTime(2027, 1, 1): ['Hiring drive'],
+        DateTime(2027, 1, 2): ['Hiring drive'],
+        DateTime(2027, 1, 3): <String>[],
+      });
+    });
+
+    testWidgets('treats exact midnight end and end before start correctly',
+        (tester) async {
+      final tapped = <DateTime, List<String>>{};
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          events: [
+            MarkdayEvent(
+              title: 'Until midnight',
+              date: DateTime(2026, 12, 10, 9),
+              end: DateTime(2026, 12, 11, 0, 0),
+            ),
+            MarkdayEvent(
+              title: 'Invalid end',
+              date: DateTime(2026, 12, 15, 10),
+              end: DateTime(2026, 12, 13, 10),
+            ),
+          ],
+          onDaySelected: (day, events) =>
+              tapped[day] = events.map((e) => e.title).toList(),
+        )),
+      );
+
+      expect(find.byType(EventBar), findsNothing);
+      expect(find.byType(MarkerDot), findsNWidgets(2));
+
+      await tester.tap(find.text('10'));
+      await tester.tap(find.text('11'));
+      await tester.tap(find.text('13'));
+      await tester.tap(find.text('15'));
+
+      expect(tapped[DateTime(2026, 12, 10)], ['Until midnight']);
+      expect(tapped[DateTime(2026, 12, 11)], isEmpty);
+      expect(tapped[DateTime(2026, 12, 13)], isEmpty);
+      expect(tapped[DateTime(2026, 12, 15)], ['Invalid end']);
+    });
+
+    testWidgets(
+        'lays out cleanly at phone width with week, month and overlapping bars',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          events: [
+            MarkdayEvent(
+              title: 'Hiring drive',
+              date: DateTime(2026, 12, 11, 9),
+              end: DateTime(2026, 12, 15, 18),
+              color: Colors.teal,
+            ),
+            MarkdayEvent(
+              title: 'Winter camp',
+              date: DateTime(2026, 12, 30, 9),
+              end: DateTime(2027, 1, 2, 18),
+              color: Colors.indigo,
+            ),
+            MarkdayEvent(
+              title: 'Sprint A',
+              date: DateTime(2026, 12, 7, 9),
+              end: DateTime(2026, 12, 10, 18),
+              color: Colors.orange,
+            ),
+            MarkdayEvent(
+              title: 'Sprint B',
+              date: DateTime(2026, 12, 7, 10),
+              end: DateTime(2026, 12, 9, 18),
+              color: Colors.green,
+            ),
+            MarkdayEvent(
+              title: 'Sprint C',
+              date: DateTime(2026, 12, 8, 11),
+              end: DateTime(2026, 12, 11, 18),
+              color: Colors.red,
+            ),
+          ],
+        )),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(EventBar), findsNWidgets(6));
+    });
+  });
+
   group('firstMonth and lastMonth', () {
     // The tooltip is 'Next month' or 'Previous month'.
     bool enabled(WidgetTester tester, String direction) =>
@@ -1059,6 +1339,155 @@ void main() {
 
         expect(controller.month, DateTime(2030, 3));
       });
+    });
+  });
+
+  group('firstDayOfWeek', () {
+    final labels = find.byWidgetPredicate(
+      (w) => w is Text && RegExp(r'^[A-Z]$').hasMatch(w.data ?? ''),
+    );
+
+    Future<void> pumpStartingOn(WidgetTester tester, int day) {
+      return tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+          firstDayOfWeek: day,
+        )),
+      );
+    }
+
+    List<String?> labelLetters(WidgetTester tester) =>
+        [for (final label in tester.widgetList<Text>(labels)) label.data];
+
+    testWidgets('starts on Monday by default', (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(initialMonth: DateTime(2026, 12))),
+      );
+
+      expect(labelLetters(tester), ['M', 'T', 'W', 'T', 'F', 'S', 'S']);
+      expect(
+        tester.widgetList<DayCell>(find.byType(DayCell)).first.day,
+        DateTime(2026, 11, 30),
+      );
+    });
+
+    testWidgets('lines up the labels and the days for a Sunday start',
+        (tester) async {
+      await pumpStartingOn(tester, DateTime.sunday);
+
+      expect(labelLetters(tester), ['S', 'M', 'T', 'W', 'T', 'F', 'S']);
+      expect(
+        tester.widgetList<DayCell>(find.byType(DayCell)).first.day,
+        DateTime(2026, 11, 29),
+      );
+    });
+
+    testWidgets('lines up the labels and the days for a Saturday start',
+        (tester) async {
+      await pumpStartingOn(tester, DateTime.saturday);
+
+      expect(labelLetters(tester), ['S', 'S', 'M', 'T', 'W', 'T', 'F']);
+      expect(
+        tester.widgetList<DayCell>(find.byType(DayCell)).first.day,
+        DateTime(2026, 11, 28),
+      );
+    });
+
+    testWidgets('colours the weekend labels wherever they fall',
+        (tester) async {
+      await pumpStartingOn(tester, DateTime.saturday);
+      final error = Theme.of(tester.element(find.byType(MarkdayCalendar)))
+          .colorScheme
+          .error;
+
+      // Saturday and Sunday come first: S, S, M, T, W, T, F.
+      final colors = [
+        for (final label in tester.widgetList<Text>(labels)) label.style?.color,
+      ];
+      expect(colors.take(2), everyElement(error));
+      expect(colors.skip(2), everyElement(isNot(error)));
+    });
+  });
+
+  group('dimPastDays', () {
+    // January 2020 is entirely in the past and January 2100 entirely in the
+    // future, so these tests don't depend on today's date.
+    Color? colorOf(WidgetTester tester, String day) =>
+        tester.widget<Text>(find.text(day)).style?.color;
+
+    List<Color> dotColors(WidgetTester tester) => [
+          for (final dot in tester.widgetList<MarkerDot>(
+            find.byType(MarkerDot),
+          ))
+            dot.color,
+        ];
+
+    ColorScheme colorsOf(WidgetTester tester) =>
+        Theme.of(tester.element(find.byType(MarkdayCalendar))).colorScheme;
+
+    Future<void> pumpMonth(
+      WidgetTester tester,
+      DateTime month, {
+      bool? dimPastDays,
+      void Function(DateTime, List<MarkdayEvent>)? onDaySelected,
+    }) {
+      return tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: month,
+          dimPastDays: dimPastDays ?? false,
+          onDaySelected: onDaySelected,
+          events: [
+            MarkdayEvent(
+              title: 'OA',
+              date: DateTime(month.year, month.month, 15, 9),
+            ),
+          ],
+        )),
+      );
+    }
+
+    testWidgets('is off by default', (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayCalendar(
+          initialMonth: DateTime(2020, 1),
+          events: [MarkdayEvent(title: 'OA', date: DateTime(2020, 1, 15, 9))],
+        )),
+      );
+
+      final colors = colorsOf(tester);
+      expect(colorOf(tester, '15'), colors.onSurface);
+      expect(dotColors(tester), [colors.primary]);
+    });
+
+    testWidgets('fades past days and their dots when on', (tester) async {
+      await pumpMonth(tester, DateTime(2020, 1), dimPastDays: true);
+
+      final colors = colorsOf(tester);
+      expect(colorOf(tester, '15'), colors.onSurface.withAlpha(97));
+      expect(dotColors(tester), [colors.primary.withAlpha(97)]);
+    });
+
+    testWidgets('leaves later days alone when on', (tester) async {
+      await pumpMonth(tester, DateTime(2100, 1), dimPastDays: true);
+
+      final colors = colorsOf(tester);
+      expect(colorOf(tester, '15'), colors.onSurface);
+      expect(dotColors(tester), [colors.primary]);
+    });
+
+    testWidgets('still lets a faded past day be tapped', (tester) async {
+      final tapped = <DateTime>[];
+
+      await pumpMonth(
+        tester,
+        DateTime(2020, 1),
+        dimPastDays: true,
+        onDaySelected: (day, events) => tapped.add(day),
+      );
+      await tester.tap(find.text('15'));
+      await tester.pump();
+
+      expect(tapped, [DateTime(2020, 1, 15)]);
     });
   });
 }
