@@ -30,6 +30,12 @@ class ExampleApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B435E)),
       ),
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF1B435E),
+          brightness: Brightness.dark,
+        ),
+      ),
       home: const ExamplePage(),
     );
   }
@@ -123,7 +129,7 @@ class _ExamplePageState extends State<ExamplePage> {
     final selectedDay = _controller.selectedDay;
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         floatingActionButton: FloatingActionButton(
           onPressed: _addEvent,
@@ -146,10 +152,12 @@ class _ExamplePageState extends State<ExamplePage> {
             tabs: [
               Tab(text: 'Calendar'),
               Tab(text: 'Agenda'),
+              Tab(text: 'Timeline'),
             ],
           ),
         ),
         body: TabBarView(
+          physics: const NeverScrollableScrollPhysics(),
           children: [
             Align(
               alignment: Alignment.topCenter,
@@ -211,6 +219,23 @@ class _ExamplePageState extends State<ExamplePage> {
                   eventBuilder: (context, event, day) =>
                       _buildEventTile(context, event, day: day),
                 ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: MarkdayTimeline(
+                events: _events,
+                onEventTap: (event, day) {
+                  final formatted =
+                      MaterialLocalizations.of(context).formatMediumDate(day);
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(
+                        content: Text('${event.title} · $formatted'),
+                      ),
+                    );
+                },
               ),
             ),
           ],
