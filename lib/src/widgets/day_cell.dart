@@ -1,5 +1,6 @@
-import '../markday_event.dart';
 import '../material.dart';
+
+import '../markday_event.dart';
 import 'event_markers.dart';
 
 class DayCell extends StatelessWidget {
@@ -11,6 +12,7 @@ class DayCell extends StatelessWidget {
     required this.isToday,
     required this.isEnabled,
     required this.isSelected,
+    this.isFocused = false,
     required this.isWeekend,
     required this.onTap,
     this.barsAreaHeight = 0,
@@ -25,6 +27,7 @@ class DayCell extends StatelessWidget {
   final bool isToday;
   final bool isEnabled;
   final bool isSelected;
+  final bool isFocused;
   final bool isWeekend;
   final VoidCallback onTap;
   final double barsAreaHeight;
@@ -76,6 +79,7 @@ class DayCell extends StatelessWidget {
     }
 
     return InkWell(
+      canRequestFocus: false,
       onTap: isEnabled ? onTap : null,
       customBorder: barsAreaHeight > 0
           ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
@@ -127,9 +131,16 @@ class DayCell extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: isSelected ? colors.primary : null,
-        border:
-            isToday && !isSelected ? Border.all(color: colors.primary) : null,
+        color: isSelected
+            ? colors.primary
+            : isFocused
+                ? colors.primaryContainer.withAlpha(110)
+                : null,
+        border: isFocused
+            ? Border.all(color: colors.onSurface, width: 2)
+            : (isToday && !isSelected
+                ? Border.all(color: colors.primary)
+                : null),
       ),
       child: Text(
         MaterialLocalizations.of(context).formatDecimal(day.day),
