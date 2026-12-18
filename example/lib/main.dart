@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'add_event_dialog.dart';
 import 'ics_download.dart';
 import 'sample_events.dart';
+import 'server_demo.dart';
 
 void main() => runApp(const ExampleApp());
 
@@ -139,7 +140,7 @@ class _ExamplePageState extends State<ExamplePage> {
     final hasSelection = selectedDay != null || _controller.rangeStart != null;
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         floatingActionButton: FloatingActionButton(
           onPressed: _addEvent,
@@ -169,6 +170,7 @@ class _ExamplePageState extends State<ExamplePage> {
             tabs: [
               Tab(text: 'Calendar'),
               Tab(text: 'Agenda'),
+              Tab(text: 'From a server'),
             ],
           ),
         ),
@@ -266,6 +268,13 @@ class _ExamplePageState extends State<ExamplePage> {
                   eventBuilder: (context, event, day) =>
                       _buildEventTile(context, event, day: day),
                 ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: const ServerDemoPage(),
               ),
             ),
           ],
