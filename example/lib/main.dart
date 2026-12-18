@@ -49,6 +49,7 @@ class _ExamplePageState extends State<ExamplePage> {
 
   bool _disableSundays = false;
   bool _showEvents = true;
+  bool _showWeek = false;
 
   /// The sample events, or none when they're hidden in the settings drawer.
   List<MarkdayEvent> get _visibleEvents =>
@@ -206,6 +207,11 @@ class _ExamplePageState extends State<ExamplePage> {
                           onPressed: _jumpToNextUpcomingEvent,
                           child: const Text('Next upcoming event'),
                         ),
+                        OutlinedButton(
+                          onPressed: () =>
+                              setState(() => _showWeek = !_showWeek),
+                          child: Text(_showWeek ? 'Show month' : 'Show week'),
+                        ),
                         if (selectedDay != null)
                           OutlinedButton(
                             onPressed: _controller.clearSelection,
@@ -215,6 +221,8 @@ class _ExamplePageState extends State<ExamplePage> {
                     ),
                     const SizedBox(height: 12),
                     MarkdayCalendar(
+                      format:
+                          _showWeek ? MarkdayFormat.week : MarkdayFormat.month,
                       events: _visibleEvents,
                       controller: _controller,
                       isDayEnabled: (day) =>

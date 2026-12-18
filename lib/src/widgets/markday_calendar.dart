@@ -6,7 +6,9 @@ import '../material.dart';
 import 'month_grid.dart';
 import 'month_header.dart';
 
-/// A month calendar that puts a dot under each day that has events.
+enum MarkdayFormat { month, week }
+
+/// A calendar that puts a dot under each day that has events.
 class MarkdayCalendar extends StatefulWidget {
   const MarkdayCalendar({
     super.key,
@@ -20,6 +22,7 @@ class MarkdayCalendar extends StatefulWidget {
     this.highlightWeekends = true,
     this.firstDayOfWeek = DateTime.monday,
     this.dimPastDays = false,
+    this.format = MarkdayFormat.month,
   }) : assert(
           firstDayOfWeek >= DateTime.monday &&
               firstDayOfWeek <= DateTime.sunday,
@@ -27,6 +30,9 @@ class MarkdayCalendar extends StatefulWidget {
         );
 
   final List<MarkdayEvent> events;
+
+  /// Rebuild with [MarkdayFormat.week] to collapse to a single row.
+  final MarkdayFormat format;
 
   /// Defaults to the current month. Ignored when [controller] is provided.
   /// If it is outside [firstMonth] and [lastMonth], the nearest month inside
@@ -94,12 +100,11 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       _effectiveController.canShowMonth(day) &&
       (widget.isDayEnabled?.call(day) ?? true);
 
-  bool _canShow(int offset) => _effectiveController
-      .canShowMonth(addMonths(_effectiveController.month, offset));
-
-  /// Hands the limits to the controller, which keeps itself inside them.
-  void _applyMonthLimits() {
+  void _configureController() {
     _effectiveController.setMonthLimits(widget.firstMonth, widget.lastMonth);
+    _effectiveController.setWeekFormat(
+      widget.format == MarkdayFormat.week ? widget.firstDayOfWeek : null,
+    );
   }
 
   @override
@@ -109,7 +114,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       _internalController =
           MarkdayController(initialMonth: widget.initialMonth);
     }
-    _applyMonthLimits();
+    _configureController();
     _effectiveController.addListener(_handleControllerChanged);
     _scheduleClearDisabledSelection();
   }
@@ -121,6 +126,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       final oldController = oldWidget.controller ?? _internalController!;
       oldController.removeListener(_handleControllerChanged);
       oldController.setMonthLimits(null, null);
+      oldController.setWeekFormat(null);
 
       if (widget.controller == null) {
         _internalController ??= MarkdayController(
@@ -135,7 +141,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       _effectiveController.addListener(_handleControllerChanged);
     }
 
-    _applyMonthLimits();
+    _configureController();
     _scheduleClearDisabledSelection();
   }
 
@@ -160,6 +166,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     _effectiveController.removeListener(_handleControllerChanged);
     // A controller the parent owns outlives the calendar.
     widget.controller?.setMonthLimits(null, null);
+    widget.controller?.setWeekFormat(null);
     _internalController?.dispose();
     super.dispose();
   }
@@ -178,10 +185,25 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   @override
   Widget build(BuildContext context) {
     final controller = _effectiveController;
-    final days = monthGridDays(
-      controller.month,
-      firstDayOfWeek: widget.firstDayOfWeek,
-    );
+    final start = controller.weekStart;
+    final days = start == null
+        ? monthGridDays(controller.month, firstDayOfWeek: widget.firstDayOfWeek)
+        : List.generate(
+            7, (i) => DateTime(start.year, start.month, start.day + i));
+    final VoidCallback? previous;
+    final VoidCallback? next;
+    if (start == null) {
+      previous = controller.canShowMonth(addMonths(controller.month, -1))
+          ? controller.previousMonth
+          : null;
+      next = controller.canShowMonth(addMonths(controller.month, 1))
+          ? controller.nextMonth
+          : null;
+    } else {
+      previous =
+          controller.canShowPreviousWeek ? controller.previousWeek : null;
+      next = controller.canShowNextWeek ? controller.nextWeek : null;
+    }
     final gridEvents = buildGridEvents(widget.events, days);
     List<MarkdayEvent> eventsOn(DateTime day) =>
         gridEvents.allEventsByDay[dateOnly(day)] ?? const [];
@@ -193,20 +215,30 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       children: [
         MonthHeader(
           month: controller.month,
-          onPrevious: _canShow(-1) ? controller.previousMonth : null,
-          onNext: _canShow(1) ? controller.nextMonth : null,
+          weekStart: start,
+          onPrevious: previous,
+          onNext: next,
         ),
-        MonthGrid(
-          month: controller.month,
-          today: DateTime.now(),
-          selectedDay: controller.selectedDay,
-          eventsOn: singleDayEventsOn,
-          isDayEnabled: _isEnabled,
-          onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
-          highlightWeekends: widget.highlightWeekends,
-          weekLayouts: gridEvents.weekLayouts,
-          firstDayOfWeek: widget.firstDayOfWeek,
-          dimPastDays: widget.dimPastDays,
+        AnimatedSize(
+          key: ValueKey(controller.month),
+          alignment: Alignment.topCenter,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          curve: Curves.easeInOut,
+          child: MonthGrid(
+            days: days,
+            month: controller.month,
+            today: DateTime.now(),
+            selectedDay: controller.selectedDay,
+            eventsOn: singleDayEventsOn,
+            isDayEnabled: _isEnabled,
+            onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
+            highlightWeekends: widget.highlightWeekends,
+            weekLayouts: gridEvents.weekLayouts,
+            firstDayOfWeek: widget.firstDayOfWeek,
+            dimPastDays: widget.dimPastDays,
+          ),
         ),
       ],
     );

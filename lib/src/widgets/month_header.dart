@@ -4,11 +4,13 @@ class MonthHeader extends StatelessWidget {
   const MonthHeader({
     super.key,
     required this.month,
+    this.weekStart,
     required this.onPrevious,
     required this.onNext,
   });
 
   final DateTime month;
+  final DateTime? weekStart;
 
   /// A null callback disables its button.
   final VoidCallback? onPrevious;
@@ -17,24 +19,37 @@ class MonthHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final localizations = MaterialLocalizations.of(context);
+    final start = weekStart;
+    var title = localizations.formatMonthYear(month);
+    if (start != null) {
+      final end = DateTime(start.year, start.month, start.day + 6);
+      if (start.month != end.month) {
+        title =
+            '${localizations.formatMonthYear(start)} – ${localizations.formatMonthYear(end)}';
+      }
+    }
 
     return Row(
       children: [
         IconButton(
           icon: const Icon(Icons.chevron_left),
-          tooltip: localizations.previousMonthTooltip,
+          tooltip: start == null
+              ? localizations.previousMonthTooltip
+              : localizations.previousPageTooltip,
           onPressed: onPrevious,
         ),
         Expanded(
           child: Text(
-            localizations.formatMonthYear(month),
+            title,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
         IconButton(
           icon: const Icon(Icons.chevron_right),
-          tooltip: localizations.nextMonthTooltip,
+          tooltip: start == null
+              ? localizations.nextMonthTooltip
+              : localizations.nextPageTooltip,
           onPressed: onNext,
         ),
       ],

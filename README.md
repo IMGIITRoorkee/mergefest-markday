@@ -110,6 +110,31 @@ controller.showMonth(DateTime(2027, 1));
 controller.selectDay(DateTime(2027, 1, 15));
 ```
 
+### Show one week
+
+The calendar defaults to `MarkdayFormat.month`. Change `format` when you rebuild
+to animate between a full month and one row without losing the selection.
+
+```dart
+MarkdayCalendar(
+  controller: controller,
+  events: events,
+  format: showWeek ? MarkdayFormat.week : MarkdayFormat.month,
+)
+```
+
+- Collapsing focuses the selected day if it belongs to the displayed month,
+  otherwise today if it's in that month, otherwise the 1st.
+- `controller.weekStart` follows `firstDayOfWeek` and is null in month format.
+  The arrows, `nextWeek()` and `previousWeek()` move the focus by seven days.
+  A week is reachable if any day is within the month limits.
+- `selectDay()` focuses the chosen date. `month` is the first of the focused
+  month. `showMonth()`, `nextMonth()` and `previousMonth()` show the week
+  containing the 1st of the target month.
+- A week spanning two months shows both month names and years. Expanding
+  opens the focused month. For example, collapse on 30 December 2026 and
+  expand to return to December, or tap 2 January first to open January 2027.
+
 Requires Flutter 3.24 or newer.
 
 ## Contributing

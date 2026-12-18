@@ -3,23 +3,77 @@ import 'package:flutter/scheduler.dart';
 
 import 'date_utils.dart';
 
-/// Controls the visible month and selected day of a [MarkdayCalendar].
+/// Controls the visible month or week and selected day of a [MarkdayCalendar].
 class MarkdayController extends ChangeNotifier {
   MarkdayController({DateTime? initialMonth, DateTime? initialSelectedDay})
-      : _month = firstOfMonth(
+      : _focus = firstOfMonth(
           initialMonth ?? initialSelectedDay ?? DateTime.now(),
         ),
         _selectedDay =
             initialSelectedDay != null ? dateOnly(initialSelectedDay) : null;
 
-  DateTime _month;
+  DateTime _focus;
+  int? _weekStartsOn;
   DateTime? _selectedDay;
   DateTime? _firstMonth;
   DateTime? _lastMonth;
+  bool _notificationScheduled = false;
   bool _disposed = false;
 
-  DateTime get month => _month;
+  /// The month that will open when the calendar expands.
+  DateTime get month => firstOfMonth(_focus);
   DateTime? get selectedDay => _selectedDay;
+
+  /// First day of the visible week, or null in month format.
+  DateTime? get weekStart {
+    final first = _weekStartsOn;
+    if (first == null) return null;
+    final offset = (_focus.weekday - first) % 7;
+    return DateTime(_focus.year, _focus.month, _focus.day - offset);
+  }
+
+  DateTime _collapseDay(DateTime month) {
+    final selected = _selectedDay;
+    if (selected != null && firstOfMonth(selected) == month) return selected;
+    final today = dateOnly(DateTime.now());
+    return firstOfMonth(today) == month ? today : month;
+  }
+
+  /// Called by the calendar with its first weekday, or null for a full month.
+  void setWeekFormat(int? firstDayOfWeek) {
+    if (firstDayOfWeek == _weekStartsOn) return;
+    if (firstDayOfWeek == null) {
+      _focus = month;
+    } else if (_weekStartsOn == null) {
+      _focus = _collapseDay(month);
+    }
+    _weekStartsOn = firstDayOfWeek;
+    _notifyAfterBuild();
+  }
+
+  DateTime? _weekTarget(int offset) {
+    final start = weekStart;
+    if (start == null) return null;
+    final edge =
+        DateTime(start.year, start.month, start.day + (offset > 0 ? 7 : -1));
+    if (!canShowMonth(edge)) return null;
+    final target = DateTime(_focus.year, _focus.month, _focus.day + offset * 7);
+    return canShowMonth(target) ? target : edge;
+  }
+
+  bool get canShowNextWeek => _weekTarget(1) != null;
+  bool get canShowPreviousWeek => _weekTarget(-1) != null;
+
+  void nextWeek() => _moveWeek(1);
+
+  void previousWeek() => _moveWeek(-1);
+
+  void _moveWeek(int offset) {
+    final target = _weekTarget(offset);
+    if (target == null) return;
+    _focus = target;
+    notifyListeners();
+  }
 
   /// Whether [month] is inside the limits of the calendar this controller is
   /// attached to. Always true when the calendar has no limits.
@@ -37,10 +91,17 @@ class MarkdayController extends ChangeNotifier {
   void setMonthLimits(DateTime? first, DateTime? last) {
     _firstMonth = first == null ? null : firstOfMonth(first);
     _lastMonth = last == null ? null : firstOfMonth(last);
-    final clamped = _clampMonth(_month);
-    if (clamped == _month) return;
-    _month = clamped;
+    final clamped = _clampMonth(month);
+    if (clamped == month) return;
+    _focus = _weekStartsOn == null ? clamped : _collapseDay(clamped);
+    _notifyAfterBuild();
+  }
+
+  void _notifyAfterBuild() {
+    if (_notificationScheduled) return;
+    _notificationScheduled = true;
     SchedulerBinding.instance.addPostFrameCallback((_) {
+      _notificationScheduled = false;
       if (!_disposed) notifyListeners();
     });
   }
@@ -54,17 +115,24 @@ class MarkdayController extends ChangeNotifier {
     return month;
   }
 
-  /// Shows [month], or the nearest month inside the calendar's limits.
-  void showMonth(DateTime month) {
-    final target = _clampMonth(firstOfMonth(month));
-    if (_month == target) return;
-    _month = target;
+  /// Shows the month of [date], or the nearest month inside the limits.
+  /// In week format this shows the week containing the first of that month.
+  void showMonth(DateTime date) {
+    final target = _clampMonth(firstOfMonth(date));
+    if (_focus == target) return;
+    _focus = target;
     notifyListeners();
   }
 
-  void nextMonth() => showMonth(addMonths(_month, 1));
+  void nextMonth() {
+    final next = addMonths(month, 1);
+    if (canShowMonth(next)) showMonth(next);
+  }
 
-  void previousMonth() => showMonth(addMonths(_month, -1));
+  void previousMonth() {
+    final previous = addMonths(month, -1);
+    if (canShowMonth(previous)) showMonth(previous);
+  }
 
   /// Selects [day] and switches to its month without calling
   /// [MarkdayCalendar.onDaySelected].
@@ -78,10 +146,11 @@ class MarkdayController extends ChangeNotifier {
     final targetDay = dateOnly(day);
     final targetMonth = firstOfMonth(targetDay);
     if (!canShowMonth(targetMonth)) return;
-    if (isSameDay(_selectedDay, targetDay) && _month == targetMonth) return;
+    final focus = _weekStartsOn == null ? targetMonth : targetDay;
+    if (isSameDay(_selectedDay, targetDay) && _focus == focus) return;
 
     _selectedDay = targetDay;
-    _month = targetMonth;
+    _focus = focus;
     notifyListeners();
   }
 
