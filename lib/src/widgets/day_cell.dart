@@ -13,6 +13,7 @@ class DayCell extends StatelessWidget {
     required this.isSelected,
     required this.isWeekend,
     required this.onTap,
+    this.barsAreaHeight = 0,
     this.joinsPrevious = false,
     this.joinsNext = false,
   });
@@ -25,6 +26,13 @@ class DayCell extends StatelessWidget {
   final bool isSelected;
   final bool isWeekend;
   final VoidCallback onTap;
+  final double barsAreaHeight;
+
+  static const double topPadding = 5;
+  static const double dayNumberSize = 32;
+  static const double markersGap = 4;
+  static const double barsTop =
+      topPadding + dayNumberSize + markersGap + MarkerDot.size;
 
   /// Whether the range band covers the half of the cell facing the previous
   /// day (the left half, or the right one in right-to-left languages).
@@ -33,8 +41,6 @@ class DayCell extends StatelessWidget {
 
   /// Whether the range band covers the half facing the next day.
   final bool joinsNext;
-
-  static const double _circleSize = 32;
 
   @override
   Widget build(BuildContext context) {
@@ -63,14 +69,17 @@ class DayCell extends StatelessWidget {
 
     return InkWell(
       onTap: isEnabled ? onTap : null,
-      customBorder: const CircleBorder(),
+      customBorder: barsAreaHeight > 0
+          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
+          : const CircleBorder(),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.start,
         children: [
+          const SizedBox(height: topPadding),
           SizedBox(
             // Full width, so the band meets the next cell with no gap.
             width: double.infinity,
-            height: _circleSize,
+            height: dayNumberSize,
             child: LayoutBuilder(
               builder: (context, box) {
                 final half = box.maxWidth / 2;
@@ -96,7 +105,7 @@ class DayCell extends StatelessWidget {
               },
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: markersGap),
           EventMarkers(events: events),
         ],
       ),
@@ -105,8 +114,8 @@ class DayCell extends StatelessWidget {
 
   Widget _circle(ColorScheme colors, Color textColor, BuildContext context) {
     return Container(
-      width: _circleSize,
-      height: _circleSize,
+      width: dayNumberSize,
+      height: dayNumberSize,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
