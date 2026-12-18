@@ -99,7 +99,7 @@ Expanded(
 ```
 
 - It scrolls through the day by itself, so give it a bounded height, as with `Expanded` here. Inside another scrolling list it is 480 pixels tall (`MarkdayWeekView.defaultHeight`).
-- It opens about an hour before now if today is in the week, and at 8 in the morning if not.
+- It opens about an hour before now if today is in the week, and at 8 in the morning if not. The "Today" button in its header, the same one as in the month calendar, goes back to this week and to that time.
 - Each event runs from its `date` to its `end`. One without an `end`, or shorter than 15 minutes, is drawn as 15 minutes.
 - Events that overlap sit side by side. If a day is too narrow for all of them, as on a phone, the rest become a "+N" block.
 - Events that last 24 hours or more go in a strip above the hours, as bars laid out like the month's, so they don't fill each day from top to bottom. The 24 hours are counted on the clock, from `date` to `end`, so daylight saving can't move an event. Shorter events stay in the hours, even when they go over midnight, like a talk from 10 pm to 2 am.
@@ -151,6 +151,30 @@ MarkdayCalendar(
 - Loaded months are remembered while the calendar is shown. Call `controller.reloadEvents()` to load them again.
 - If a load fails, a message with a retry button shows, and the month is tried again when the user comes back to it. Use `loadErrorBuilder` to show your own.
 - `controller.loadedEvents`, `controller.isLoadingEvents` and `controller.eventsError` describe the month on screen, and the controller notifies its listeners when they change, so you can show the loaded events in your own list.
+
+To let the user pick a range of days instead of one day, turn on range mode:
+
+```dart
+MarkdayCalendar(
+  events: events,
+  selectionMode: MarkdaySelectionMode.range,
+  onRangeSelected: (start, end) {
+    // end is null until the user picks the last day
+  },
+)
+```
+
+How taps work in range mode:
+
+- The first tap sets the start, and `onRangeSelected` gets a null `end`.
+- The second tap sets the end. If it's before the start, they swap, so `start` is always the earlier day. Tapping the start again picks just that one day (`start == end`).
+- A third tap starts a new range.
+- Days turned off with `isDayEnabled` can't be the start or end. A disabled day in the middle stays in the range: it looks faded inside the band, and `onRangeSelected` still reports the whole range, so skip those days yourself if you need to. If the start or end becomes disabled, the range is cleared.
+- The range stays while the user moves between months, and a faded day from the month before or after can be tapped as well without changing the month.
+- `onDaySelected` isn't called in range mode.
+- Changing `selectionMode` clears the selection, so a range never stays drawn in single mode.
+
+Read or set the range from code with `controller.rangeStart`, `controller.rangeEnd` and `controller.selectRange(start, end)`.
 
 Requires Flutter 3.24 or newer.
 

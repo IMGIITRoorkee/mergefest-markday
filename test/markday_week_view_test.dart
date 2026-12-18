@@ -79,6 +79,71 @@ void main() {
     });
   });
 
+  group('Today button', () {
+    double hours(DateTime time) => time.hour + time.minute / 60;
+
+    /// The header of the week with [day] in it.
+    String weekOf(DateTime day, {int first = DateTime.monday}) {
+      const localizations = DefaultMaterialLocalizations();
+      final start =
+          DateTime(day.year, day.month, day.day - (day.weekday - first) % 7);
+      final end = DateTime(start.year, start.month, start.day + 6);
+      return '${localizations.formatShortMonthDay(start)} – '
+          '${localizations.formatShortDate(end)}';
+    }
+
+    testWidgets('looks like the one in the month header', (tester) async {
+      await pump(tester, MarkdayWeekView(initialWeek: at(0, 0)));
+      final button = tester.widget<IconButton>(
+        find.byKey(const Key('today_button')),
+      );
+      expect((button.icon as Icon).icon, Icons.today);
+      expect(button.tooltip, 'Today');
+      expect(button.onPressed, isNotNull);
+    });
+
+    for (final first in [DateTime.monday, DateTime.sunday]) {
+      testWidgets(
+          'goes to this week and scrolls to now, from another week '
+          '(weeks from ${first == DateTime.monday ? 'Monday' : 'Sunday'})',
+          (tester) async {
+        await pump(
+          tester,
+          MarkdayWeekView(
+            initialWeek: at(0, 0),
+            hourHeight: 600,
+            firstDayOfWeek: first,
+          ),
+        );
+        expect(offset(tester), 8 * 600);
+        expect(find.byType(NowLine), findsNothing);
+
+        await tester.tap(find.byTooltip('Today'));
+        await tester.pump();
+        final now = DateTime.now();
+        expect(find.text(weekOf(now, first: first)), findsOneWidget);
+        expect(find.byType(NowLine), findsOneWidget);
+        final expected = ((hours(now) - 1) * 600)
+            .clamp(0.0, position(tester).maxScrollExtent);
+        // A minute is 10 pixels here.
+        expect(offset(tester), closeTo(expected, 25));
+      });
+    }
+
+    testWidgets('scrolls back to now in this week', (tester) async {
+      await pump(tester, const MarkdayWeekView(hourHeight: 600));
+      final start = offset(tester);
+      final lowest = position(tester).maxScrollExtent;
+      position(tester).jumpTo(start > lowest / 2 ? 0 : lowest);
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Today'));
+      await tester.pump();
+      expect(offset(tester), closeTo(start, 25));
+      expect(find.text(weekOf(DateTime.now())), findsOneWidget);
+    });
+  });
+
   testWidgets('places events by day and time, and scrolls', (tester) async {
     await pump(
       tester,

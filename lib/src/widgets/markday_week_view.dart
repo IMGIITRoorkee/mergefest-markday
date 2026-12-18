@@ -16,7 +16,8 @@ import 'week_blocks.dart';
 /// [ListView], it is [defaultHeight] pixels tall.
 ///
 /// It opens about an hour before now if today is in the week, and at 8 in the
-/// morning if not. Weeks start on [firstDayOfWeek], Monday by default, like in
+/// morning if not. The "Today" button in the header goes back to this week and
+/// to that time, from any week. Weeks start on [firstDayOfWeek], Monday by default, like in
 /// [MarkdayCalendar].
 ///
 /// An event without a [MarkdayEvent.end], or with one that isn't after its
@@ -143,12 +144,25 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
   ScrollController _scrollFor(double viewHeight, int today, DateTime now) {
     final existing = _scroll;
     if (existing != null) return existing;
-    final start = today < 0
-        ? const Duration(hours: 8)
-        : timeOfDay(now) - const Duration(hours: 1);
+    final start = today < 0 ? const Duration(hours: 8) : _nowStart(now);
     final lowest = max(0.0, 24 * widget.hourHeight - viewHeight);
     return _scroll = ScrollController(
       initialScrollOffset: _top(start).clamp(0.0, lowest),
+    );
+  }
+
+  /// Where the hours start in today's week: an hour before [now].
+  Duration _nowStart(DateTime now) => timeOfDay(now) - const Duration(hours: 1);
+
+  /// Shows the week with today in it, and scrolls to about an hour before
+  /// now, as when the view opens in this week.
+  void _goToToday() {
+    final now = DateTime.now();
+    setState(() => _weekStart = _startOfWeek(now));
+    final scroll = _scroll;
+    if (scroll == null || !scroll.hasClients) return;
+    scroll.jumpTo(
+      _top(_nowStart(now)).clamp(0.0, scroll.position.maxScrollExtent),
     );
   }
 
@@ -196,6 +210,7 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
           last: days.last,
           onPrevious: () => _moveWeeks(-1),
           onNext: () => _moveWeeks(1),
+          onToday: _goToToday,
         ),
         Padding(
           padding: const EdgeInsetsDirectional.only(start: _hoursWidth),
@@ -385,12 +400,14 @@ class _WeekHeader extends StatelessWidget {
     required this.last,
     required this.onPrevious,
     required this.onNext,
+    required this.onToday,
   });
 
   final DateTime first;
   final DateTime last;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
+  final VoidCallback onToday;
 
   @override
   Widget build(BuildContext context) {
@@ -411,6 +428,13 @@ class _WeekHeader extends StatelessWidget {
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium,
           ),
+        ),
+        // The same button as in the month calendar's header.
+        IconButton(
+          key: const Key('today_button'),
+          icon: const Icon(Icons.today),
+          tooltip: localizations.currentDateLabel,
+          onPressed: onToday,
         ),
         IconButton(
           icon: const Icon(Icons.chevron_right),
