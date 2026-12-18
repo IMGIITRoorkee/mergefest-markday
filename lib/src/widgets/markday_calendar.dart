@@ -22,6 +22,7 @@ class MarkdayCalendar extends StatefulWidget {
     this.eventLoader,
     this.loadErrorBuilder,
     this.firstDayOfWeek = DateTime.monday,
+    this.dimPastDays = false,
   }) : assert(
           firstDayOfWeek >= DateTime.monday &&
               firstDayOfWeek <= DateTime.sunday,
@@ -95,6 +96,11 @@ class MarkdayCalendar extends StatefulWidget {
   /// The day each week starts on, from [DateTime.monday] to
   /// [DateTime.sunday]. Defaults to Monday.
   final int firstDayOfWeek;
+
+  /// Fades the number and event dots of days before today. Off by default.
+  ///
+  /// Past days can still be tapped, and today and later days look the same.
+  final bool dimPastDays;
 
   @override
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
@@ -251,6 +257,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           highlightWeekends: widget.highlightWeekends,
           weekLayouts: gridEvents.weekLayouts,
           firstDayOfWeek: widget.firstDayOfWeek,
+          dimPastDays: widget.dimPastDays,
         ),
       ],
     );
