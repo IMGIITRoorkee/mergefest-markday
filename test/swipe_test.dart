@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
 import 'package:markday/src/material.dart';
+import 'package:markday/src/widgets/day_cell.dart';
 
 Widget wrap(
   Widget child, {
@@ -183,6 +184,28 @@ void main() {
     // January 2027 has 5 weeks and no bars.
     expect(controller.month, DateTime(2027, 1));
     expect(gridHeight(tester), 5 * 52);
+  });
+
+  testWidgets('dimPastDays reaches the months that are swiped to',
+      (tester) async {
+    // Every day of 2020 is in the past.
+    controller.showMonth(DateTime(2020, 1));
+    for (final dim in [true, false]) {
+      await tester.pumpWidget(wrap(MarkdayCalendar(
+        key: ValueKey(dim),
+        controller: controller,
+        dimPastDays: dim,
+      )));
+      await tester.fling(pages, const Offset(-300, 0), 1000);
+      await tester.pumpAndSettle();
+
+      expect(controller.month, DateTime(2020, 2));
+      final cell = tester.widget<DayCell>(
+        find.ancestor(of: find.text('15'), matching: find.byType(DayCell)),
+      );
+      expect(cell.isPast, dim);
+      controller.showMonth(DateTime(2020, 1));
+    }
   });
 
   testWidgets('the arrows and the controller slide the months too',

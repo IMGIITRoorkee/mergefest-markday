@@ -4,10 +4,9 @@ import '../markday_event.dart';
 import '../material.dart';
 
 class EventMarkers extends StatelessWidget {
-  const EventMarkers({super.key, required this.events});
-
+  const EventMarkers({super.key, required this.events, this.isFaded = false});
   final List<MarkdayEvent> events;
-
+  final bool isFaded;
   static const int maxDots = 3;
 
   @override
@@ -31,7 +30,11 @@ class EventMarkers extends StatelessWidget {
             for (final event in events.take(maxDots))
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 1),
-                child: MarkerDot(color: event.color ?? fallback),
+                child: MarkerDot(
+                  color: isFaded
+                      ? (event.color ?? fallback).withAlpha(97)
+                      : event.color ?? fallback,
+                ),
               ),
             if (extra > 0)
               Padding(
@@ -50,7 +53,9 @@ class EventMarkers extends StatelessWidget {
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontSize: 9,
                         height: 1,
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: isFaded
+                            ? theme.colorScheme.onSurfaceVariant.withAlpha(97)
+                            : theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
