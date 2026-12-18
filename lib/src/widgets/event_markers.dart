@@ -30,7 +30,11 @@ class EventMarkers extends StatelessWidget {
             for (final event in events.take(maxDots))
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 1),
-                child: MarkerDot(color: event.color ?? fallback),
+                child: MarkerDot(
+                  color: isFaded
+                      ? (event.color ?? fallback).withAlpha(97)
+                      : event.color ?? fallback,
+                ),
               ),
             if (extra > 0)
               Padding(
