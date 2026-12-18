@@ -376,4 +376,60 @@ void main() {
     expect(cell(tester, DateTime(2026, 12, 10)).isSelected, isTrue);
     expect(cell(tester, DateTime(2026, 12, 11)).joinsPrevious, isTrue);
   });
+
+  group('switching selectionMode clears the selection', () {
+    Widget calendar(MarkdaySelectionMode mode,
+            {MarkdayController? controller}) =>
+        wrap(MarkdayCalendar(
+          controller: controller,
+          initialMonth: DateTime(2026, 12),
+          selectionMode: mode,
+        ));
+
+    for (final ownController in [true, false]) {
+      testWidgets(
+          'from range to single, with ${ownController ? 'an app' : 'its own'} controller',
+          (tester) async {
+        final given = ownController ? controller : null;
+        await tester.pumpWidget(
+            calendar(MarkdaySelectionMode.range, controller: given));
+        await tapDay(tester, DateTime(2026, 12, 15));
+        await tapDay(tester, DateTime(2026, 12, 22));
+
+        await tester.pumpWidget(
+            calendar(MarkdaySelectionMode.single, controller: given));
+        // The band is gone in the very first frame.
+        final middle = cell(tester, DateTime(2026, 12, 18));
+        expect((middle.joinsPrevious, middle.joinsNext), (false, false));
+        expect(cell(tester, DateTime(2026, 12, 15)).isSelected, isFalse);
+
+        await tester.pump();
+        if (ownController) {
+          expect((controller.rangeStart, controller.rangeEnd), (null, null));
+        }
+      });
+    }
+
+    testWidgets('from single to range', (tester) async {
+      await tester.pumpWidget(
+          calendar(MarkdaySelectionMode.single, controller: controller));
+      await tapDay(tester, DateTime(2026, 12, 15));
+      expect(controller.selectedDay, DateTime(2026, 12, 15));
+
+      await tester.pumpWidget(
+          calendar(MarkdaySelectionMode.range, controller: controller));
+      await tester.pump();
+      expect(controller.selectedDay, isNull);
+      expect(cell(tester, DateTime(2026, 12, 15)).isSelected, isFalse);
+    });
+
+    testWidgets('a rebuild in the same mode keeps the range', (tester) async {
+      await tester.pumpWidget(rangeCalendar());
+      await tapDay(tester, DateTime(2026, 12, 15));
+      await tapDay(tester, DateTime(2026, 12, 22));
+      await tester.pumpWidget(rangeCalendar());
+      await tester.pump();
+      expect(controller.rangeEnd, DateTime(2026, 12, 22));
+    });
+  });
 }

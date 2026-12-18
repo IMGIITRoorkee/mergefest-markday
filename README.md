@@ -146,6 +146,7 @@ How taps work in range mode:
 - Days turned off with `isDayEnabled` can't be the start or end. A disabled day in the middle stays in the range: it looks faded inside the band, and `onRangeSelected` still reports the whole range, so skip those days yourself if you need to. If the start or end becomes disabled, the range is cleared.
 - The range stays while the user moves between months, and a faded day from the month before or after can be tapped as well without changing the month.
 - `onDaySelected` isn't called in range mode.
+- Changing `selectionMode` clears the selection, so a range never stays drawn in single mode.
 
 Read or set the range from code with `controller.rangeStart`, `controller.rangeEnd` and `controller.selectRange(start, end)`.
 

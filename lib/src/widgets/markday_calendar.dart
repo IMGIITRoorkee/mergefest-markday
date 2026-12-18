@@ -103,6 +103,8 @@ class MarkdayCalendar extends StatefulWidget {
   ///   to other months. A faded day from the month before or after can be
   ///   tapped too, and doing so does not change the month.
   /// - [onDaySelected] is not called.
+  ///
+  /// Changing [selectionMode] clears the selection, in either direction.
   final MarkdaySelectionMode selectionMode;
 
   /// Called in [MarkdaySelectionMode.range] after each tap, with the first
@@ -208,7 +210,11 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     }
 
     _applyMonthLimits();
-    _scheduleClearDisabledSelection();
+    if (oldWidget.selectionMode != widget.selectionMode) {
+      _scheduleClearSelection();
+    } else {
+      _scheduleClearDisabledSelection();
+    }
   }
 
   /// Whether the selected day, or the start or end of the selected range,
@@ -223,6 +229,27 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       if (day != null && !_isEnabled(day)) return true;
     }
     return false;
+  }
+
+  /// Clears the selection when [MarkdayCalendar.selectionMode] changes, as a
+  /// day picked in one mode means nothing in the other. A controller the
+  /// parent owns is cleared after this frame, since the parent may be
+  /// building with it right now; until then the band isn't drawn in single
+  /// mode anyway.
+  void _scheduleClearSelection() {
+    bool hasSelection() {
+      final controller = _effectiveController;
+      return controller.selectedDay != null || controller.rangeStart != null;
+    }
+
+    if (!hasSelection()) return;
+    if (widget.controller == null) {
+      _effectiveController.clearSelection();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && hasSelection()) _effectiveController.clearSelection();
+    });
   }
 
   void _scheduleClearDisabledSelection() {
@@ -293,6 +320,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   @override
   Widget build(BuildContext context) {
     final controller = _effectiveController;
+    final isRange = widget.selectionMode == MarkdaySelectionMode.range;
     final days = monthGridDays(
       controller.month,
       firstDayOfWeek: widget.firstDayOfWeek,
@@ -319,8 +347,8 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           month: controller.month,
           today: DateTime.now(),
           selectedDay: controller.selectedDay,
-          rangeStart: controller.rangeStart,
-          rangeEnd: controller.rangeEnd,
+          rangeStart: isRange ? controller.rangeStart : null,
+          rangeEnd: isRange ? controller.rangeEnd : null,
           eventsOn: singleDayEventsOn,
           isDayEnabled: _isEnabled,
           onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
