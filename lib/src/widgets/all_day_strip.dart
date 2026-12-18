@@ -117,13 +117,34 @@ class AllDayStrip extends StatelessWidget {
         label: _label(context, segment),
         onTap: onTap,
         excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: EventBar(
-            segment: segment,
-            color: segment.event.color ?? fallbackColor,
-          ),
+        // An InkWell rather than a GestureDetector, so that Tab gets to it and
+        // Enter or Space press it, like the blocks in the hours. It's on top
+        // of the bar, so that its focus and press highlights show.
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            EventBar(
+              segment: segment,
+              color: segment.event.color ?? fallbackColor,
+            ),
+            Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: onTap,
+                // The same corners as the bar, mirrored right to left.
+                customBorder: RoundedRectangleBorder(
+                  borderRadius: BorderRadiusDirectional.horizontal(
+                    start: segment.continuesFromPrevious
+                        ? Radius.zero
+                        : const Radius.circular(4),
+                    end: segment.continuesToNext
+                        ? Radius.zero
+                        : const Radius.circular(4),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

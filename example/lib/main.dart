@@ -324,6 +324,7 @@ class _ExamplePageState extends State<ExamplePage> {
             ),
             const SizedBox(height: 12),
             MarkdayCalendar(
+              autofocus: true,
               events: _visibleEvents,
               controller: _controller,
               isDayEnabled: (day) =>

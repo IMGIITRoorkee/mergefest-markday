@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
 import 'package:markday/src/material.dart';
@@ -33,6 +34,11 @@ Finder block(String title) => find.byWidgetPredicate((widget) =>
 /// A bar in the strip above the hours.
 Finder bar(String title) => find.byWidgetPredicate(
     (widget) => widget is EventBar && widget.segment.event.title == title);
+
+/// The whole of a bar in the strip, with what makes it tappable.
+Finder stripBar(String title) => find
+    .ancestor(of: bar(title), matching: find.byType(PositionedDirectional))
+    .first;
 
 ScrollPosition position(WidgetTester tester) =>
     tester.state<ScrollableState>(find.byType(Scrollable)).position;
@@ -824,6 +830,128 @@ void main() {
       final sunMon = tester.getRect(bar('Sun-Mon'));
       expect(sunMon.left, 42);
       expect(sunMon.right, 238);
+    });
+  });
+
+  group('keyboard', () {
+    /// Whether the focused widget is [finder]'s widget or inside it.
+    bool focusedIn(Finder finder) {
+      final focused = FocusManager.instance.primaryFocus?.context;
+      if (focused == null) return false;
+      final targets = finder.evaluate().toSet();
+      if (targets.contains(focused)) return true;
+      var found = false;
+      focused.visitAncestorElements((element) {
+        found = targets.contains(element);
+        return !found;
+      });
+      return found;
+    }
+
+    /// Presses Tab until [finder] has the focus.
+    Future<void> tabTo(WidgetTester tester, Finder finder) async {
+      expect(finder, findsOneWidget);
+      for (var i = 0; i < 80; i++) {
+        if (focusedIn(finder)) return;
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      fail('Tab never got to $finder');
+    }
+
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    Finder iconButton(IconData icon) => find.widgetWithIcon(IconButton, icon);
+
+    testWidgets('reaches and presses the header buttons', (tester) async {
+      await pump(tester, MarkdayWeekView(initialWeek: at(0, 0)));
+
+      await tabTo(tester, iconButton(Icons.chevron_right));
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(find.text('Dec 21 – Dec 27, 2020'), findsOneWidget);
+
+      await tabTo(tester, iconButton(Icons.chevron_left));
+      await press(tester, LogicalKeyboardKey.space);
+      expect(find.text('Dec 14 – Dec 20, 2020'), findsOneWidget);
+
+      await tabTo(tester, iconButton(Icons.today));
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(find.byType(NowLine), findsOneWidget);
+    });
+
+    testWidgets('reaches and presses event blocks and bars', (tester) async {
+      final taps = <String>[];
+      await pump(
+        tester,
+        MarkdayWeekView(
+          initialWeek: at(0, 0),
+          events: [
+            MarkdayEvent(title: 'A', date: at(1, 9), end: at(1, 10)),
+            MarkdayEvent(title: 'B', date: at(3, 9), end: at(3, 10)),
+            MarkdayEvent(title: 'Camp', date: at(0, 9), end: at(2, 18)),
+          ],
+          onEventTap: (event, _) => taps.add(event.title),
+        ),
+      );
+
+      await tabTo(tester, block('A'));
+      await press(tester, LogicalKeyboardKey.enter);
+      await tabTo(tester, block('B'));
+      await press(tester, LogicalKeyboardKey.space);
+      await tabTo(tester, stripBar('Camp'));
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(taps, ['A', 'B', 'Camp']);
+    });
+
+    testWidgets('reaches and presses both kinds of +N', (tester) async {
+      final days = <DateTime>[];
+      await pump(
+        tester,
+        MarkdayWeekView(
+          initialWeek: at(0, 0),
+          events: [
+            for (final title in ['A', 'B', 'C', 'D'])
+              MarkdayEvent(title: title, date: at(1, 10), end: at(1, 11)),
+            for (final title in ['X', 'Y', 'Z'])
+              MarkdayEvent(title: title, date: at(4, 9), end: at(5, 18)),
+          ],
+          onMoreTap: (day, _) => days.add(day),
+        ),
+        size: const Size(360, 640),
+      );
+
+      await tabTo(tester, find.byType(WeekMoreBlock));
+      await press(tester, LogicalKeyboardKey.enter);
+      await tabTo(
+        tester,
+        find.ancestor(
+            of: find.text('+2').first, matching: find.byType(InkWell)),
+      );
+      await press(tester, LogicalKeyboardKey.space);
+      expect(days, [DateTime(2020, 12, 15), DateTime(2020, 12, 18)]);
+    });
+
+    testWidgets('skips blocks and bars that do nothing when pressed',
+        (tester) async {
+      await pump(
+        tester,
+        MarkdayWeekView(
+          initialWeek: at(0, 0),
+          events: [
+            MarkdayEvent(title: 'A', date: at(1, 9), end: at(1, 10)),
+            MarkdayEvent(title: 'Camp', date: at(0, 9), end: at(2, 18)),
+          ],
+        ),
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(focusedIn(block('A')), isFalse);
+        expect(focusedIn(stripBar('Camp')), isFalse);
+      }
     });
   });
 }
