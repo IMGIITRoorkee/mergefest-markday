@@ -13,6 +13,9 @@
 - `googleCalendarLink` and `outlookCalendarLink` build calendar links for an event.
 - `firstMonth` and `lastMonth` limit the months the user can move to.
 - Days with more than three events show "+N" after the dots.
+- `eventLoader` loads the events of each month as the user moves to it.
+- `selectionMode: MarkdaySelectionMode.range` lets the user pick a range of days, reported through `onRangeSelected`.
 - `firstDayOfWeek` chooses the day each week starts on, Monday by default.
 - Add optional `end` field to `MarkdayEvent`, render multi-day events as bars across weeks, and export `eventCoversDay`.
 - `dimPastDays` fades the number and event dots of days before today.
+- Swipe, or drag with a mouse, to move between months, which now slide in and out.

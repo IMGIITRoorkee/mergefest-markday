@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
+import 'package:markday/src/date_utils.dart';
 import 'package:markday/src/material.dart';
 import 'package:markday/src/widgets/day_cell.dart';
+import 'package:markday/src/widgets/month_grid.dart';
 
 Widget wrap(
   Widget child, {
@@ -337,5 +342,188 @@ void main() {
     await tester.pump();
     expect(tapped, DateTime(2027, 1, 15));
     expect(controller.selectedDay, DateTime(2027, 1, 15));
+  });
+
+  group('with an eventLoader', () {
+    final december = DateTime(2026, 12);
+    final january = DateTime(2027, 1);
+    late Map<DateTime, Completer<List<MarkdayEvent>>> answers;
+
+    setUp(() => answers = {});
+
+    /// Keeps each request open until the test answers it, under its month.
+    Future<List<MarkdayEvent>> load(DateTime firstDay, DateTime lastDay) {
+      final midGrid = firstDay.add(const Duration(days: 14));
+      final month = DateTime(midGrid.year, midGrid.month);
+      return (answers[month] = Completer()).future;
+    }
+
+    /// The titles on the page of [month], including on days it shows from the
+    /// months next to it.
+    Set<String> titlesOn(WidgetTester tester, DateTime month) {
+      final grid = tester
+          .widgetList<MonthGrid>(find.byType(MonthGrid))
+          .singleWhere((grid) => grid.month == month);
+      return {
+        for (final day in monthGridDays(month))
+          for (final event in grid.eventsOn(day)) event.title,
+      };
+    }
+
+    // The loading bar never settles, so wait for the slide by time.
+    Future<void> finishSlide(WidgetTester tester) async {
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    Future<void> showDecember(WidgetTester tester) async {
+      await tester.pumpWidget(wrap(
+        MarkdayCalendar(controller: controller, eventLoader: load),
+      ));
+      answers[december]!.complete([
+        MarkdayEvent(title: 'Dec OA', date: DateTime(2026, 12, 10)),
+        // In the grids of both months, but only in December's answer.
+        MarkdayEvent(title: 'New year', date: DateTime(2027, 1, 1)),
+      ]);
+      await tester.pumpAndSettle();
+      expect(titlesOn(tester, december), {'Dec OA', 'New year'});
+    }
+
+    testWidgets('a month swiped to shows its events when they arrive',
+        (tester) async {
+      await showDecember(tester);
+
+      // Halfway, December keeps its events and January has none of them.
+      final width = tester.getSize(pages).width;
+      final gesture = await tester.startGesture(tester.getCenter(pages));
+      await gesture.moveBy(const Offset(-20, 0));
+      await gesture.moveBy(Offset(-width * 0.6, 0));
+      await tester.pump();
+      expect(titlesOn(tester, december), {'Dec OA', 'New year'});
+      expect(titlesOn(tester, january), isEmpty);
+      await gesture.up();
+      await finishSlide(tester);
+
+      expect(controller.month, january);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(titlesOn(tester, january), isEmpty);
+      expect(gridHeight(tester), 5 * 52);
+
+      answers[january]!.complete([
+        MarkdayEvent(
+          title: 'Hiring drive',
+          date: DateTime(2027, 1, 12),
+          end: DateTime(2027, 1, 14),
+        ),
+        MarkdayEvent(title: 'Jan OA', date: DateTime(2027, 1, 20)),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(titlesOn(tester, january), {'Jan OA'});
+      expect(find.text('Hiring drive'), findsWidgets);
+      // The bar makes its row taller.
+      expect(gridHeight(tester), greaterThan(5 * 52));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the month sliding out keeps its own events', (tester) async {
+      await showDecember(tester);
+
+      // The controller is on January as soon as the arrow is tapped.
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(controller.month, january);
+      expect(titlesOn(tester, december), {'Dec OA', 'New year'});
+      expect(titlesOn(tester, january), isEmpty);
+
+      answers[january]!.complete([
+        MarkdayEvent(title: 'Jan OA', date: DateTime(2027, 1, 20)),
+      ]);
+      await tester.pump();
+      expect(titlesOn(tester, december), {'Dec OA', 'New year'});
+      expect(titlesOn(tester, january), {'Jan OA'});
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('events that arrive during a swipe do not move the month',
+        (tester) async {
+      await tester.pumpWidget(wrap(
+        MarkdayCalendar(controller: controller, eventLoader: load),
+      ));
+      final width = tester.getSize(pages).width;
+      final gesture = await tester.startGesture(tester.getCenter(pages));
+      await gesture.moveBy(const Offset(-20, 0));
+      await gesture.moveBy(Offset(-width * 0.6, 0));
+      await tester.pump();
+      final held = page(tester);
+
+      answers[december]!.complete(const []);
+      await finishSlide(tester);
+      expect(page(tester), held);
+
+      await gesture.up();
+      await finishSlide(tester);
+      expect(controller.month, january);
+    });
+
+    testWidgets('the loading bar and the error stay above the weekday labels',
+        (tester) async {
+      await tester.pumpWidget(wrap(
+        MarkdayCalendar(controller: controller, eventLoader: load),
+      ));
+      void expectAboveLabels(Finder finder) {
+        expect(find.descendant(of: pages, matching: finder), findsNothing);
+        expect(
+          tester.getBottomLeft(finder).dy,
+          lessThanOrEqualTo(tester.getTopLeft(find.byType(WeekdayLabels)).dy),
+        );
+      }
+
+      expectAboveLabels(find.byType(LinearProgressIndicator));
+      answers[december]!.completeError('offline');
+      await tester.pump();
+      expectAboveLabels(find.text("Couldn't load this month's events"));
+    });
+  });
+
+  testWidgets('a range shows on both months while they slide', (tester) async {
+    controller.selectRange(DateTime(2026, 12, 30), DateTime(2027, 1, 2));
+    await tester.pumpWidget(wrap(MarkdayCalendar(
+      controller: controller,
+      selectionMode: MarkdaySelectionMode.range,
+    )));
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final grids = tester.widgetList<MonthGrid>(find.byType(MonthGrid));
+    expect(grids, hasLength(2));
+    for (final grid in grids) {
+      expect(grid.rangeStart, DateTime(2026, 12, 30));
+      expect(grid.rangeEnd, DateTime(2027, 1, 2));
+    }
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('only the month moved to shows the keyboard focus',
+      (tester) async {
+    await tester.pumpWidget(wrap(
+      MarkdayCalendar(controller: controller, autofocus: true),
+    ));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final focused = {
+      for (final grid in tester.widgetList<MonthGrid>(find.byType(MonthGrid)))
+        grid.month: grid.focusedDay,
+    };
+    expect(focused, hasLength(2));
+    expect(focused[DateTime(2026, 12)], isNull);
+    expect(focused[DateTime(2027, 1)], isNotNull);
+    await tester.pumpAndSettle();
   });
 }
