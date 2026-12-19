@@ -29,8 +29,9 @@ class MarkdayEventMatch {
 /// ignoring case, for each time they happen from [firstDay] to [lastDay],
 /// soonest first.
 ///
-/// "acme interview" finds "Acme Corp interviews": each word only has to
-/// appear somewhere, in any order and as part of a longer word.
+/// "acme interview" finds "Acme Corp interviews": the words can be in any
+/// order, and each one has to be the start of a word, so "oa" finds
+/// "OA round" but not "board".
 ///
 /// - A recurring event is found once for each occurrence in the range.
 /// - A multi-day event is found once, at its start, even when it started
@@ -49,6 +50,7 @@ List<MarkdayEventMatch> searchEvents(
       .toLowerCase()
       .split(RegExp(r'\s+'))
       .where((word) => word.isNotEmpty)
+      .map(_wordStart)
       .toList();
   if (words.isEmpty || dayNumber(lastDay) < dayNumber(firstDay)) {
     return const [];
@@ -57,7 +59,7 @@ List<MarkdayEventMatch> searchEvents(
   final matches = <MarkdayEventMatch>[];
   for (final event in events) {
     final text = '${event.title}\n${event.description ?? ''}'.toLowerCase();
-    if (!words.every(text.contains)) continue;
+    if (!words.every((word) => word.hasMatch(text))) continue;
     // Look back far enough to catch an occurrence that started earlier and
     // still covers the first day.
     final extraDays = eventSpanDays(event.date, event.end) - 1;
@@ -75,4 +77,14 @@ List<MarkdayEventMatch> searchEvents(
     return a.event.title.compareTo(b.event.title);
   });
   return matches;
+}
+
+/// Matches [word] at the start of a word, in any script.
+///
+/// A [word] that starts with a symbol, like ".net", can match anywhere.
+RegExp _wordStart(String word) {
+  const letter = r'[\p{L}\p{M}\p{N}]';
+  final startsWithLetter = RegExp('^$letter', unicode: true).hasMatch(word);
+  final before = startsWithLetter ? r'(?:^|[^\p{L}\p{M}\p{N}])' : '';
+  return RegExp('$before${RegExp.escape(word)}', unicode: true);
 }

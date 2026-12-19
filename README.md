@@ -201,7 +201,7 @@ for (final match in matches) {
 }
 ```
 
-- Every word has to appear in the title or description, ignoring case, in any order and as part of a longer word, so "acme interview" finds "Acme Corp interviews".
+- Every word has to appear in the title or description, ignoring case and in any order, as the start of a word: "acme interview" finds "Acme Corp interviews", but "oa" doesn't find "board".
 - A recurring event is found at each of its occurrences in the range. A multi-day event is found once, at its start, even if it started before `firstDay`.
 - A query with no words finds nothing.
 

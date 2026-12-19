@@ -24,12 +24,35 @@ void main() {
     );
     final events = [interviews, assessment];
 
-    test('every word has to appear, in any order and inside longer words', () {
+    test('every word has to appear, in any order, at the start of a word', () {
       expect(search(events, 'acme interview'), [
         ('Acme Corp interviews', DateTime(2027, 1, 12, 10)),
       ]);
       expect(search(events, 'INTERVIEW   acme'), hasLength(1));
       expect(search(events, 'acme assessment'), isEmpty);
+    });
+
+    test('a word in the middle of a longer one is not a match', () {
+      final events = [
+        MarkdayEvent(title: 'Board meeting, Goa', date: DateTime(2027, 1, 4)),
+        MarkdayEvent(title: 'OA round', date: DateTime(2027, 1, 5)),
+        MarkdayEvent(title: 'Globex (OA)', date: DateTime(2027, 1, 6)),
+      ];
+      expect(search(events, 'oa').map((m) => m.$1), [
+        'OA round',
+        'Globex (OA)',
+      ]);
+    });
+
+    test('symbols and other scripts are matched as typed', () {
+      final events = [
+        MarkdayEvent(title: 'C++ and ASP.NET test', date: DateTime(2027, 1, 4)),
+        MarkdayEvent(title: 'दीक्षांत समारोह', date: DateTime(2027, 1, 5)),
+      ];
+      expect(search(events, 'c++'), hasLength(1));
+      expect(search(events, '.net'), hasLength(1));
+      expect(search(events, 'समा'), hasLength(1));
+      expect(search(events, 'क्षांत'), isEmpty);
     });
 
     test('the description is searched too', () {
