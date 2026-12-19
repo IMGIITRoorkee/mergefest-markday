@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:markday/markday.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'event_details_sheet.dart';
 
 import 'add_event_dialog.dart';
 import 'ics_download.dart';
@@ -402,6 +403,7 @@ class _ExamplePageState extends State<ExamplePage> {
           );
 
     return ListTile(
+      onTap: () => showEventDetails(context, event, day: day),
       contentPadding: EdgeInsets.zero,
       leading: CircleAvatar(
         radius: 6,
