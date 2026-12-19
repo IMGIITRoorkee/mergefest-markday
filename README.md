@@ -90,6 +90,9 @@ MarkdayAgenda(
 )
 ```
 
+For an event with a date but no time, set `isAllDay: true`. It stays on that
+date in every time zone and is listed first. To translate its "All day" label,
+pass `allDayLabel` to `MarkdayDayEvents` or `MarkdayAgenda`.
 For a week with the hours down the side, use `MarkdayWeekView`:
 
 ```dart
