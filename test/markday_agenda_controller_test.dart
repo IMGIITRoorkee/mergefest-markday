@@ -196,16 +196,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('selecting the selected day again scrolls back to it',
-      (tester) async {
+  testWidgets('only a new selected day scrolls the agenda', (tester) async {
     await pumpHost(tester);
     controller.selectDay(DateTime(2027, 3, 5));
     await tester.pumpAndSettle();
 
     await tester.drag(find.byType(MarkdayAgenda), const Offset(0, -150));
     await tester.pumpAndSettle();
-    expect(offsetFromTop(tester, DateTime(2027, 3, 5)), lessThan(-100));
+    final scrolled = offsetFromTop(tester, DateTime(2027, 3, 5));
+    expect(scrolled, lessThan(-100));
 
+    // Changing the month in the calendar leaves the agenda where it is.
+    controller.nextMonth();
+    await tester.pumpAndSettle();
+    expect(offsetFromTop(tester, DateTime(2027, 3, 5)), scrolled);
+
+    // So does selecting the day that is already selected.
+    controller.selectDay(DateTime(2027, 3, 5));
+    await tester.pumpAndSettle();
+    expect(offsetFromTop(tester, DateTime(2027, 3, 5)), scrolled);
+
+    // After clearing it, selecting it is a change again.
+    controller.clearSelection();
+    await tester.pumpAndSettle();
     controller.selectDay(DateTime(2027, 3, 5));
     await tester.pumpAndSettle();
     expect(offsetFromTop(tester, DateTime(2027, 3, 5)), closeTo(0, 0.5));
@@ -301,25 +314,14 @@ class _CountingController extends MarkdayController {
   int listeners = 0;
 
   @override
-  Listenable get selectRequests =>
-      _CountingListenable(super.selectRequests, this);
-}
-
-class _CountingListenable implements Listenable {
-  _CountingListenable(this._inner, this._owner);
-
-  final Listenable _inner;
-  final _CountingController _owner;
-
-  @override
   void addListener(VoidCallback listener) {
-    _owner.listeners++;
-    _inner.addListener(listener);
+    listeners++;
+    super.addListener(listener);
   }
 
   @override
   void removeListener(VoidCallback listener) {
-    _owner.listeners--;
-    _inner.removeListener(listener);
+    listeners--;
+    super.removeListener(listener);
   }
 }

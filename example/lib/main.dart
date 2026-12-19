@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'add_event_dialog.dart';
 import 'ics_download.dart';
 import 'sample_events.dart';
+import 'server_demo.dart';
 
 void main() => runApp(const ExampleApp());
 
@@ -30,6 +31,13 @@ class ExampleApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B435E)),
       ),
+      // Follows the device's light or dark setting.
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF1B435E),
+          brightness: Brightness.dark,
+        ),
+      ),
       home: const ExamplePage(),
     );
   }
@@ -49,6 +57,7 @@ class _ExamplePageState extends State<ExamplePage> {
 
   bool _disableSundays = false;
   bool _showEvents = true;
+  bool _pickRange = false;
 
   /// The sample events, or none when they're hidden in the settings drawer.
   List<MarkdayEvent> get _visibleEvents =>
@@ -118,111 +127,186 @@ class _ExamplePageState extends State<ExamplePage> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedDay = _controller.selectedDay;
+    final hasSelection =
+        _controller.selectedDay != null || _controller.rangeStart != null;
 
-    return Scaffold(
-      floatingActionButton: FloatingActionButton(
-        onPressed: _addEvent,
-        tooltip: 'Add event',
-        child: const Icon(Icons.add),
-      ),
-      appBar: AppBar(
-        title: const Text('markday example'),
-        actions: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 8),
-            child: FilledButton.tonalIcon(
-              onPressed: _exportIcs,
-              icon: const Icon(Icons.download),
-              label: const Text('Export .ics'),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        floatingActionButton: FloatingActionButton(
+          onPressed: _addEvent,
+          tooltip: 'Add event',
+          child: const Icon(Icons.add),
+        ),
+        appBar: AppBar(
+          title: const Text('markday example'),
+          actions: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: FilledButton.tonalIcon(
+                onPressed: _exportIcs,
+                icon: const Icon(Icons.download),
+                label: const Text('Export .ics'),
+              ),
             ),
-          ),
-          Builder(
-            builder: (context) => IconButton(
-              icon: const Icon(Icons.settings),
-              tooltip: 'Settings',
-              onPressed: () => Scaffold.of(context).openEndDrawer(),
+            Builder(
+              builder: (context) => IconButton(
+                icon: const Icon(Icons.settings),
+                tooltip: 'Settings',
+                onPressed: () => Scaffold.of(context).openEndDrawer(),
+              ),
             ),
-          ),
-        ],
-      ),
-      endDrawer: Drawer(
-        child: SafeArea(
-          child: ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Text(
-                  'Settings',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-              SwitchListTile(
-                title: const Text('Show sample events'),
-                value: _showEvents,
-                onChanged: (value) => setState(() => _showEvents = value),
-              ),
-              SwitchListTile(
-                title: const Text('Disable Sundays'),
-                value: _disableSundays,
-                onChanged: (value) => setState(() {
-                  _disableSundays = value;
-                }),
-              ),
+          ],
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Calendar'),
+              Tab(text: 'From a server'),
             ],
           ),
         ),
-      ),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    FilledButton.tonal(
-                      onPressed: _jumpToNextUpcomingEvent,
-                      child: const Text('Next upcoming event'),
-                    ),
-                    if (selectedDay != null)
-                      OutlinedButton(
-                        onPressed: _controller.clearSelection,
-                        child: const Text('Clear selection'),
+        endDrawer: Drawer(
+          child: SafeArea(
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Text(
+                    'Settings',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                SwitchListTile(
+                  title: const Text('Show sample events'),
+                  value: _showEvents,
+                  onChanged: (value) => setState(() => _showEvents = value),
+                ),
+                SwitchListTile(
+                  title: const Text('Disable Sundays'),
+                  value: _disableSundays,
+                  onChanged: (value) => setState(() {
+                    _disableSundays = value;
+                  }),
+                ),
+                SwitchListTile(
+                  title: const Text('Pick a range'),
+                  value: _pickRange,
+                  onChanged: (value) => setState(() {
+                    _pickRange = value;
+                    _controller.clearSelection();
+                  }),
+                ),
+              ],
+            ),
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                // The calendar scrolls away to give the agenda more room,
+                // which it needs on short screens.
+                child: CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    FilledButton.tonal(
+                                      onPressed: _jumpToNextUpcomingEvent,
+                                      child: const Text('Next upcoming event'),
+                                    ),
+                                    if (hasSelection)
+                                      OutlinedButton(
+                                        onPressed: _controller.clearSelection,
+                                        child: const Text('Clear selection'),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                MarkdayCalendar(
+                                  autofocus: true,
+                                  events: _visibleEvents,
+                                  controller: _controller,
+                                  isDayEnabled: (day) =>
+                                      !_disableSundays ||
+                                      day.weekday != DateTime.sunday,
+                                  selectionMode: _pickRange
+                                      ? MarkdaySelectionMode.range
+                                      : MarkdaySelectionMode.single,
+                                ),
+                                const SizedBox(height: 12),
+                                const _EventLegend(),
+                                if (_pickRange) ...[
+                                  const SizedBox(height: 12),
+                                  _buildRangeSummary(context),
+                                ],
+                                const SizedBox(height: 12),
+                              ],
+                            ),
+                          ),
+                          const Divider(height: 1),
+                        ],
                       ),
+                    ),
+                    // Tapping a day scrolls the agenda to it, and scrolling
+                    // the agenda shows the month of the day at the top.
+                    SliverFillRemaining(
+                      child: MarkdayAgenda(
+                        events: _visibleEvents,
+                        controller: _controller,
+                        // Leaves room for the add button under the last day.
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+                        eventBuilder: (context, event, day) =>
+                            _buildEventTile(context, event, day: day),
+                      ),
+                    ),
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: MarkdayCalendar(
-                  events: _visibleEvents,
-                  controller: _controller,
-                  isDayEnabled: (day) =>
-                      !_disableSundays || day.weekday != DateTime.sunday,
-                ),
+            ),
+            Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: const ServerDemoPage(),
               ),
-              const Divider(height: 1),
-              // Tapping a day scrolls the agenda to it, and scrolling the
-              // agenda shows the month of the day at the top.
-              Expanded(
-                child: MarkdayAgenda(
-                  events: _visibleEvents,
-                  controller: _controller,
-                  // Leaves room for the add button under the last day.
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
-                  eventBuilder: (context, event, day) =>
-                      _buildEventTile(context, event, day: day),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _buildRangeSummary(BuildContext context) {
+    final start = _controller.rangeStart;
+    final end = _controller.rangeEnd;
+    final localizations = MaterialLocalizations.of(context);
+    if (start == null) return const Text('Tap the first day of the range.');
+    if (end == null) {
+      return Text(
+        'From ${localizations.formatMediumDate(start)}. '
+        'Now tap the last day.',
+      );
+    }
+    final count =
+        _visibleEvents.expand((e) => occurrencesBetween(e, start, end)).length;
+    final days = (end.difference(start).inHours / 24).round() + 1;
+    // round() because a day can be 23 or 25 hours around daylight saving.
+    return Text(
+      '${localizations.formatMediumDate(start)} to '
+      '${localizations.formatMediumDate(end)}: '
+      '$days ${days == 1 ? 'day' : 'days'}, '
+      '$count ${count == 1 ? 'event' : 'events'}.',
     );
   }
 
@@ -275,6 +359,37 @@ class _ExamplePageState extends State<ExamplePage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EventLegend extends StatelessWidget {
+  const _EventLegend();
+
+  @override
+  Widget build(BuildContext context) {
+    final textStyle = Theme.of(context).textTheme.bodySmall;
+    return Wrap(
+      spacing: 16,
+      runSpacing: 8,
+      children: [
+        for (final type in SampleEventType.values)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: type.color,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(type.label, style: textStyle),
+            ],
+          ),
+      ],
     );
   }
 }

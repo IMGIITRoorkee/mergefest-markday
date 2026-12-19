@@ -11,6 +11,9 @@ class MonthGrid extends StatelessWidget {
     required this.month,
     required this.today,
     required this.selectedDay,
+    this.focusedDay,
+    this.rangeStart,
+    this.rangeEnd,
     required this.eventsOn,
     required this.isDayEnabled,
     required this.onDayTap,
@@ -23,6 +26,9 @@ class MonthGrid extends StatelessWidget {
   final DateTime month;
   final DateTime today;
   final DateTime? selectedDay;
+  final DateTime? focusedDay;
+  final DateTime? rangeStart;
+  final DateTime? rangeEnd;
   final List<MarkdayEvent> Function(DateTime day) eventsOn;
   final bool Function(DateTime day) isDayEnabled;
   final ValueChanged<DateTime> onDayTap;
@@ -32,6 +38,18 @@ class MonthGrid extends StatelessWidget {
   final bool dimPastDays;
 
   static const double rowHeight = 52;
+
+  bool _isInsideRange(DateTime day) {
+    final start = rangeStart;
+    final end = rangeEnd;
+    if (start == null || end == null) return false;
+    return day.isAfter(start) && day.isBefore(end);
+  }
+
+  bool get _hasFullRange =>
+      rangeStart != null &&
+      rangeEnd != null &&
+      !isSameDay(rangeStart, rangeEnd);
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +95,14 @@ class MonthGrid extends StatelessWidget {
                     isToday: isSameDay(day, today),
                     isEnabled: isDayEnabled(day),
                     isPast: dimPastDays && day.isBefore(dateOnly(today)),
-                    isSelected: isSameDay(day, selectedDay),
+                    isSelected: isSameDay(day, selectedDay) ||
+                        isSameDay(day, rangeStart) ||
+                        isSameDay(day, rangeEnd),
+                    isFocused: isSameDay(day, focusedDay),
+                    joinsPrevious: _hasFullRange &&
+                        (_isInsideRange(day) || isSameDay(day, rangeEnd)),
+                    joinsNext: _hasFullRange &&
+                        (_isInsideRange(day) || isSameDay(day, rangeStart)),
                     onTap: () => onDayTap(day),
                     isWeekend: highlightWeekends &&
                         (day.weekday == DateTime.saturday ||
@@ -114,16 +139,12 @@ class _WeekdayLabels extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // narrowWeekdays starts on Sunday, so the label for a weekday number
-    // (Monday is 1, Sunday is 7) is at weekday % 7.
     final names = MaterialLocalizations.of(context).narrowWeekdays;
     final style = Theme.of(context).textTheme.labelMedium;
     final weekendStyle = style?.copyWith(
       color: Theme.of(context).colorScheme.error,
     );
 
-    // The weekday of each column, left to right. Weeks that start on Sunday
-    // give 7, 1, 2, 3, 4, 5, 6.
     final weekdays = [
       for (var i = 0; i < 7; i++) (firstDayOfWeek - 1 + i) % 7 + 1,
     ];

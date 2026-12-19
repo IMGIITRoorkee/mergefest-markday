@@ -22,6 +22,9 @@ import 'markday_day_events.dart';
 /// selecting a day scrolls the agenda to that day, or to the next day that has
 /// events, and scrolling the agenda shows the month of the day at the top in
 /// the calendar, without changing the selected day.
+///
+/// The agenda lists only [events]. It doesn't show the events a calendar's
+/// `eventLoader` loads, even when the two share a controller.
 class MarkdayAgenda extends StatefulWidget {
   const MarkdayAgenda({
     super.key,
@@ -62,7 +65,8 @@ class MarkdayAgenda extends StatefulWidget {
   /// Links the agenda to a [MarkdayCalendar] that uses the same controller.
   ///
   /// The agenda never selects a day, so it never calls
-  /// [MarkdayCalendar.onDaySelected]. It does not dispose the controller.
+  /// [MarkdayCalendar.onDaySelected]. It doesn't show the controller's
+  /// `loadedEvents`, only [events], and it does not dispose the controller.
   final MarkdayController? controller;
 
   @override
@@ -92,7 +96,13 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> {
   /// Set while the agenda scrolls because a day was selected, so that the
   /// scroll doesn't move the calendar through the months in between.
   bool _scrollingToDay = false;
+
+  /// Counts the scrolls to a day, so the steps an earlier scroll left for
+  /// later frames do nothing once a newer one has started.
   int _scrollGeneration = 0;
+
+  /// The controller's selected day the last time the agenda looked.
+  DateTime? _selectedDay;
 
   @override
   void initState() {
@@ -105,7 +115,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> {
   void didUpdateWidget(covariant MarkdayAgenda oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      oldWidget.controller?.selectRequests.removeListener(_handleSelectRequest);
+      oldWidget.controller?.removeListener(_handleControllerChanged);
       _anchorDay = null;
       _scrollGeneration++;
       _scrollingToDay = false;
@@ -114,23 +124,37 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> {
   }
 
   void _attach(MarkdayController? controller) {
+    _selectedDay = controller?.selectedDay;
     if (controller == null) return;
-    controller.selectRequests.addListener(_handleSelectRequest);
-    if (controller.selectedDay != null) {
+    controller.addListener(_handleControllerChanged);
+    if (_selectedDay != null) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted && widget.controller == controller) _handleSelectRequest();
+        if (mounted && widget.controller == controller) _scrollToSelectedDay();
       });
     }
   }
 
   @override
   void dispose() {
-    widget.controller?.selectRequests.removeListener(_handleSelectRequest);
+    widget.controller?.removeListener(_handleControllerChanged);
     _scrollController.dispose();
     super.dispose();
   }
 
-  void _handleSelectRequest() {
+  /// The controller also notifies when the month changes (including when the
+  /// agenda itself changes it) and when loaded events arrive, so only a new
+  /// selected day scrolls the agenda.
+  void _handleControllerChanged() {
+    final selected = widget.controller?.selectedDay;
+    if (isSameDay(selected, _selectedDay) ||
+        (selected == null && _selectedDay == null)) {
+      return;
+    }
+    _selectedDay = selected;
+    if (selected != null) _scrollToSelectedDay();
+  }
+
+  void _scrollToSelectedDay() {
     final selected = widget.controller?.selectedDay;
     if (selected == null || _days.isEmpty || !mounted) return;
 
