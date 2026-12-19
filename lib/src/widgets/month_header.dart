@@ -7,6 +7,7 @@ class MonthHeader extends StatelessWidget {
     required this.onPrevious,
     required this.onNext,
     this.onMonthTap,
+    required this.onToday,
   });
 
   final DateTime month;
@@ -15,6 +16,7 @@ class MonthHeader extends StatelessWidget {
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
   final VoidCallback? onMonthTap;
+  final VoidCallback? onToday;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +45,12 @@ class MonthHeader extends StatelessWidget {
               ),
             ),
           ),
+        ),
+        IconButton(
+          key: const Key('today_button'),
+          icon: const Icon(Icons.today),
+          tooltip: localizations.currentDateLabel,
+          onPressed: onToday,
         ),
         IconButton(
           icon: const Icon(Icons.chevron_right),

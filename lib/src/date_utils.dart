@@ -1,3 +1,5 @@
+import 'dart:math';
+
 DateTime dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
 bool isSameDay(DateTime? a, DateTime? b) {
@@ -54,12 +56,31 @@ DateTime atTimeOf(DateTime time, DateTime day) =>
 
 /// Orders by time of day, ignoring the date.
 int compareTimeOfDay(DateTime a, DateTime b) =>
-    _timeOfDay(a).compareTo(_timeOfDay(b));
+    timeOfDay(a).compareTo(timeOfDay(b));
 
-Duration _timeOfDay(DateTime date) => Duration(
+/// How far into its day [date] is on the clock, whatever daylight saving does.
+Duration timeOfDay(DateTime date) => Duration(
       hours: date.hour,
       minutes: date.minute,
       seconds: date.second,
       milliseconds: date.millisecond,
       microseconds: date.microsecond,
     );
+
+bool isMidnight(DateTime date) =>
+    date.hour == 0 &&
+    date.minute == 0 &&
+    date.second == 0 &&
+    date.millisecond == 0 &&
+    date.microsecond == 0;
+
+int lastCoveredDayNumber(DateTime start, DateTime? end) {
+  final startDay = dayNumber(start);
+  if (end == null || !end.isAfter(start)) return startDay;
+  final endDay = dayNumber(end);
+  final lastDay = isMidnight(end) ? endDay - 1 : endDay;
+  return max(startDay, lastDay);
+}
+
+int eventSpanDays(DateTime start, DateTime? end) =>
+    lastCoveredDayNumber(start, end) - dayNumber(start) + 1;
