@@ -1030,7 +1030,7 @@ class _TimelineRowTrack extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: hasRoomForLabel
                   ? Text(
-                      bar.event.title,
+                      bar.displayLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
@@ -1043,8 +1043,8 @@ class _TimelineRowTrack extends StatelessWidget {
           ),
         ),
       );
-      if (!hasRoomForLabel) {
-        pill = Tooltip(message: bar.event.title, child: pill);
+      if (!hasRoomForLabel || bar.isMerged) {
+        pill = Tooltip(message: bar.displayLabel, child: pill);
       }
       children.add(
         Positioned(
@@ -1055,7 +1055,7 @@ class _TimelineRowTrack extends StatelessWidget {
           height: laneHeight - 4,
           child: Semantics(
             button: true,
-            label: bar.event.title,
+            label: bar.displayLabel,
             child: pill,
           ),
         ),

@@ -133,7 +133,8 @@ void main() {
         dayWidth: 2.5,
       );
 
-      expect(zoomedOut.bars.length, 30);
+      expect(zoomedOut.bars.length, 1);
+      expect(zoomedOut.bars.single.count, 30);
       expect(zoomedOut.laneCount, zoomedIn.laneCount);
     });
   });

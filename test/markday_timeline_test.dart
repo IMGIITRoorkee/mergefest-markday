@@ -359,4 +359,87 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+      'merges touching pills at 360px fully zoomed out so no pills overlap', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final events = [
+      MarkdayEvent(
+        title: 'Acme resume deadline',
+        date: DateTime(2026, 12, 20, 10),
+        group: 'Acme Corp',
+      ),
+      MarkdayEvent(
+        title: 'Acme OA',
+        date: DateTime(2026, 12, 22, 14),
+        group: 'Acme Corp',
+      ),
+      MarkdayEvent(
+        title: 'Daily standup',
+        date: DateTime(2026, 12, 18, 9),
+        group: 'Daily Series',
+        recurrence: MarkdayRecurrence(
+          frequency: MarkdayFrequency.daily,
+          count: 120,
+        ),
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MarkdayTimeline(
+            today: today,
+            initialVisibleDays: 180,
+            events: events,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final pillRects = <Rect>[];
+    for (final element in find
+        .byWidgetPredicate(
+          (w) => w is Semantics && w.properties.button == true,
+        )
+        .evaluate()) {
+      final box = element.renderObject as RenderBox;
+      if (!box.hasSize) continue;
+      final topLeft = box.localToGlobal(Offset.zero);
+      pillRects.add(topLeft & box.size);
+    }
+
+    expect(pillRects.length, greaterThanOrEqualTo(2));
+    for (var i = 0; i < pillRects.length; i++) {
+      for (var j = i + 1; j < pillRects.length; j++) {
+        expect(
+          pillRects[i].overlaps(pillRects[j]),
+          isFalse,
+          reason:
+              'Pill $i (${pillRects[i]}) overlaps pill $j (${pillRects[j]})',
+        );
+      }
+    }
+
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Tooltip &&
+            w.message == '2 events: Acme resume deadline, Acme OA',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Tooltip && w.message == '120 events: Daily standup',
+      ),
+      findsOneWidget,
+    );
+  });
 }

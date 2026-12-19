@@ -13,6 +13,7 @@ class TimelineBar {
     required this.lane,
     required this.left,
     required this.width,
+    this.mergedEvents = const [],
   });
 
   final MarkdayEvent event;
@@ -22,6 +23,23 @@ class TimelineBar {
   final int lane;
   final double left;
   final double width;
+
+  /// All events represented by this bar when adjacent zoomed-out pills merge.
+  final List<MarkdayEvent> mergedEvents;
+
+  int get count => mergedEvents.isEmpty ? 1 : mergedEvents.length;
+  bool get isMerged => count > 1;
+
+  String get displayLabel {
+    if (!isMerged) return event.title;
+    final uniqueTitles = <String>[];
+    for (final e in mergedEvents) {
+      if (!uniqueTitles.contains(e.title)) uniqueTitles.add(e.title);
+    }
+    final summary = uniqueTitles.take(3).join(', ');
+    final suffix = uniqueTitles.length > 3 ? ', …' : '';
+    return '$count events: $summary$suffix';
+  }
 }
 
 class TimelineGroupRow {
@@ -37,6 +55,74 @@ class TimelineGroupRow {
 }
 
 const double kBarHorizontalGap = 3.0;
+
+/// Merges pills in the same lane whose horizontal bounds would touch or overlap
+/// when zoomed out, so two pills never cover each other on narrow screens.
+List<TimelineBar> mergeTouchingBars(
+  List<TimelineBar> bars, {
+  double minGap = 1.0,
+}) {
+  if (bars.length <= 1) return bars;
+  final byLane = <int, List<TimelineBar>>{};
+  for (final bar in bars) {
+    (byLane[bar.lane] ??= <TimelineBar>[]).add(bar);
+  }
+
+  final merged = <TimelineBar>[];
+  for (final laneBars in byLane.values) {
+    laneBars.sort((a, b) => a.left.compareTo(b.left));
+    var current = laneBars.first;
+    var currentEvents = <MarkdayEvent>[
+      if (current.mergedEvents.isEmpty)
+        current.event
+      else
+        ...current.mergedEvents,
+    ];
+
+    for (var i = 1; i < laneBars.length; i++) {
+      final next = laneBars[i];
+      final currentRight = current.left + current.width;
+      if (next.left < currentRight + minGap) {
+        final nextRight = next.left + next.width;
+        final combinedRight = max(currentRight, nextRight);
+        if (next.mergedEvents.isEmpty) {
+          currentEvents.add(next.event);
+        } else {
+          currentEvents.addAll(next.mergedEvents);
+        }
+        current = TimelineBar(
+          event: current.event,
+          day: current.day,
+          startDayOffset: current.startDayOffset,
+          daySpan: max(
+            current.daySpan,
+            (next.startDayOffset - current.startDayOffset) + next.daySpan,
+          ),
+          lane: current.lane,
+          left: current.left,
+          width: combinedRight - current.left,
+          mergedEvents: List<MarkdayEvent>.unmodifiable(currentEvents),
+        );
+      } else {
+        merged.add(current);
+        current = next;
+        currentEvents = <MarkdayEvent>[
+          if (current.mergedEvents.isEmpty)
+            current.event
+          else
+            ...current.mergedEvents,
+        ];
+      }
+    }
+    merged.add(current);
+  }
+
+  merged.sort((a, b) {
+    final leftCmp = a.left.compareTo(b.left);
+    return leftCmp != 0 ? leftCmp : a.lane.compareTo(b.lane);
+  });
+  return merged;
+}
 
 List<String?> orderTimelineGroups(
   List<MarkdayEvent> events, {
@@ -149,10 +235,8 @@ TimelineGroupRow layoutGroupOccurrences({
     return compareTimeOfDay(a.day, b.day);
   });
 
-  // Pack lanes by day-offset intervals so each group's laneCount and row height
-  // remain completely steady across all zoom levels.
   final laneEndOffsets = <int>[];
-  final bars = <TimelineBar>[];
+  final rawBars = <TimelineBar>[];
 
   for (final item in raw) {
     final end = item.event.end;
@@ -191,7 +275,7 @@ TimelineGroupRow layoutGroupOccurrences({
     final left = startOffset * dayWidth;
     final width = max(4.0, span * dayWidth - kBarHorizontalGap);
 
-    bars.add(
+    rawBars.add(
       TimelineBar(
         event: item.event,
         day: item.day,
@@ -206,7 +290,7 @@ TimelineGroupRow layoutGroupOccurrences({
 
   return TimelineGroupRow(
     group: group,
-    bars: bars,
+    bars: mergeTouchingBars(rawBars),
     laneCount: max(1, laneEndOffsets.length),
   );
 }
