@@ -44,7 +44,12 @@ class MarkdayController extends ChangeNotifier {
   ///
   /// This controller notifies its listeners when they arrive, so an app can
   /// show them in its own list with a [ListenableBuilder].
-  List<MarkdayEvent> get loadedEvents => _loads.eventsFor(_month);
+  List<MarkdayEvent> get loadedEvents => loadedEventsFor(_month);
+
+  /// Like [loadedEvents], for the month that [month] is in. Doesn't start a
+  /// load, so it is empty for a month that hasn't been shown yet.
+  List<MarkdayEvent> loadedEventsFor(DateTime month) =>
+      _loads.eventsFor(firstOfMonth(month));
 
   /// Whether the events for [month] are on their way.
   bool get isLoadingEvents => _loads.isLoading(_month);

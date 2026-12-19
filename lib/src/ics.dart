@@ -4,6 +4,7 @@ import 'markday_event.dart';
 
 /// Serializes [events] into an RFC 5545 compliant iCalendar (`.ics`) string.
 ///
+/// An event with a [MarkdayEvent.end] after its start gets a `DTEND`.
 /// Recurring events currently export only their first date.
 String eventsToIcs(
   List<MarkdayEvent> events, {
@@ -33,6 +34,10 @@ String eventsToIcs(
       lines.add('DTEND;VALUE=DATE:${_formatDate(next)}');
     } else {
       lines.add('DTSTART:${_formatUtc(startUtc)}');
+    lines.add('DTSTART:${_formatUtc(startUtc)}');
+    final end = event.end;
+    if (end != null && end.isAfter(event.date)) {
+      lines.add('DTEND:${_formatUtc(end)}');
     }
     lines.add(_foldLine('SUMMARY:${_escapeText(event.title)}'));
 

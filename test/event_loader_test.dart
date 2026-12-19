@@ -39,6 +39,14 @@ final februaryGrid = DateTime(2027, 2, 1);
 MarkdayEvent event(String title, DateTime date) =>
     MarkdayEvent(title: title, date: date);
 
+/// Lets the slide to another month finish. The loading bar never settles, so
+/// pumpAndSettle can't be used while a month loads.
+Future<void> finishSlide(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump();
+}
+
 final dots = find.byType(MarkerDot);
 final loadingBar = find.byType(LinearProgressIndicator);
 final errorMessage = find.text("Couldn't load this month's events");
@@ -120,7 +128,7 @@ void main() {
     // Quickly from December to February, while December is still loading.
     controller.nextMonth();
     controller.nextMonth();
-    await tester.pump();
+    await finishSlide(tester);
 
     server
         .forGrid(februaryGrid)
@@ -139,11 +147,11 @@ void main() {
 
     // December kept its own answer, and January is still waiting for its.
     controller.showMonth(DateTime(2026, 12));
-    await tester.pump();
+    await finishSlide(tester);
     expect(controller.loadedEvents.map((e) => e.title), ['Dec A', 'Dec B']);
     expect(dots, findsNWidgets(2));
     controller.nextMonth();
-    await tester.pump();
+    await finishSlide(tester);
     expect(controller.isLoadingEvents, isTrue);
     expect(server.requests, hasLength(3));
   });
@@ -186,7 +194,7 @@ void main() {
     expect(dots, findsOneWidget);
 
     controller.nextMonth();
-    await tester.pump();
+    await finishSlide(tester);
     server.forGrid(januaryGrid).answer.complete([newYear]);
     await tester.pump();
     expect(dots, findsOneWidget);
@@ -274,7 +282,7 @@ void main() {
 
     controller.nextMonth();
     controller.previousMonth();
-    await tester.pump();
+    await finishSlide(tester);
 
     expect(server.requests.map((request) => request.firstDay),
         [decemberGrid, januaryGrid, decemberGrid]);
@@ -313,7 +321,7 @@ void main() {
     server.requests.single.answer
         .complete([event('OA', DateTime(2026, 12, 10))]);
     controller.nextMonth();
-    await tester.pump();
+    await finishSlide(tester);
     server.forGrid(januaryGrid).answer.completeError(Exception('offline'));
     await tester.pump();
 
@@ -321,7 +329,7 @@ void main() {
     await tester.pump();
     server.requests.last.answer.complete(const []);
     controller.previousMonth();
-    await tester.pump();
+    await finishSlide(tester);
 
     expect(server.requests.map((request) => request.firstDay),
         [decemberGrid, januaryGrid, januaryGrid]);
@@ -374,10 +382,10 @@ void main() {
     await tester.pump();
 
     controller.nextMonth();
-    await tester.pump();
+    await finishSlide(tester);
     server.forGrid(januaryGrid).answer.complete(const []);
     controller.previousMonth();
-    await tester.pump();
+    await finishSlide(tester);
 
     // Straight away, with no new request.
     expect(server.requests, hasLength(2));
