@@ -306,6 +306,45 @@ void main() {
     expect(offsetFromTop(tester, DateTime(2027, 3, 9)), closeTo(0, 0.5));
     expect(months, isEmpty);
   });
+
+  testWidgets('scrolls only the agenda, not a scroll view around it',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final page = ScrollController();
+    addTearDown(page.dispose);
+    final events = buildEvents();
+
+    // Like the example app: the calendar scrolls away with the page.
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CustomScrollView(
+          controller: page,
+          slivers: [
+            SliverToBoxAdapter(
+              child: MarkdayCalendar(events: events, controller: controller),
+            ),
+            SliverFillRemaining(
+              child: MarkdayAgenda(
+                events: events,
+                startDate: start,
+                controller: controller,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ));
+
+    // Built already, so the agenda animates to it.
+    expect(find.text(heading(DateTime(2027, 1, 5))), findsOneWidget);
+    controller.selectDay(DateTime(2027, 1, 5));
+    await tester.pumpAndSettle();
+
+    expect(page.offset, 0);
+    expect(offsetFromTop(tester, DateTime(2027, 1, 5)), closeTo(0, 0.5));
+  });
 }
 
 class _CountingController extends MarkdayController {

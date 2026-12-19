@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/scheduler.dart';
 
 import '../date_utils.dart';
@@ -164,22 +165,23 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> {
     final generation = ++_scrollGeneration;
     _scrollingToDay = true;
 
-    final row = _rows[target];
+    final row = _rowBox(target);
     if (row != null && _scrollController.hasClients) {
       // Already built, so its position is known: animate there. Once the
       // last day is built the end of the list is known too.
-      final scroll = afterLast
-          ? _scrollController.animateTo(
-              _scrollController.position.maxScrollExtent,
-              duration: _scrollDuration,
-              curve: Curves.easeInOut,
-            )
-          : Scrollable.ensureVisible(
-              row,
-              duration: _scrollDuration,
-              curve: Curves.easeInOut,
-            );
-      scroll.whenComplete(() => _finishScroll(generation));
+      //
+      // Not with Scrollable.ensureVisible, which would also scroll whatever
+      // the agenda sits in, such as a page with the calendar above it.
+      final position = _scrollController.position;
+      final offset = afterLast
+          ? position.maxScrollExtent
+          : RenderAbstractViewport.of(row)
+              .getOffsetToReveal(row, 0)
+              .offset
+              .clamp(position.minScrollExtent, position.maxScrollExtent);
+      _scrollController
+          .animateTo(offset, duration: _scrollDuration, curve: Curves.easeInOut)
+          .whenComplete(() => _finishScroll(generation));
       return;
     }
 
