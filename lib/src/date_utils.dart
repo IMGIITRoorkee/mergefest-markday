@@ -56,9 +56,10 @@ DateTime atTimeOf(DateTime time, DateTime day) =>
 
 /// Orders by time of day, ignoring the date.
 int compareTimeOfDay(DateTime a, DateTime b) =>
-    _timeOfDay(a).compareTo(_timeOfDay(b));
+    timeOfDay(a).compareTo(timeOfDay(b));
 
-Duration _timeOfDay(DateTime date) => Duration(
+/// How far into its day [date] is on the clock, whatever daylight saving does.
+Duration timeOfDay(DateTime date) => Duration(
       hours: date.hour,
       minutes: date.minute,
       seconds: date.second,

@@ -24,6 +24,7 @@ class MarkdayCalendar extends StatefulWidget {
     super.key,
     this.events = const [],
     this.initialMonth,
+    this.initialSelectedDay,
     this.firstMonth,
     this.lastMonth,
     this.controller,
@@ -51,6 +52,25 @@ class MarkdayCalendar extends StatefulWidget {
   /// If it is outside [firstMonth] and [lastMonth], the nearest month inside
   /// them is shown instead.
   final DateTime? initialMonth;
+
+  /// The day that starts out selected. Only its date counts, not its time.
+  ///
+  /// When [initialMonth] is null the calendar opens on this day's month. If
+  /// both are set, [initialMonth] decides the month shown, and the selection
+  /// appears when the user moves to the month of this day.
+  ///
+  /// It is selected on the first frame and [onDaySelected] is not called for
+  /// it. A day that [isDayEnabled] rejects, or that is outside [firstMonth]
+  /// and [lastMonth], is not selected. Only the first value counts: changing
+  /// it later does nothing.
+  ///
+  /// Not selected in [MarkdaySelectionMode.range], where a selected day would
+  /// look like the start of a range that the next tap doesn't continue. The
+  /// calendar still opens on this day's month when [initialMonth] is null.
+  ///
+  /// Ignored when [controller] is provided; give the controller an
+  /// `initialSelectedDay` instead.
+  final DateTime? initialSelectedDay;
 
   /// The earliest month the user can move to. Only its month and year count.
   /// There is no limit when it is null. A [controller] that shows an earlier
@@ -190,8 +210,14 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   void initState() {
     super.initState();
     if (widget.controller == null) {
-      _internalController =
-          MarkdayController(initialMonth: widget.initialMonth);
+      // A range starts with a tap, so a day that is already selected would
+      // look like the start of a range that isn't there. Range mode still
+      // opens on the day's month.
+      final isSingle = widget.selectionMode == MarkdaySelectionMode.single;
+      _internalController = MarkdayController(
+        initialMonth: widget.initialMonth ?? widget.initialSelectedDay,
+        initialSelectedDay: isSingle ? widget.initialSelectedDay : null,
+      );
     }
     _applyMonthLimits();
     _effectiveController.addListener(_handleControllerChanged);
