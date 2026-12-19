@@ -11,10 +11,6 @@ import '../material.dart';
 import '../timeline_layout.dart';
 
 /// Displays [events] on a horizontal date axis with one row per event group.
-///
-/// Group labels stay pinned on the leading edge and dates stay pinned on top
-/// while the timeline grid scrolls in both directions via
-/// [TwoDimensionalScrollView].
 class MarkdayTimeline extends StatefulWidget {
   const MarkdayTimeline({
     super.key,
@@ -25,8 +21,8 @@ class MarkdayTimeline extends StatefulWidget {
     this.groupOrder,
     this.ungroupedLabel = 'Other',
     this.onEventTap,
-    this.initialVisibleDays = 28,
-    this.minVisibleDays = 14,
+    this.initialVisibleDays,
+    this.minVisibleDays = 7,
     this.maxVisibleDays = 180,
     this.groupColumnWidth = 112.0,
     this.headerHeight = 48.0,
@@ -35,45 +31,18 @@ class MarkdayTimeline extends StatefulWidget {
   });
 
   final List<MarkdayEvent> events;
-
-  /// Highlighted reference day; defaults to [DateTime.now].
   final DateTime? today;
-
-  /// Optional start of the scrollable date axis.
   final DateTime? firstDay;
-
-  /// Optional end of the scrollable date axis.
   final DateTime? lastDay;
-
-  /// Optional explicit ordering for named groups.
   final List<String>? groupOrder;
-
-  /// Label shown for the bottom row containing events with `group == null`.
   final String ungroupedLabel;
-
-  /// Called when an occurrence pill is tapped, with the original [MarkdayEvent]
-  /// and that specific occurrence's [DateTime].
   final void Function(MarkdayEvent event, DateTime day)? onEventTap;
-
-  /// Approximate number of days initially visible across the grid width.
-  final int initialVisibleDays;
-
-  /// Minimum days visible at maximum zoom-in (~2 weeks).
+  final int? initialVisibleDays;
   final int minVisibleDays;
-
-  /// Maximum days visible at maximum zoom-out (~6 months).
   final int maxVisibleDays;
-
-  /// Width of the pinned leading column showing group names.
   final double groupColumnWidth;
-
-  /// Height of the pinned top date header.
   final double headerHeight;
-
-  /// Height of each event lane inside a group row.
   final double laneHeight;
-
-  /// Top + bottom padding inside each group row.
   final double rowVerticalPadding;
 
   @override
@@ -91,8 +60,12 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
 
   double? _dayWidth;
   double? _pinchBaseDayWidth;
-  double _lastGridWidth = 0;
+  double? _pinchInitialSpan;
+  double? _pendingScrollOffset;
+  double? _lastPinchTargetOffset;
+  bool _ignoreScrollFromPinch = false;
   bool _didInitialScroll = false;
+  final Map<int, Offset> _pointerPositions = <int, Offset>{};
 
   List<TimelineGroupRow> _rows = const [];
   double? _cachedLayoutDayWidth;
@@ -130,6 +103,18 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
   }
 
   void _onScrollChanged() {
+    final holdOffset = _pendingScrollOffset ??
+        (_ignoreScrollFromPinch ? _lastPinchTargetOffset : null);
+    if (holdOffset != null && _horizontalController.hasClients) {
+      final target = holdOffset.clamp(
+        0.0,
+        _horizontalController.position.maxScrollExtent,
+      );
+      if ((_horizontalController.offset - target).abs() > 0.5) {
+        _horizontalController.jumpTo(target);
+        return;
+      }
+    }
     if (mounted) setState(() {});
   }
 
@@ -157,10 +142,7 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
       }
     }
 
-    if (maxDay.isBefore(minDay)) {
-      maxDay = minDay;
-    }
-
+    if (maxDay.isBefore(minDay)) maxDay = minDay;
     _firstDay = minDay;
     _lastDay = maxDay;
     _totalDays = dayNumber(_lastDay) - dayNumber(_firstDay) + 1;
@@ -194,9 +176,16 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
 
   (double minW, double maxW) _dayWidthBounds(double gridWidth) {
     final safeWidth = max(120.0, gridWidth);
-    final minW = max(2.0, safeWidth / widget.maxVisibleDays);
-    final maxW = max(56.0, safeWidth / widget.minVisibleDays);
+    final minW = max(1.5, safeWidth / widget.maxVisibleDays);
+    final maxW = max(64.0, safeWidth / widget.minVisibleDays);
     return (minW, maxW);
+  }
+
+  int _defaultVisibleDays(double gridWidth) {
+    if (widget.initialVisibleDays != null) return widget.initialVisibleDays!;
+    return (gridWidth / 44.0)
+        .floor()
+        .clamp(widget.minVisibleDays, min(28, widget.maxVisibleDays));
   }
 
   void _applyZoom({
@@ -212,8 +201,8 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
     if ((nextW - currentW).abs() < 0.01) return;
 
     final maxExtent = max(0.0, _totalDays * nextW - gridWidth);
-    final currentOffset =
-        _horizontalController.hasClients ? _horizontalController.offset : 0.0;
+    final currentOffset = _pendingScrollOffset ??
+        (_horizontalController.hasClients ? _horizontalController.offset : 0.0);
     final nextOffset = zoomScrollOffset(
       currentScrollOffset: currentOffset,
       localFocalX: localFocalX,
@@ -226,13 +215,17 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
 
     setState(() {
       _dayWidth = nextW;
+      _pendingScrollOffset = nextOffset;
+      _lastPinchTargetOffset = nextOffset;
       _ensureLayout(nextW);
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_horizontalController.hasClients) {
+      final target = _pendingScrollOffset;
+      _pendingScrollOffset = null;
+      if (target != null && _horizontalController.hasClients) {
         _horizontalController.jumpTo(
-          nextOffset.clamp(0.0, _horizontalController.position.maxScrollExtent),
+          target.clamp(0.0, _horizontalController.position.maxScrollExtent),
         );
       }
     });
@@ -245,8 +238,9 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
   ) {
     if (event is! PointerScrollEvent) return;
     final keys = HardwareKeyboard.instance;
-    final zoomModifier = keys.isControlPressed || keys.isMetaPressed;
-    if (!zoomModifier || _dayWidth == null) return;
+    if (!(keys.isControlPressed || keys.isMetaPressed) || _dayWidth == null) {
+      return;
+    }
 
     GestureBinding.instance.pointerSignalResolver.register(event, (signal) {
       final scroll = signal as PointerScrollEvent;
@@ -262,6 +256,60 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
     });
   }
 
+  void _onPointerDown(PointerDownEvent event) {
+    final wasPinching = _pointerPositions.length >= 2;
+    _pointerPositions[event.pointer] = event.localPosition;
+    if (_pointerPositions.length >= 2) {
+      _ignoreScrollFromPinch = true;
+      final pts = _pointerPositions.values.take(2).toList();
+      _pinchInitialSpan = max(10.0, (pts[0] - pts[1]).distance);
+      _pinchBaseDayWidth = _dayWidth;
+    }
+    if (wasPinching != (_pointerPositions.length >= 2) && mounted) {
+      setState(() {});
+    }
+  }
+
+  void _onPointerMove(
+    PointerMoveEvent event,
+    double leadingWidth,
+    double gridWidth,
+    bool isRtl,
+  ) {
+    if (!_pointerPositions.containsKey(event.pointer)) return;
+    _pointerPositions[event.pointer] = event.localPosition;
+    if (_pointerPositions.length >= 2 &&
+        _pinchInitialSpan != null &&
+        _pinchBaseDayWidth != null) {
+      final pts = _pointerPositions.values.take(2).toList();
+      final span = max(10.0, (pts[0] - pts[1]).distance);
+      final scale = span / _pinchInitialSpan!;
+      final focalDx = (pts[0].dx + pts[1].dx) / 2;
+      final localX = (focalDx - leadingWidth).clamp(0.0, gridWidth);
+      _applyZoom(
+        targetDayWidth: _pinchBaseDayWidth! * scale,
+        localFocalX: localX,
+        gridWidth: gridWidth,
+        isRtl: isRtl,
+      );
+    }
+  }
+
+  void _onPointerUpOrCancel(int pointer) {
+    final wasPinching = _pointerPositions.length >= 2;
+    _pointerPositions.remove(pointer);
+    if (_pointerPositions.length < 2) {
+      _pinchInitialSpan = null;
+      _pinchBaseDayWidth = null;
+    }
+    if (_pointerPositions.isEmpty) {
+      _ignoreScrollFromPinch = false;
+    }
+    if (wasPinching != (_pointerPositions.length >= 2) && mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -275,10 +323,9 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
             : MediaQuery.sizeOf(context).width;
         final leadingWidth = min(widget.groupColumnWidth, totalWidth * 0.36);
         final gridWidth = max(120.0, totalWidth - leadingWidth);
-        _lastGridWidth = gridWidth;
 
         final (minW, maxW) = _dayWidthBounds(gridWidth);
-        _dayWidth = (_dayWidth ?? (gridWidth / widget.initialVisibleDays))
+        _dayWidth = (_dayWidth ?? (gridWidth / _defaultVisibleDays(gridWidth)))
             .clamp(minW, maxW);
         final dayWidth = _dayWidth!;
         _ensureLayout(dayWidth);
@@ -296,9 +343,10 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
           });
         }
 
-        final horizontalOffset = _horizontalController.hasClients
-            ? _horizontalController.offset
-            : 0.0;
+        final horizontalOffset = _pendingScrollOffset ??
+            (_horizontalController.hasClients
+                ? _horizontalController.offset
+                : 0.0);
         final verticalOffset =
             _verticalController.hasClients ? _verticalController.offset : 0.0;
 
@@ -313,153 +361,130 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
         final totalRowsHeight =
             _rows.fold<double>(0.0, (sum, r) => sum + _rowHeight(r));
         final dividerColor = theme.dividerColor;
+        final isPinching = _pointerPositions.length >= 2;
 
         return Listener(
+          onPointerDown: _onPointerDown,
+          onPointerMove: (e) =>
+              _onPointerMove(e, leadingWidth, gridWidth, isRtl),
+          onPointerUp: (e) => _onPointerUpOrCancel(e.pointer),
+          onPointerCancel: (e) => _onPointerUpOrCancel(e.pointer),
           onPointerSignal: (e) => _handlePointerSignal(e, gridWidth, isRtl),
-          child: RawGestureDetector(
-            gestures: <Type, GestureRecognizerFactory>{
-              ScaleGestureRecognizer:
-                  GestureRecognizerFactoryWithHandlers<ScaleGestureRecognizer>(
-                () => ScaleGestureRecognizer(debugOwner: this),
-                (instance) {
-                  instance
-                    ..onStart = (details) {
-                      if (details.pointerCount >= 2) {
-                        _pinchBaseDayWidth = _dayWidth;
-                      } else {
-                        _pinchBaseDayWidth = null;
-                      }
-                    }
-                    ..onUpdate = (details) {
-                      if (details.pointerCount < 2 ||
-                          _pinchBaseDayWidth == null) {
-                        return;
-                      }
-                      final localX = (details.localFocalPoint.dx - leadingWidth)
-                          .clamp(0.0, _lastGridWidth);
-                      _applyZoom(
-                        targetDayWidth: _pinchBaseDayWidth! * details.scale,
-                        localFocalX: localX,
-                        gridWidth: _lastGridWidth,
-                        isRtl: isRtl,
-                      );
-                    }
-                    ..onEnd = (_) => _pinchBaseDayWidth = null;
-                },
-              ),
-            },
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: colorScheme.surface,
-                border: Border.all(color: dividerColor),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Column(
-                  children: [
-// Pinned top header row (corner cell + horizontal dates)
-                    SizedBox(
-                      height: widget.headerHeight,
-                      child: Row(
-                        children: [
-                          Container(
-                            width: leadingWidth,
-                            height: widget.headerHeight,
-                            alignment: AlignmentDirectional.centerStart,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              color: colorScheme.surfaceContainerLow,
-                              border: Border(
-                                bottom: BorderSide(color: dividerColor),
-                                right: isRtl
-                                    ? BorderSide.none
-                                    : BorderSide(color: dividerColor),
-                                left: isRtl
-                                    ? BorderSide(color: dividerColor)
-                                    : BorderSide.none,
-                              ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colorScheme.surface,
+              border: Border.all(color: dividerColor),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: widget.headerHeight,
+                    child: Row(
+                      children: [
+                        Container(
+                          width: leadingWidth,
+                          height: widget.headerHeight,
+                          alignment: AlignmentDirectional.centerStart,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainerLow,
+                            border: Border(
+                              bottom: BorderSide(color: dividerColor),
+                              right: isRtl
+                                  ? BorderSide.none
+                                  : BorderSide(color: dividerColor),
+                              left: isRtl
+                                  ? BorderSide(color: dividerColor)
+                                  : BorderSide.none,
                             ),
+                          ),
+                          child: Text(
+                            'Group',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: ClipRect(
+                            child: _buildDateHeader(
+                              context: context,
+                              horizontalOffset: horizontalOffset,
+                              trackWidth: trackWidth,
+                              dayWidth: dayWidth,
+                              firstVisDay: firstVisDay,
+                              lastVisDay: lastVisDay,
+                              todayOffset: todayOffset,
+                              isRtl: isRtl,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: _rows.isEmpty
+                        ? Center(
                             child: Text(
-                              'Group',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
+                              'No events to display',
+                              style: theme.textTheme.bodyMedium?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
                             ),
-                          ),
-                          Expanded(
-                            child: ClipRect(
-                              child: _buildDateHeader(
-                                context: context,
-                                horizontalOffset: horizontalOffset,
-                                trackWidth: trackWidth,
-                                dayWidth: dayWidth,
-                                firstVisDay: firstVisDay,
-                                lastVisDay: lastVisDay,
-                                todayOffset: todayOffset,
-                                isRtl: isRtl,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-// Main body: pinned leading group column + 2D scrollable grid
-                    Expanded(
-                      child: _rows.isEmpty
-                          ? Center(
-                              child: Text(
-                                'No events to display',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            )
-                          : Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                SizedBox(
-                                  width: leadingWidth,
-                                  child: ClipRect(
-                                    child: _buildGroupColumn(
-                                      context: context,
-                                      verticalOffset: verticalOffset,
-                                      isRtl: isRtl,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: _TimelineTwoDimensionalGrid(
-                                    horizontalDetails:
-                                        ScrollableDetails.horizontal(
-                                      controller: _horizontalController,
-                                    ),
-                                    verticalDetails: ScrollableDetails.vertical(
-                                      controller: _verticalController,
-                                    ),
-                                    rows: _rows,
-                                    rowHeights: [
-                                      for (final r in _rows) _rowHeight(r),
-                                    ],
-                                    trackWidth: trackWidth,
-                                    totalRowsHeight: totalRowsHeight,
-                                    dayWidth: dayWidth,
-                                    firstVisDay: firstVisDay,
-                                    lastVisDay: lastVisDay,
-                                    todayOffset: todayOffset,
-                                    laneHeight: widget.laneHeight,
-                                    rowVerticalPadding:
-                                        widget.rowVerticalPadding,
-                                    onEventTap: widget.onEventTap,
+                          )
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SizedBox(
+                                width: leadingWidth,
+                                child: ClipRect(
+                                  child: _buildGroupColumn(
+                                    context: context,
+                                    verticalOffset: verticalOffset,
                                     isRtl: isRtl,
                                   ),
                                 ),
-                              ],
-                            ),
-                    ),
-                  ],
-                ),
+                              ),
+                              Expanded(
+                                child: _TimelineTwoDimensionalGrid(
+                                  horizontalDetails:
+                                      ScrollableDetails.horizontal(
+                                    controller: _horizontalController,
+                                    reverse: isRtl,
+                                    physics: isPinching
+                                        ? const NeverScrollableScrollPhysics()
+                                        : null,
+                                  ),
+                                  verticalDetails: ScrollableDetails.vertical(
+                                    controller: _verticalController,
+                                    physics: isPinching
+                                        ? const NeverScrollableScrollPhysics()
+                                        : null,
+                                  ),
+                                  rows: _rows,
+                                  rowHeights: [
+                                    for (final r in _rows) _rowHeight(r),
+                                  ],
+                                  trackWidth: trackWidth,
+                                  totalRowsHeight: totalRowsHeight,
+                                  dayWidth: dayWidth,
+                                  firstVisDay: firstVisDay,
+                                  lastVisDay: lastVisDay,
+                                  todayOffset: todayOffset,
+                                  laneHeight: widget.laneHeight,
+                                  rowVerticalPadding: widget.rowVerticalPadding,
+                                  onEventTap: widget.onEventTap,
+                                  isRtl: isRtl,
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -482,10 +507,8 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
     final colorScheme = theme.colorScheme;
     final dividerColor = theme.dividerColor;
     final localizations = MaterialLocalizations.of(context);
-
     final children = <Widget>[];
 
-    // 1. Dedicated 1-day Today vertical highlight matching the grid rows below.
     if (todayOffset >= firstVisDay && todayOffset <= lastVisDay) {
       final todayPx = todayOffset * dayWidth;
       final markerWidth = dayWidth < 10.0 ? max(2.0, dayWidth) : dayWidth;
@@ -513,7 +536,6 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
       );
     }
 
-    // 2. Top tier: Month spans (e.g. "December 2026", "January 2027").
     var cursor = firstVisDay;
     while (cursor <= lastVisDay) {
       final d =
@@ -564,7 +586,6 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
       cursor += max(1, spanDays);
     }
 
-    // 3. Bottom tier: Clean calendar day numbers (1, 5, 10, 15, 20, 25...).
     final dayStep = dayWidth >= 26
         ? 1
         : dayWidth >= 14
@@ -580,7 +601,6 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
           isToday ||
           d.day == 1 ||
           (d.day % dayStep == 0 && d.day <= 28);
-
       final nearToday = dayStep > 1 &&
           !isToday &&
           ((i - todayOffset).abs() * dayWidth) < 22.0;
@@ -589,7 +609,6 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
 
       final startPx = i * dayWidth;
       final cellW = max(dayWidth, 24.0);
-
       children.add(
         Positioned(
           left: isRtl ? null : startPx,
@@ -647,6 +666,7 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final dividerColor = theme.dividerColor;
+
     var y = 0.0;
     final children = <Widget>[];
     for (var i = 0; i < _rows.length; i++) {
@@ -714,6 +734,7 @@ class _TimelineTwoDimensionalGrid extends TwoDimensionalScrollView {
           diagonalDragBehavior: DiagonalDragBehavior.free,
           delegate: _EmptyTwoDimensionalDelegate(),
         );
+
   final List<TimelineGroupRow> rows;
   final List<double> rowHeights;
   final double trackWidth;
@@ -726,6 +747,7 @@ class _TimelineTwoDimensionalGrid extends TwoDimensionalScrollView {
   final double rowVerticalPadding;
   final void Function(MarkdayEvent event, DateTime day)? onEventTap;
   final bool isRtl;
+
   @override
   TwoDimensionalChildBuilderDelegate get delegate =>
       TwoDimensionalChildBuilderDelegate(
@@ -749,6 +771,7 @@ class _TimelineTwoDimensionalGrid extends TwoDimensionalScrollView {
           );
         },
       );
+
   @override
   Widget buildViewport(
     BuildContext context,
@@ -771,8 +794,10 @@ class _TimelineTwoDimensionalGrid extends TwoDimensionalScrollView {
 
 class _EmptyTwoDimensionalDelegate extends TwoDimensionalChildDelegate {
   _EmptyTwoDimensionalDelegate();
+
   @override
   Widget? build(BuildContext context, ChildVicinity vicinity) => null;
+
   @override
   bool shouldRebuild(covariant TwoDimensionalChildDelegate oldDelegate) =>
       false;
@@ -790,9 +815,11 @@ class _TimelineTwoDimensionalViewport extends TwoDimensionalViewport {
     required this.trackWidth,
     required this.totalRowsHeight,
   });
+
   final List<double> rowHeights;
   final double trackWidth;
   final double totalRowsHeight;
+
   @override
   RenderTwoDimensionalViewport createRenderObject(BuildContext context) {
     return _RenderTimelineViewport(
@@ -842,6 +869,7 @@ class _RenderTimelineViewport extends RenderTwoDimensionalViewport {
   })  : _rowHeights = rowHeights,
         _trackWidth = trackWidth,
         _totalRowsHeight = totalRowsHeight;
+
   List<double> _rowHeights;
   set rowHeights(List<double> value) {
     _rowHeights = value;
@@ -868,7 +896,9 @@ class _RenderTimelineViewport extends RenderTwoDimensionalViewport {
     final maxVertical = max(0.0, _totalRowsHeight - viewportDimension.height);
     horizontalOffset.applyContentDimensions(0.0, maxHorizontal);
     verticalOffset.applyContentDimensions(0.0, maxVertical);
+
     if (_rowHeights.isEmpty) return;
+
     final topEdge = verticalOffset.pixels;
     final bottomEdge = topEdge + viewportDimension.height;
     var y = 0.0;
@@ -882,10 +912,8 @@ class _RenderTimelineViewport extends RenderTwoDimensionalViewport {
             BoxConstraints.tightFor(width: _trackWidth, height: h),
             parentUsesSize: true,
           );
-          final dx = horizontalAxisDirection == AxisDirection.left
-              ? viewportDimension.width - _trackWidth + horizontalOffset.pixels
-              : -horizontalOffset.pixels;
-          parentDataOf(child).layoutOffset = Offset(dx, y - topEdge);
+          parentDataOf(child).layoutOffset =
+              Offset(-horizontalOffset.pixels, y - topEdge);
         }
       }
       y += h;
@@ -907,6 +935,7 @@ class _TimelineRowTrack extends StatelessWidget {
     required this.onEventTap,
     required this.isRtl,
   });
+
   final TimelineGroupRow row;
   final double rowHeight;
   final double trackWidth;
@@ -918,13 +947,14 @@ class _TimelineRowTrack extends StatelessWidget {
   final double rowVerticalPadding;
   final void Function(MarkdayEvent event, DateTime day)? onEventTap;
   final bool isRtl;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final dividerColor = theme.dividerColor;
     final children = <Widget>[];
-// Vertical grid lines only for visible days.
+
     if (dayWidth >= 14) {
       for (var d = firstVisDay; d <= lastVisDay; d++) {
         final startPx = d * dayWidth;
@@ -940,7 +970,7 @@ class _TimelineRowTrack extends StatelessWidget {
         );
       }
     }
-// Today column marker across the row.
+
     if (todayOffset >= firstVisDay && todayOffset <= lastVisDay) {
       final todayPx = todayOffset * dayWidth;
       children.add(
@@ -972,7 +1002,7 @@ class _TimelineRowTrack extends StatelessWidget {
         ),
       );
     }
-// Only render bars whose horizontal span intersects the visible day window.
+
     final minPx = firstVisDay * dayWidth - 120.0;
     final maxPx = (lastVisDay + 1) * dayWidth + 120.0;
     final topPad = rowVerticalPadding / 2;
@@ -983,6 +1013,39 @@ class _TimelineRowTrack extends StatelessWidget {
           ThemeData.estimateBrightnessForColor(pillColor) == Brightness.dark
               ? Colors.white
               : Colors.black87;
+      final hasRoomForLabel = bar.width >= 22.0;
+
+      Widget pill = Material(
+        color: pillColor,
+        borderRadius: BorderRadius.circular(6),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap:
+              onEventTap == null ? null : () => onEventTap!(bar.event, bar.day),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: hasRoomForLabel ? 6 : 0,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: hasRoomForLabel
+                  ? Text(
+                      bar.event.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: onPillColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
+      if (!hasRoomForLabel) {
+        pill = Tooltip(message: bar.event.title, child: pill);
+      }
       children.add(
         Positioned(
           left: isRtl ? null : bar.left,
@@ -993,35 +1056,7 @@ class _TimelineRowTrack extends StatelessWidget {
           child: Semantics(
             button: true,
             label: bar.event.title,
-            child: Material(
-              color: pillColor,
-              borderRadius: BorderRadius.circular(6),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(6),
-                onTap: onEventTap == null
-                    ? null
-                    : () => onEventTap!(bar.event, bar.day),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: bar.compact ? 2 : 6,
-                  ),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: bar.compact
-                        ? const SizedBox.shrink()
-                        : Text(
-                            bar.event.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: onPillColor,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-            ),
+            child: pill,
           ),
         ),
       );

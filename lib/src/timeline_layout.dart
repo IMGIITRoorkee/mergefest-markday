@@ -13,7 +13,6 @@ class TimelineBar {
     required this.lane,
     required this.left,
     required this.width,
-    required this.compact,
   });
 
   final MarkdayEvent event;
@@ -23,7 +22,6 @@ class TimelineBar {
   final int lane;
   final double left;
   final double width;
-  final bool compact;
 }
 
 class TimelineGroupRow {
@@ -38,8 +36,6 @@ class TimelineGroupRow {
   final int laneCount;
 }
 
-const double kCompactDayWidthThreshold = 10.0;
-const double kCompactPillWidth = 8.0;
 const double kBarHorizontalGap = 3.0;
 
 List<String?> orderTimelineGroups(
@@ -132,7 +128,6 @@ TimelineGroupRow layoutGroupOccurrences({
   required DateTime firstDay,
   required DateTime lastDay,
   required double dayWidth,
-  double? minLabelPillWidth,
 }) {
   final firstNum = dayNumber(firstDay);
 
@@ -154,7 +149,9 @@ TimelineGroupRow layoutGroupOccurrences({
     return compareTimeOfDay(a.day, b.day);
   });
 
-  final laneRightEdges = <double>[];
+  // Pack lanes by day-offset intervals so each group's laneCount and row height
+  // remain completely steady across all zoom levels.
+  final laneEndOffsets = <int>[];
   final bars = <TimelineBar>[];
 
   for (final item in raw) {
@@ -172,38 +169,37 @@ TimelineGroupRow layoutGroupOccurrences({
         span = endNum - startNum + 1;
       }
     }
-    final left = item.offset * dayWidth;
 
-    final compact = dayWidth < 28.0;
-    final width = max(4.0, span * dayWidth - kBarHorizontalGap);
-
-    final right = left + width;
+    final startOffset = item.offset;
+    final endOffset = startOffset + span - 1;
 
     var assignedLane = -1;
-    for (var lane = 0; lane < laneRightEdges.length; lane++) {
-      if (laneRightEdges[lane] + kBarHorizontalGap <= left) {
+    for (var lane = 0; lane < laneEndOffsets.length; lane++) {
+      if (laneEndOffsets[lane] < startOffset) {
         assignedLane = lane;
         break;
       }
     }
 
     if (assignedLane == -1) {
-      assignedLane = laneRightEdges.length;
-      laneRightEdges.add(right);
+      assignedLane = laneEndOffsets.length;
+      laneEndOffsets.add(endOffset);
     } else {
-      laneRightEdges[assignedLane] = right;
+      laneEndOffsets[assignedLane] = endOffset;
     }
+
+    final left = startOffset * dayWidth;
+    final width = max(4.0, span * dayWidth - kBarHorizontalGap);
 
     bars.add(
       TimelineBar(
         event: item.event,
         day: item.day,
-        startDayOffset: item.offset,
+        startDayOffset: startOffset,
         daySpan: span,
         lane: assignedLane,
         left: left,
         width: width,
-        compact: compact,
       ),
     );
   }
@@ -211,7 +207,7 @@ TimelineGroupRow layoutGroupOccurrences({
   return TimelineGroupRow(
     group: group,
     bars: bars,
-    laneCount: max(1, laneRightEdges.length),
+    laneCount: max(1, laneEndOffsets.length),
   );
 }
 

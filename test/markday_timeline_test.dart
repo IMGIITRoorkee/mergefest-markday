@@ -5,39 +5,72 @@ import 'package:markday/src/material.dart';
 void main() {
   final today = DateTime(2026, 12, 18);
 
-  testWidgets('renders group rows with ungrouped at bottom and handles tap', (
+  testWidgets('orders group rows by next upcoming event and puts null last', (
     tester,
   ) async {
-    MarkdayEvent? tappedEvent;
-    DateTime? tappedDay;
-
     final events = [
+      MarkdayEvent(title: 'General info', date: DateTime(2026, 12, 18, 9)),
       MarkdayEvent(
-        title: 'General briefing',
-        date: DateTime(2026, 12, 18, 9),
+        title: 'Globex Interview',
+        date: DateTime(2026, 12, 22, 14),
+        group: 'Globex',
       ),
       MarkdayEvent(
         title: 'Acme OA',
-        date: DateTime(2026, 12, 19, 18),
+        date: DateTime(2026, 12, 19, 10),
         group: 'Acme Corp',
       ),
       MarkdayEvent(
-        title: 'Weekly sync',
-        date: DateTime(2026, 12, 18, 11),
-        group: 'Globex',
-        recurrence: MarkdayRecurrence(
-          frequency: MarkdayFrequency.weekly,
-          count: 3,
-        ),
+        title: 'Old Corp Test',
+        date: DateTime(2026, 12, 10, 10),
+        group: 'Old Corp',
       ),
     ];
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
+          body: MarkdayTimeline(today: today, events: events),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final acmeY = tester.getTopLeft(find.text('Acme Corp')).dy;
+    final globexY = tester.getTopLeft(find.text('Globex')).dy;
+    final oldY = tester.getTopLeft(find.text('Old Corp')).dy;
+    final otherY = tester.getTopLeft(find.text('Other')).dy;
+
+    expect(acmeY, lessThan(globexY));
+    expect(globexY, lessThan(oldY));
+    expect(oldY, lessThan(otherY));
+  });
+
+  testWidgets('expands recurring occurrences and reports tapped occurrence day',
+      (
+    tester,
+  ) async {
+    MarkdayEvent? tappedEvent;
+    DateTime? tappedDay;
+
+    final recurring = MarkdayEvent(
+      title: 'Weekly sync',
+      date: DateTime(2026, 12, 18, 11),
+      group: 'Engineering',
+      recurrence: MarkdayRecurrence(
+        frequency: MarkdayFrequency.weekly,
+        count: 3,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
           body: MarkdayTimeline(
             today: today,
-            events: events,
+            firstDay: DateTime(2026, 12, 17),
+            lastDay: DateTime(2027, 1, 5),
+            events: [recurring],
             onEventTap: (event, day) {
               tappedEvent = event;
               tappedDay = day;
@@ -48,23 +81,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Acme Corp'), findsOneWidget);
-    expect(find.text('Globex'), findsOneWidget);
-    expect(find.text('Other'), findsOneWidget);
+    final pills = find.text('Weekly sync');
+    expect(pills, findsNWidgets(3));
 
-    // Ungrouped row is rendered below named groups.
-    final acmeY = tester.getTopLeft(find.text('Acme Corp')).dy;
-    final otherY = tester.getTopLeft(find.text('Other')).dy;
-    expect(otherY, greaterThan(acmeY));
-
-    await tester.tap(find.bySemanticsLabel('Acme OA'));
+    await tester.tap(pills.at(1));
     await tester.pump();
 
-    expect(tappedEvent?.title, 'Acme OA');
-    expect(tappedDay, DateTime(2026, 12, 19, 18));
+    expect(tappedEvent, same(recurring));
+    expect(tappedDay, DateTime(2026, 12, 25, 11));
   });
 
-  testWidgets('works on phone width, dark theme, and RTL without overflow', (
+  testWidgets('renders event titles on 360px phone width, dark theme, and RTL',
+      (
     tester,
   ) async {
     tester.view.physicalSize = const Size(360, 800);
@@ -99,7 +127,111 @@ void main() {
 
     expect(find.text('Acme Corp'), findsOneWidget);
     expect(find.text('Globex'), findsOneWidget);
+    expect(find.text('Acme Corp assessment'), findsOneWidget);
+    expect(find.text('Globex interview'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'mirrors event pills in RTL at 1200px wide initially and after drag', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final events = [
+      MarkdayEvent(
+        title: 'Earlier OA',
+        date: DateTime(2026, 12, 18, 10),
+        group: 'Acme Corp',
+      ),
+      MarkdayEvent(
+        title: 'Later Interview',
+        date: DateTime(2026, 12, 21, 14),
+        group: 'Acme Corp',
+      ),
+      MarkdayEvent(
+        title: 'Follow-up Round',
+        date: DateTime(2026, 12, 28, 10),
+        group: 'Acme Corp',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: MarkdayTimeline(today: today, events: events),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final earlierRect = tester.getRect(find.text('Earlier OA'));
+    final laterRect = tester.getRect(find.text('Later Interview'));
+
+    // Both pills sit inside the visible grid to the left of the pinned group column.
+    expect(earlierRect.left, greaterThanOrEqualTo(0));
+    expect(earlierRect.right, lessThanOrEqualTo(1200 - 112));
+    // Earlier dates sit to the right of later dates in RTL.
+    expect(earlierRect.center.dx, greaterThan(laterRect.center.dx));
+
+    // Dragging horizontally on the RTL grid keeps pills visible and shifts them.
+    await tester.dragFrom(const Offset(500, 68), const Offset(250, 0));
+    await tester.pumpAndSettle();
+
+    final afterEarlier = tester.getRect(find.text('Earlier OA'));
+    expect(afterEarlier.center.dx, greaterThan(earlierRect.center.dx));
+    expect(find.text('Follow-up Round'), findsOneWidget);
+  });
+
+  testWidgets('two-finger pinch zooms event bars instead of scrolling', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final events = [
+      MarkdayEvent(
+        title: 'Sprint Review',
+        date: DateTime(2026, 12, 18, 10),
+        end: DateTime(2026, 12, 20, 18),
+        group: 'Engineering',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MarkdayTimeline(today: today, events: events),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final pillFinder = find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == 'Sprint Review');
+    final widthBefore = tester.getSize(pillFinder).width;
+    final center = tester.getCenter(pillFinder);
+
+    final p1 =
+        await tester.startGesture(center - const Offset(20, 0), pointer: 1);
+    final p2 =
+        await tester.startGesture(center + const Offset(20, 0), pointer: 2);
+    await tester.pump();
+    await p1.moveBy(const Offset(-25, 0));
+    await p2.moveBy(const Offset(25, 0));
+    await tester.pump();
+    await p1.up();
+    await p2.up();
+    await tester.pumpAndSettle();
+
+    final widthAfter = tester.getSize(pillFinder).width;
+    expect(widthAfter, greaterThan(widthBefore));
   });
 
   testWidgets('renders 100 groups and 1,000 events smoothly', (tester) async {
@@ -115,12 +247,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: MarkdayTimeline(
-            today: today,
-            firstDay: DateTime(2026, 12, 1),
-            lastDay: DateTime(2027, 6, 1),
-            events: events,
-          ),
+          body: MarkdayTimeline(today: today, events: events),
         ),
       ),
     );

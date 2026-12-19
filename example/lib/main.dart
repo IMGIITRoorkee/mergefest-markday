@@ -53,19 +53,24 @@ class ExamplePage extends StatefulWidget {
 class _ExamplePageState extends State<ExamplePage> {
   final _sampleEvents = sampleEvents(DateTime.now());
   var _addedEvents = <MarkdayEvent>[];
+  MarkdayEvent? _lastAdded;
   late final MarkdayController _controller;
 
   bool _disableSundays = false;
   bool _showEvents = true;
+  bool _showWeek = false;
   bool _pickRange = false;
 
   /// The sample events, or none when they're hidden in the settings drawer.
   List<MarkdayEvent> get _visibleEvents =>
       [if (_showEvents) ..._sampleEvents, ..._addedEvents];
+
   @override
   void initState() {
     super.initState();
-    _controller = MarkdayController()..addListener(_onControllerChanged);
+    // Start with today selected, so its events show on the first frame.
+    _controller = MarkdayController(initialSelectedDay: DateTime.now())
+      ..addListener(_onControllerChanged);
   }
 
   @override
@@ -121,7 +126,10 @@ class _ExamplePageState extends State<ExamplePage> {
     );
     if (event == null || !mounted) return;
 
-    setState(() => _addedEvents = [..._addedEvents, event]);
+    setState(() {
+      _addedEvents = [..._addedEvents, event];
+      _lastAdded = event;
+    });
 
     final day = DateTime(event.date.year, event.date.month, event.date.day);
     if (!_disableSundays || day.weekday != DateTime.sunday) {
@@ -136,9 +144,6 @@ class _ExamplePageState extends State<ExamplePage> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedDay = _controller.selectedDay;
-    final hasSelection = selectedDay != null || _controller.rangeStart != null;
-
     return DefaultTabController(
       length: 4,
       child: Scaffold(
@@ -213,54 +218,24 @@ class _ExamplePageState extends State<ExamplePage> {
         body: TabBarView(
           physics: const NeverScrollableScrollPhysics(),
           children: [
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        FilledButton.tonal(
-                          onPressed: _jumpToNextUpcomingEvent,
-                          child: const Text('Next upcoming event'),
-                        ),
-                        if (hasSelection)
-                          OutlinedButton(
-                            onPressed: _controller.clearSelection,
-                            child: const Text('Clear selection'),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    MarkdayCalendar(
-                      events: _visibleEvents,
-                      controller: _controller,
-                      isDayEnabled: (day) =>
-                          !_disableSundays || day.weekday != DateTime.sunday,
-                      selectionMode: _pickRange
-                          ? MarkdaySelectionMode.range
-                          : MarkdaySelectionMode.single,
-                    ),
-                    const SizedBox(height: 12),
-                    const _EventLegend(),
-                    const Divider(height: 32),
-                    if (_pickRange)
-                      _buildRangeSummary(context)
-                    else if (selectedDay == null)
-                      const Text('Tap a day or jump to the next event.')
-                    else
-                      MarkdayDayEvents(
-                        day: selectedDay,
-                        events: _eventsFor(selectedDay),
-                        eventBuilder: (context, event) =>
-                            _buildEventTile(context, event, day: selectedDay),
-                      ),
-                  ],
+            Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: SegmentedButton(
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Month')),
+                      ButtonSegment(value: true, label: Text('Week')),
+                    ],
+                    selected: {_showWeek},
+                    onSelectionChanged: (selected) =>
+                        setState(() => _showWeek = selected.single),
+                  ),
                 ),
-              ),
+                // The week view scrolls by itself, so it's not in the list
+                // that the month is in.
+                Expanded(child: _showWeek ? _buildWeek() : _buildMonth()),
+              ],
             ),
             Align(
               alignment: Alignment.topCenter,
@@ -298,6 +273,101 @@ class _ExamplePageState extends State<ExamplePage> {
                 },
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWeek() {
+    return Padding(
+      // Keeps the last hours clear of the add button.
+      padding: const EdgeInsets.only(bottom: 80),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: MarkdayWeekView(
+            // A new key makes it open at the week of the event just added.
+            key: ObjectKey(_lastAdded),
+            initialWeek: _lastAdded?.date,
+            events: _visibleEvents,
+            onEventTap: (event, start) => _showDay(start, [event]),
+            onMoreTap: _showDay,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showDay(DateTime day, List<MarkdayEvent> events) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: MarkdayDayEvents(
+            day: day,
+            events: events,
+            eventBuilder: (context, event) =>
+                _buildEventTile(context, event, day: day),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMonth() {
+    final selectedDay = _controller.selectedDay;
+    final hasSelection = selectedDay != null || _controller.rangeStart != null;
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Wrap(
+              spacing: 8,
+              children: [
+                FilledButton.tonal(
+                  onPressed: _jumpToNextUpcomingEvent,
+                  child: const Text('Next upcoming event'),
+                ),
+                if (hasSelection)
+                  OutlinedButton(
+                    onPressed: _controller.clearSelection,
+                    child: const Text('Clear selection'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            MarkdayCalendar(
+              autofocus: true,
+              events: _visibleEvents,
+              controller: _controller,
+              isDayEnabled: (day) =>
+                  !_disableSundays || day.weekday != DateTime.sunday,
+              selectionMode: _pickRange
+                  ? MarkdaySelectionMode.range
+                  : MarkdaySelectionMode.single,
+            ),
+            const SizedBox(height: 12),
+            const _EventLegend(),
+            const Divider(height: 32),
+            if (_pickRange)
+              _buildRangeSummary(context)
+            else if (selectedDay == null)
+              const Text('Tap a day or jump to the next event.')
+            else
+              MarkdayDayEvents(
+                day: selectedDay,
+                events: _eventsFor(selectedDay),
+                eventBuilder: (context, event) =>
+                    _buildEventTile(context, event, day: selectedDay),
+              ),
           ],
         ),
       ),

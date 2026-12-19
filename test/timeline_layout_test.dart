@@ -55,7 +55,7 @@ void main() {
   });
 
   group('layoutGroupOccurrences', () {
-    test('stacks same-day and nearby events without overlapping pixels', () {
+    test('stacks same-day events into separate lanes without overlapping', () {
       final events = [
         MarkdayEvent(
           title: 'Resume deadline',
@@ -85,17 +85,14 @@ void main() {
         firstDay: DateTime(2026, 12, 15),
         lastDay: DateTime(2027, 1, 15),
         dayWidth: 20.0,
-        minLabelPillWidth: 80.0,
       );
 
       expect(row.laneCount, 2);
       expect(row.bars[0].lane, 0);
       expect(row.bars[1].lane, 1);
       expect(row.bars[2].lane, 0);
-      // Dec 30 is far enough right to reuse lane 0.
       expect(row.bars[3].lane, 0);
 
-      // Verify no two bars in the same lane overlap horizontally.
       for (var i = 0; i < row.bars.length; i++) {
         for (var j = i + 1; j < row.bars.length; j++) {
           final a = row.bars[i];
@@ -108,7 +105,7 @@ void main() {
       }
     });
 
-    test('switches to compact pills when zoomed out to ~6 months', () {
+    test('keeps lane count steady across zoom levels', () {
       final events = [
         MarkdayEvent(
           title: 'Daily standup',
@@ -121,7 +118,14 @@ void main() {
         ),
       ];
 
-      final row = layoutGroupOccurrences(
+      final zoomedIn = layoutGroupOccurrences(
+        group: 'Team',
+        events: events,
+        firstDay: DateTime(2026, 12, 1),
+        lastDay: DateTime(2027, 6, 1),
+        dayWidth: 40.0,
+      );
+      final zoomedOut = layoutGroupOccurrences(
         group: 'Team',
         events: events,
         firstDay: DateTime(2026, 12, 1),
@@ -129,10 +133,8 @@ void main() {
         dayWidth: 2.5,
       );
 
-      expect(row.bars.length, 30);
-      expect(row.bars.first.compact, isTrue);
-      // Compact pills keep daily recurring rows shallow even at 2.5px/day.
-      expect(row.laneCount, lessThanOrEqualTo(4));
+      expect(zoomedOut.bars.length, 30);
+      expect(zoomedOut.laneCount, zoomedIn.laneCount);
     });
   });
 

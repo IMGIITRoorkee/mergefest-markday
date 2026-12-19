@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- Add optional `group` field to `MarkdayEvent` and `MarkdayTimeline` to display events on a horizontal date axis with one pinned row per group, two-dimensional scrolling, pinch/wheel zoom, and RTL support.
 - First version: a month calendar with event markers.
 - Export events to iCalendar (`.ics`) via `eventsToIcs`.
 - `MarkdayDayEvents` lists the selected day's events.
@@ -18,3 +19,5 @@
 - `firstDayOfWeek` chooses the day each week starts on, Monday by default.
 - Add optional `end` field to `MarkdayEvent`, render multi-day events as bars across weeks, and export `eventCoversDay`.
 - `dimPastDays` fades the number and event dots of days before today.
+- `MarkdayWeekView` shows a week with hours, with overlapping events side by side, and events of 24 hours or more in a strip above the hours. It takes the same `firstDayOfWeek` as `MarkdayCalendar`.
+- `initialSelectedDay` starts the calendar with a day selected, without calling `onDaySelected`.
