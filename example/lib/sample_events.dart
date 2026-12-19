@@ -28,7 +28,7 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
     MarkdayEvent(
       title: 'Apply to Globex',
       date: day(1),
-      color: deadlineColor,
+      color: SampleEventType.deadline.color,
       isAllDay: true,
     ),
     MarkdayEvent(
