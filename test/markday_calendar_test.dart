@@ -350,6 +350,89 @@ void main() {
       expect(selectedDays(tester), [DateTime(2027, 2, 14)]);
     });
 
+    group('in range mode', () {
+      testWidgets('does not select the day', (tester) async {
+        await tester.pumpWidget(
+          wrap(MarkdayCalendar(
+            initialMonth: DateTime(2026, 12),
+            initialSelectedDay: DateTime(2026, 12, 10),
+            selectionMode: MarkdaySelectionMode.range,
+          )),
+        );
+
+        expect(selectedDays(tester), isEmpty);
+      });
+
+      testWidgets('still opens on the month of the day', (tester) async {
+        await tester.pumpWidget(
+          wrap(MarkdayCalendar(
+            initialSelectedDay: DateTime(2027, 3, 15),
+            selectionMode: MarkdaySelectionMode.range,
+          )),
+        );
+
+        expect(find.text('March 2027'), findsOneWidget);
+        expect(selectedDays(tester), isEmpty);
+      });
+
+      testWidgets('keeps initialMonth when both are set', (tester) async {
+        await tester.pumpWidget(
+          wrap(MarkdayCalendar(
+            initialMonth: DateTime(2026, 12),
+            initialSelectedDay: DateTime(2027, 3, 15),
+            selectionMode: MarkdaySelectionMode.range,
+          )),
+        );
+
+        expect(find.text('December 2026'), findsOneWidget);
+      });
+
+      testWidgets('does not call onRangeSelected or onDaySelected',
+          (tester) async {
+        var calls = 0;
+
+        await tester.pumpWidget(
+          wrap(MarkdayCalendar(
+            initialSelectedDay: DateTime(2026, 12, 10),
+            selectionMode: MarkdaySelectionMode.range,
+            onRangeSelected: (start, end) => calls++,
+            onDaySelected: (day, events) => calls++,
+          )),
+        );
+        await tester.pump();
+
+        expect(calls, 0);
+      });
+
+      testWidgets('the first tap starts a range of its own', (tester) async {
+        final reports = <(DateTime, DateTime?)>[];
+
+        await tester.pumpWidget(
+          wrap(MarkdayCalendar(
+            initialSelectedDay: DateTime(2026, 12, 10),
+            selectionMode: MarkdaySelectionMode.range,
+            onRangeSelected: (start, end) => reports.add((start, end)),
+          )),
+        );
+
+        await tester.tap(find.text('15'));
+        await tester.pump();
+
+        expect(reports, [(DateTime(2026, 12, 15), null)]);
+        expect(selectedDays(tester), [DateTime(2026, 12, 15)]);
+      });
+
+      testWidgets('single mode still selects it', (tester) async {
+        await tester.pumpWidget(
+          wrap(MarkdayCalendar(
+            initialSelectedDay: DateTime(2026, 12, 10),
+          )),
+        );
+
+        expect(selectedDays(tester), [DateTime(2026, 12, 10)]);
+      });
+    });
+
     testWidgets('ignores the time of day', (tester) async {
       await tester.pumpWidget(
         wrap(MarkdayCalendar(

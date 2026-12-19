@@ -55,7 +55,7 @@ MarkdayCalendar(
 )
 ```
 
-If you pass a `controller`, give it the day instead: `MarkdayController(initialSelectedDay: DateTime.now())`.
+In `MarkdaySelectionMode.range` the day is not selected, because it would look like the start of a range, but the calendar still opens on its month. If you pass a `controller`, give it the day instead: `MarkdayController(initialSelectedDay: DateTime.now())`.
 
 To list the selected day's events, pass what `onDaySelected` gives you to `MarkdayDayEvents`:
 
