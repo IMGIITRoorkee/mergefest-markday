@@ -3,6 +3,7 @@ import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
+import 'package:markday/src/date_utils.dart';
 import 'package:markday/src/week_layout.dart';
 
 // A Monday.
@@ -226,16 +227,19 @@ void main() {
       }
     });
 
-    test('UTC events are placed at the time they show', () {
+    test('UTC events are placed at their local day and time', () {
+      final start = DateTime.utc(2026, 12, 15, 9);
+      final shown = start.toLocal();
       final segments = weekSegments([
-        event(
-            'A', DateTime.utc(2026, 12, 15, 9), DateTime.utc(2026, 12, 15, 10))
+        event('A', start, DateTime.utc(2026, 12, 15, 10)),
       ], monday);
-      expect(segments[1].single.start, time(9));
-      expect(segments[1].single.occurrenceStart.isUtc, isTrue);
+
+      final day = dayNumber(shown) - dayNumber(monday);
+      expect(segments[day].single.start, time(shown.hour, shown.minute));
+      expect(segments[day].single.occurrenceStart, shown);
+      expect(segments[day].single.occurrenceStart.isUtc, isFalse);
     });
   });
-
   group('when the columns do not fit', () {
     // A day of a 360 px wide week view.
     const phoneDay = (360 - 40) / 7;

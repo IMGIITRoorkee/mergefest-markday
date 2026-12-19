@@ -131,7 +131,9 @@ class _ExamplePageState extends State<ExamplePage> {
       _lastAdded = event;
     });
 
-    final day = DateTime(event.date.year, event.date.month, event.date.day);
+    final shown = event.date.toLocal();
+    final day = DateTime(shown.year, shown.month, shown.day);
+
     if (!_disableSundays || day.weekday != DateTime.sunday) {
       _controller.selectDay(day);
     }
@@ -271,7 +273,7 @@ class _ExamplePageState extends State<ExamplePage> {
           child: MarkdayWeekView(
             // A new key makes it open at the week of the event just added.
             key: ObjectKey(_lastAdded),
-            initialWeek: _lastAdded?.date,
+            initialWeek: _lastAdded?.date.toLocal(),
             events: _visibleEvents,
             onEventTap: (event, start) => _showDay(start, [event]),
             onMoreTap: _showDay,
@@ -383,19 +385,20 @@ class _ExamplePageState extends State<ExamplePage> {
     MarkdayEvent event, {
     DateTime? day,
   }) {
+    final shown = event.date.toLocal();
     final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
+        .formatTimeOfDay(TimeOfDay.fromDateTime(shown));
     final linkEvent = day == null || event.recurrence == null
         ? event
         : MarkdayEvent(
             title: event.title,
-            date: (event.date.isUtc ? DateTime.utc : DateTime.new)(
+            date: DateTime(
               day.year,
               day.month,
               day.day,
-              event.date.hour,
-              event.date.minute,
-              event.date.second,
+              shown.hour,
+              shown.minute,
+              shown.second,
             ),
             color: event.color,
             description: event.description,

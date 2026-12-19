@@ -3,6 +3,9 @@ import 'package:markday/markday.dart';
 
 /// The days of [rule] from [start] to [to], after checking each occurrence
 /// keeps the start's time of day.
+///
+/// A series that starts in UTC comes back on the clock of the computer's time
+/// zone. Its rule is worked out in UTC, so the days are read there.
 List<DateTime> days(String rule, DateTime start, {DateTime? to}) {
   final event = MarkdayEvent(
     title: 'Test',
@@ -10,8 +13,10 @@ List<DateTime> days(String rule, DateTime start, {DateTime? to}) {
     recurrence: MarkdayRecurrence.fromRRule(rule, start: start),
   );
   return [
-    for (final date in occurrencesBetween(event, start, to ?? DateTime(2010)))
+    for (final occurrence
+        in occurrencesBetween(event, start, to ?? DateTime(2010)))
       () {
+        final date = start.isUtc ? occurrence.toUtc() : occurrence;
         expect((date.hour, date.minute), (start.hour, start.minute));
         return DateTime(date.year, date.month, date.day);
       }(),

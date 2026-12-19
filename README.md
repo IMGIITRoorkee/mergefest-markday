@@ -133,6 +133,8 @@ MarkdayEvent(
 
 `onDaySelected` gives you the same event object for every occurrence, so `event.date` is the start of the series and `day` is the date of the occurrence.
 
+Times in UTC, such as `DateTime.parse('2026-12-15T20:00:00Z')`, are placed on the day they happen in the device's time zone: in India that event is on 16 December, at 1:30 am. Times that aren't in UTC, like `DateTime(2026, 12, 15, 20)`, are already local and stay where they are. This goes for `end` too.
+
 `MarkdayRecurrence.fromRRule('FREQ=WEEKLY;BYDAY=TU,TH;COUNT=10', start: date)` reads the same rules from iCalendar's RRULE format.
 
 To read or change the visible month and selected day from code, pass a `MarkdayController`:

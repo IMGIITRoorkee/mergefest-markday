@@ -1,4 +1,5 @@
 import '../date_utils.dart';
+import '../event_clock.dart';
 import '../markday_event.dart';
 import '../material.dart';
 import '../recurrence.dart';
@@ -85,7 +86,7 @@ Map<DateTime, List<MarkdayEvent>> _groupUpcomingEvents(
 
   for (final event in events) {
     if (event.recurrence == null) {
-      final day = dateOnly(event.date);
+      final day = dateOnly(event.shownDate);
       if (!day.isBefore(start) && (end == null || !day.isAfter(end))) {
         grouped.putIfAbsent(day, () => []).add(event);
       }

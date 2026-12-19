@@ -130,7 +130,8 @@ class _ServerDemoPageState extends State<ServerDemoPage> {
                       backgroundColor: event.color,
                     ),
                     title: Text(event.title),
-                    subtitle: Text(localizations.formatMediumDate(event.date)),
+                    subtitle: Text(
+                        localizations.formatMediumDate(event.date.toLocal())),
                   ),
               ],
             );
