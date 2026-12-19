@@ -5,8 +5,8 @@ import 'date_utils.dart';
 import 'event_loading.dart';
 import 'markday_event.dart';
 
-/// Controls the visible month or week and selected day of a [MarkdayCalendar],
-/// and holds the events its `eventLoader` has loaded.
+/// Controls the visible month or week and the selected day or range of a
+/// [MarkdayCalendar]. Holds the events its `eventLoader` has loaded.
 class MarkdayController extends ChangeNotifier {
   MarkdayController({DateTime? initialMonth, DateTime? initialSelectedDay})
       : _focus = firstOfMonth(
@@ -18,6 +18,8 @@ class MarkdayController extends ChangeNotifier {
   DateTime _focus;
   int? _weekStartsOn;
   DateTime? _selectedDay;
+  DateTime? _rangeStart;
+  DateTime? _rangeEnd;
   DateTime? _firstMonth;
   DateTime? _lastMonth;
   bool _notificationScheduled = false;
@@ -29,6 +31,9 @@ class MarkdayController extends ChangeNotifier {
   /// The month that will open when the calendar expands.
   DateTime get month => firstOfMonth(_focus);
   DateTime? get selectedDay => _selectedDay;
+
+  /// The date that anchors the visible week, or null in month format.
+  DateTime? get weekFocus => _weekStartsOn == null ? null : _focus;
 
   /// First day of the visible week, or null in month format.
   DateTime? get weekStart {
@@ -76,11 +81,27 @@ class MarkdayController extends ChangeNotifier {
 
   void _moveWeek(int offset) {
     final target = _weekTarget(offset);
-    if (target == null) return;
+    if (target != null) showDay(target);
+  }
+
+  /// Shows the week or month containing [day] without changing the selection.
+  /// Dates outside the calendar's month limits are ignored.
+  void showDay(DateTime day) {
+    if (!canShowMonth(day)) return;
+    final target = _weekStartsOn == null ? firstOfMonth(day) : dateOnly(day);
+    if (_focus == target) return;
+    final changedMonth = month != firstOfMonth(target);
     _focus = target;
-    _load();
+    if (changedMonth) _load();
     notifyListeners();
   }
+
+  /// The first day of the selected range, or null when no range is picked.
+  DateTime? get rangeStart => _rangeStart;
+
+  /// The last day of the selected range. Null while only [rangeStart] has
+  /// been picked. Never before [rangeStart]; equal to it for a one-day range.
+  DateTime? get rangeEnd => _rangeEnd;
 
   /// The events the calendar's `eventLoader` returned for [month], each one
   /// only once. Empty while they load, after a failed load, and when the
@@ -220,11 +241,7 @@ class MarkdayController extends ChangeNotifier {
   /// Shows the month of [date], or the nearest month inside the limits.
   /// In week format this shows the week containing the first of that month.
   void showMonth(DateTime date) {
-    final target = _clampMonth(firstOfMonth(date));
-    if (_focus == target) return;
-    _focus = target;
-    _load();
-    notifyListeners();
+    showDay(_clampMonth(firstOfMonth(date)));
   }
 
   void nextMonth() {
@@ -238,7 +255,7 @@ class MarkdayController extends ChangeNotifier {
   }
 
   /// Selects [day] and switches to its month without calling
-  /// [MarkdayCalendar.onDaySelected].
+  /// [MarkdayCalendar.onDaySelected]. Clears any selected range.
   ///
   /// The controller does not enforce [MarkdayCalendar.isDayEnabled] on its own;
   /// if attached to a calendar where [day] is disabled, the calendar clears the
@@ -250,17 +267,50 @@ class MarkdayController extends ChangeNotifier {
     final targetMonth = firstOfMonth(targetDay);
     if (!canShowMonth(targetMonth)) return;
     final focus = _weekStartsOn == null ? targetMonth : targetDay;
-    if (isSameDay(_selectedDay, targetDay) && _focus == focus) return;
+    if (isSameDay(_selectedDay, targetDay) &&
+        _focus == focus &&
+        _rangeStart == null) {
+      return;
+    }
 
     _selectedDay = targetDay;
+    _rangeStart = null;
+    _rangeEnd = null;
     _focus = focus;
     _load();
     notifyListeners();
   }
 
-  void clearSelection() {
-    if (_selectedDay == null) return;
+  /// Selects the days from [start] to [end], both included, without calling
+  /// [MarkdayCalendar.onRangeSelected]. Pass no [end] to pick only the start.
+  /// If [end] is before [start] the two are swapped. Clears [selectedDay].
+  ///
+  /// Unlike [selectDay] this does not change the visible month.
+  void selectRange(DateTime start, [DateTime? end]) {
+    var first = dateOnly(start);
+    var last = end == null ? null : dateOnly(end);
+    if (last != null && last.isBefore(first)) {
+      final earlier = last;
+      last = first;
+      first = earlier;
+    }
+    if (_selectedDay == null &&
+        isSameDay(_rangeStart, first) &&
+        (last == null ? _rangeEnd == null : isSameDay(_rangeEnd, last))) {
+      return;
+    }
     _selectedDay = null;
+    _rangeStart = first;
+    _rangeEnd = last;
+    notifyListeners();
+  }
+
+  /// Clears the selected day and the selected range.
+  void clearSelection() {
+    if (_selectedDay == null && _rangeStart == null) return;
+    _selectedDay = null;
+    _rangeStart = null;
+    _rangeEnd = null;
     notifyListeners();
   }
 

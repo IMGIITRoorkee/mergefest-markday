@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+
 import '../date_utils.dart';
 import '../event_layout.dart';
 import '../event_loading.dart';
@@ -9,23 +11,36 @@ import 'month_header.dart';
 
 enum MarkdayFormat { month, week }
 
+/// How taps select days in a [MarkdayCalendar].
+enum MarkdaySelectionMode {
+  /// A tap selects one day. This is the default.
+  single,
+
+  /// Two taps select a range of days. See [MarkdayCalendar.selectionMode].
+  range,
+}
+
 /// A calendar that puts a dot under each day that has events.
 class MarkdayCalendar extends StatefulWidget {
   const MarkdayCalendar({
     super.key,
     this.events = const [],
     this.initialMonth,
+    this.initialSelectedDay,
     this.firstMonth,
     this.lastMonth,
     this.controller,
     this.onDaySelected,
     this.isDayEnabled,
     this.highlightWeekends = true,
+    this.selectionMode = MarkdaySelectionMode.single,
+    this.onRangeSelected,
     this.eventLoader,
     this.loadErrorBuilder,
     this.firstDayOfWeek = DateTime.monday,
     this.dimPastDays = false,
     this.format = MarkdayFormat.month,
+    this.autofocus = false,
   }) : assert(
           firstDayOfWeek >= DateTime.monday &&
               firstDayOfWeek <= DateTime.sunday,
@@ -43,6 +58,25 @@ class MarkdayCalendar extends StatefulWidget {
   /// If it is outside [firstMonth] and [lastMonth], the nearest month inside
   /// them is shown instead.
   final DateTime? initialMonth;
+
+  /// The day that starts out selected. Only its date counts, not its time.
+  ///
+  /// When [initialMonth] is null the calendar opens on this day's month. If
+  /// both are set, [initialMonth] decides the month shown, and the selection
+  /// appears when the user moves to the month of this day.
+  ///
+  /// It is selected on the first frame and [onDaySelected] is not called for
+  /// it. A day that [isDayEnabled] rejects, or that is outside [firstMonth]
+  /// and [lastMonth], is not selected. Only the first value counts: changing
+  /// it later does nothing.
+  ///
+  /// Not selected in [MarkdaySelectionMode.range], where a selected day would
+  /// look like the start of a range that the next tap doesn't continue. The
+  /// calendar still opens on this day's month when [initialMonth] is null.
+  ///
+  /// Ignored when [controller] is provided; give the controller an
+  /// `initialSelectedDay` instead.
+  final DateTime? initialSelectedDay;
 
   /// The earliest month the user can move to. Only its month and year count.
   /// There is no limit when it is null. A [controller] that shows an earlier
@@ -80,6 +114,36 @@ class MarkdayCalendar extends StatefulWidget {
   /// month keep their usual look.
   final bool highlightWeekends;
 
+  /// Whether a tap selects one day or builds a range of days.
+  ///
+  /// In [MarkdaySelectionMode.range]:
+  /// - The first tap sets the start of a new range and calls
+  ///   [onRangeSelected] with a null end.
+  /// - The second tap sets the end. If it is before the start, the two swap,
+  ///   so the start is always the earlier day. Tapping the start again makes
+  ///   a one-day range, where start and end are the same day.
+  /// - A third tap starts a new range, like the first.
+  /// - Disabled days (see [isDayEnabled]) can't be tapped, so they are never
+  ///   the start or the end. A disabled day between them stays in the range:
+  ///   it looks faded inside the band and [onRangeSelected] still reports the
+  ///   whole range, so skip such days yourself if you need to. If the start
+  ///   or the end becomes disabled, the range is cleared.
+  /// - The range is kept in the [controller], so it stays while the user moves
+  ///   to other months. A faded day from the month before or after can be
+  ///   tapped too, and doing so does not change the month.
+  /// - [onDaySelected] is not called.
+  ///
+  /// Changing [selectionMode] clears the selection, in either direction.
+  final MarkdaySelectionMode selectionMode;
+
+  /// Called in [MarkdaySelectionMode.range] after each tap, with the first
+  /// and last day of the range. [end] is null while only the start has been
+  /// picked.
+  ///
+  /// Not called when code changes the range through
+  /// [MarkdayController.selectRange] or [MarkdayController.clearSelection].
+  final void Function(DateTime start, DateTime? end)? onRangeSelected;
+
   /// Loads the events of each month as the user moves to it, for apps that
   /// get their events from a server.
   ///
@@ -108,12 +172,19 @@ class MarkdayCalendar extends StatefulWidget {
   /// Past days can still be tapped, and today and later days look the same.
   final bool dimPastDays;
 
+  /// Whether the calendar grid should request focus when first mounted.
+  final bool autofocus;
+
   @override
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
 }
 
 class _MarkdayCalendarState extends State<MarkdayCalendar> {
   MarkdayController? _internalController;
+  final FocusNode _gridFocusNode = FocusNode(debugLabel: 'MarkdayCalendarGrid');
+  DateTime? _focusedDay;
+  bool _hasGridFocus = false;
+  bool _showFocusRing = false;
 
   MarkdayController get _effectiveController =>
       widget.controller ?? _internalController!;
@@ -139,8 +210,14 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   void initState() {
     super.initState();
     if (widget.controller == null) {
-      _internalController =
-          MarkdayController(initialMonth: widget.initialMonth);
+      // A range starts with a tap, so a day that is already selected would
+      // look like the start of a range that isn't there. Range mode still
+      // opens on the day's month.
+      final isSingle = widget.selectionMode == MarkdaySelectionMode.single;
+      _internalController = MarkdayController(
+        initialMonth: widget.initialMonth ?? widget.initialSelectedDay,
+        initialSelectedDay: isSingle ? widget.initialSelectedDay : null,
+      );
     }
     _configureController();
     _effectiveController.addListener(_handleControllerChanged);
@@ -162,6 +239,10 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           initialMonth: oldController.month,
           initialSelectedDay: oldController.selectedDay,
         );
+        final start = oldController.rangeStart;
+        if (start != null) {
+          _internalController!.selectRange(start, oldController.rangeEnd);
+        }
       } else {
         _internalController?.dispose();
         _internalController = null;
@@ -171,22 +252,57 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     }
 
     _configureController();
-    _scheduleClearDisabledSelection();
+    if (oldWidget.selectionMode != widget.selectionMode) {
+      _scheduleClearSelection();
+    } else {
+      _scheduleClearDisabledSelection();
+    }
+  }
+
+  /// Whether the selected day, or the start or end of the selected range,
+  /// is disabled.
+  bool _hasDisabledSelection() {
+    final controller = _effectiveController;
+    for (final day in [
+      controller.selectedDay,
+      controller.rangeStart,
+      controller.rangeEnd,
+    ]) {
+      if (day != null && !_isEnabled(day)) return true;
+    }
+    return false;
+  }
+
+  /// Clears the selection when [MarkdayCalendar.selectionMode] changes, as a
+  /// day picked in one mode means nothing in the other. A controller the
+  /// parent owns is cleared after this frame, since the parent may be
+  /// building with it right now; until then the band isn't drawn in single
+  /// mode anyway.
+  void _scheduleClearSelection() {
+    bool hasSelection() {
+      final controller = _effectiveController;
+      return controller.selectedDay != null || controller.rangeStart != null;
+    }
+
+    if (!hasSelection()) return;
+    if (widget.controller == null) {
+      _effectiveController.clearSelection();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && hasSelection()) _effectiveController.clearSelection();
+    });
   }
 
   void _scheduleClearDisabledSelection() {
-    final selected = _effectiveController.selectedDay;
-    if (selected == null || _isEnabled(selected)) return;
+    if (!_hasDisabledSelection()) return;
     if (widget.controller == null) {
       _effectiveController.clearSelection();
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final current = _effectiveController.selectedDay;
-      if (current != null && !_isEnabled(current)) {
-        _effectiveController.clearSelection();
-      }
+      if (_hasDisabledSelection()) _effectiveController.clearSelection();
     });
   }
 
@@ -198,18 +314,159 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     widget.controller?.setWeekFormat(null);
     widget.controller?.setEventLoader(null);
     _internalController?.dispose();
+    _gridFocusNode.dispose();
     super.dispose();
   }
 
   void _handleControllerChanged() {
-    setState(() {});
+    setState(() {
+      if (_hasGridFocus && _showFocusRing && _focusedDay != null) {
+        _focusedDay = _effectiveController.weekFocus ??
+            _clampToMonth(_focusedDay!, _effectiveController.month);
+      }
+    });
     _scheduleClearDisabledSelection();
   }
 
-  void _handleDayTap(DateTime day, List<MarkdayEvent> events) {
+  DateTime get _currentFocusDay {
+    final weekFocus = _effectiveController.weekFocus;
+    if (weekFocus != null) return weekFocus;
+    final month = _effectiveController.month;
+    final focused = _focusedDay;
+    if (focused != null && firstOfMonth(focused) == month) return focused;
+    final selected = _effectiveController.selectedDay;
+    final today = dateOnly(DateTime.now());
+    if (selected != null &&
+        selected.year == month.year &&
+        selected.month == month.month) {
+      return selected;
+    }
+    if (today.year == month.year && today.month == month.month) {
+      return today;
+    }
+    return month;
+  }
+
+  DateTime _clampToMonth(DateTime day, DateTime targetMonth) {
+    final lastDayOfTarget =
+        DateTime(targetMonth.year, targetMonth.month + 1, 0).day;
+    final clampedDay = day.day > lastDayOfTarget ? lastDayOfTarget : day.day;
+    return DateTime(targetMonth.year, targetMonth.month, clampedDay);
+  }
+
+  void _moveFocusTo(DateTime target, DateTime current) {
+    final normalized = dateOnly(target);
+    final controller = _effectiveController;
+    setState(() {
+      _focusedDay = controller.canShowMonth(normalized) ? normalized : current;
+      _showFocusRing = true;
+    });
+    controller.showDay(normalized);
+  }
+
+  void _handleDayTap(
+    DateTime day,
+    List<MarkdayEvent> events, {
+    bool fromKeyboard = false,
+  }) {
     if (!_isEnabled(day)) return;
+    if (fromKeyboard) {
+      _gridFocusNode.requestFocus();
+      _focusedDay = dateOnly(day);
+      _showFocusRing = true;
+    } else {
+      setState(() {
+        _focusedDay = dateOnly(day);
+        _showFocusRing = false;
+      });
+    }
+    if (widget.selectionMode == MarkdaySelectionMode.range) {
+      _handleRangeTap(day);
+      return;
+    }
     _effectiveController.selectDay(day);
     widget.onDaySelected?.call(day, events);
+  }
+
+  KeyEventResult _handleKeyEvent(
+    FocusNode node,
+    KeyEvent event,
+    List<MarkdayEvent> Function(DateTime day) eventsOn,
+  ) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+
+    final current = _currentFocusDay;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final key = event.logicalKey;
+
+    if (key == LogicalKeyboardKey.tab) {
+      final scope = FocusScope.of(context);
+      final moved = HardwareKeyboard.instance.isShiftPressed
+          ? scope.previousFocus()
+          : scope.nextFocus();
+      return moved ? KeyEventResult.handled : KeyEventResult.ignored;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      _moveFocusTo(
+        DateTime(current.year, current.month, current.day + (isRtl ? 1 : -1)),
+        current,
+      );
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      _moveFocusTo(
+        DateTime(current.year, current.month, current.day + (isRtl ? -1 : 1)),
+        current,
+      );
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      _moveFocusTo(
+        DateTime(current.year, current.month, current.day - 7),
+        current,
+      );
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      _moveFocusTo(
+        DateTime(current.year, current.month, current.day + 7),
+        current,
+      );
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.pageUp) {
+      final prevMonth = addMonths(current, -1);
+      _moveFocusTo(_clampToMonth(current, prevMonth), current);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.pageDown) {
+      final nextMonth = addMonths(current, 1);
+      _moveFocusTo(_clampToMonth(current, nextMonth), current);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.home) {
+      _moveFocusTo(DateTime.now(), current);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.space) {
+      _handleDayTap(current, eventsOn(current), fromKeyboard: true);
+      return KeyEventResult.handled;
+    }
+
+    return KeyEventResult.ignored;
+  }
+
+  void _handleRangeTap(DateTime day) {
+    final controller = _effectiveController;
+    final start = controller.rangeStart;
+    if (start != null && controller.rangeEnd == null) {
+      controller.selectRange(start, day);
+    } else {
+      controller.selectRange(day);
+    }
+    widget.onRangeSelected?.call(controller.rangeStart!, controller.rangeEnd);
   }
 
   /// A bar while the month loads, or a message if it failed. Space for the
@@ -232,6 +489,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   @override
   Widget build(BuildContext context) {
     final controller = _effectiveController;
+    final isRange = widget.selectionMode == MarkdaySelectionMode.range;
     final start = controller.weekStart;
     final days = start == null
         ? monthGridDays(controller.month, firstDayOfWeek: widget.firstDayOfWeek)
@@ -260,38 +518,70 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     List<MarkdayEvent> singleDayEventsOn(DateTime day) =>
         gridEvents.singleDayEventsByDay[dateOnly(day)] ?? const [];
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        MonthHeader(
-          month: controller.month,
-          weekStart: start,
-          onPrevious: previous,
-          onNext: next,
-        ),
-        if (widget.eventLoader != null) _buildLoadState(context, controller),
-        AnimatedSize(
-          key: ValueKey(controller.month),
-          alignment: Alignment.topCenter,
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-          curve: Curves.easeInOut,
-          child: MonthGrid(
-            days: days,
+    final today = DateTime.now();
+    final canGoToToday = controller.canShowMonth(today) &&
+        (start == null
+            ? controller.month != firstOfMonth(today)
+            : !days.contains(dateOnly(today)));
+
+    return FocusTraversalGroup(
+      policy: WidgetOrderTraversalPolicy(),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          MonthHeader(
             month: controller.month,
-            today: DateTime.now(),
-            selectedDay: controller.selectedDay,
-            eventsOn: singleDayEventsOn,
-            isDayEnabled: _isEnabled,
-            onDayTap: (day) => _handleDayTap(day, eventsOn(day)),
-            highlightWeekends: widget.highlightWeekends,
-            weekLayouts: gridEvents.weekLayouts,
-            firstDayOfWeek: widget.firstDayOfWeek,
-            dimPastDays: widget.dimPastDays,
+            weekStart: start,
+            onPrevious: previous,
+            onNext: next,
+            onToday:
+                canGoToToday ? () => controller.showDay(DateTime.now()) : null,
           ),
-        ),
-      ],
+          if (widget.eventLoader != null) _buildLoadState(context, controller),
+          Focus(
+            focusNode: _gridFocusNode,
+            autofocus: widget.autofocus,
+            canRequestFocus: true,
+            descendantsAreFocusable: false,
+            onFocusChange: (hasFocus) {
+              setState(() {
+                _hasGridFocus = hasFocus;
+                if (hasFocus) {
+                  _showFocusRing = true;
+                  _focusedDay = _currentFocusDay;
+                }
+              });
+            },
+            onKeyEvent: (node, event) => _handleKeyEvent(node, event, eventsOn),
+            child: AnimatedSize(
+              key: ValueKey(controller.month),
+              alignment: Alignment.topCenter,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              curve: Curves.easeInOut,
+              child: MonthGrid(
+                days: days,
+                month: controller.month,
+                today: today,
+                selectedDay: controller.selectedDay,
+                focusedDay:
+                    (_hasGridFocus && _showFocusRing) ? _currentFocusDay : null,
+                rangeStart: isRange ? controller.rangeStart : null,
+                rangeEnd: isRange ? controller.rangeEnd : null,
+                eventsOn: singleDayEventsOn,
+                isDayEnabled: _isEnabled,
+                onDayTap: (day) =>
+                    _handleDayTap(day, eventsOn(day), fromKeyboard: false),
+                highlightWeekends: widget.highlightWeekends,
+                weekLayouts: gridEvents.weekLayouts,
+                firstDayOfWeek: widget.firstDayOfWeek,
+                dimPastDays: widget.dimPastDays,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

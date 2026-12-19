@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
 import 'package:markday/src/material.dart';
@@ -22,6 +23,90 @@ Widget calendar(MarkdayController controller, MarkdayFormat format,
 }
 
 void main() {
+  testWidgets('week keyboard navigation keeps the focused cell in the row',
+      (tester) async {
+    final selected = DateTime(2026, 12, 27); // Sunday, last day of the row.
+    final controller = MarkdayController(initialSelectedDay: selected);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: MarkdayCalendar(
+          controller: controller,
+          format: MarkdayFormat.week,
+          autofocus: true,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    Future<void> move(LogicalKeyboardKey key, DateTime expected) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      final cells = tester.widgetList<DayCell>(find.byType(DayCell));
+      expect(cells, hasLength(7));
+      expect(cells.singleWhere((cell) => cell.isFocused).day, expected);
+      expect(controller.selectedDay, selected);
+    }
+
+    await move(LogicalKeyboardKey.arrowRight, DateTime(2026, 12, 28));
+    await move(LogicalKeyboardKey.arrowDown, DateTime(2027, 1, 4));
+    await move(LogicalKeyboardKey.arrowLeft, DateTime(2027, 1, 3));
+    await move(LogicalKeyboardKey.arrowUp, DateTime(2026, 12, 27));
+    await move(LogicalKeyboardKey.pageDown, DateTime(2027, 1, 27));
+    await move(LogicalKeyboardKey.pageUp, selected);
+    controller.showDay(DateTime(2026, 12, 31));
+    await tester.pump();
+    await move(LogicalKeyboardKey.arrowRight, DateTime(2027, 1, 1));
+    await move(LogicalKeyboardKey.arrowLeft, DateTime(2026, 12, 31));
+    await move(LogicalKeyboardKey.pageDown, DateTime(2027, 1, 31));
+    await move(LogicalKeyboardKey.pageDown, DateTime(2027, 2, 28));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    await move(LogicalKeyboardKey.home, today);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(controller.selectedDay, today);
+  });
+
+  testWidgets('Today returns to the current week within the same month',
+      (tester) async {
+    final now = DateTime.now();
+    final selected = DateTime(now.year, now.month, now.day <= 14 ? 25 : 3);
+    final controller = MarkdayController(initialSelectedDay: selected);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(calendar(controller, MarkdayFormat.week));
+    final button = find.byKey(const Key('today_button'));
+    expect(tester.widget<IconButton>(button).onPressed, isNotNull);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(controller.weekStart,
+        DateTime(now.year, now.month, now.day - now.weekday + 1));
+    expect(controller.selectedDay, selected);
+    expect(tester.widget<IconButton>(button).onPressed, isNull);
+  });
+
+  testWidgets('collapse uses the initial selection without a controller',
+      (tester) async {
+    final selected = DateTime(2026, 12, 30, 15);
+    Widget build(MarkdayFormat format) => MaterialApp(
+          home: Scaffold(
+            body: MarkdayCalendar(
+              initialSelectedDay: selected,
+              format: format,
+              onDaySelected: (_, __) => fail('Collapse must not select a day'),
+            ),
+          ),
+        );
+    await tester.pumpWidget(build(MarkdayFormat.month));
+    await tester.pumpWidget(build(MarkdayFormat.week));
+    await tester.pumpAndSettle();
+    final cells = tester.widgetList<DayCell>(find.byType(DayCell));
+    expect(cells, hasLength(7));
+    expect(cells.first.day, DateTime(2026, 12, 28));
+    expect(cells.singleWhere((cell) => cell.isSelected).day,
+        DateTime(2026, 12, 30));
+  });
+
   testWidgets('collapsing and expanding animate and keep the selected day',
       (tester) async {
     final selected = DateTime(2026, 12, 30);
