@@ -39,13 +39,13 @@ void main() {
         'blends translucent foreground onto background when measuring contrast',
         () {
       const white = Color(0xFFFFFFFF);
-      final quarterIndigo = const Color(0xFF3F51B5).withValues(alpha: 0.25);
-      final sixtyIndigo = const Color(0xFF3F51B5).withValues(alpha: 0.60);
+      final quarterIndigo = const Color(0xFF3F51B5).withOpacity(0.25);
+      final sixtyIndigo = const Color(0xFF3F51B5).withOpacity(0.60);
 
       // 25% indigo on white is ~1.5:1 (not opaque 7.6:1).
       expect(colorContrastRatio(quarterIndigo, white), closeTo(1.46, 0.1));
       final adjustedQuarter = ensureVisibleColor(quarterIndigo, white);
-      expect(adjustedQuarter.a, closeTo(0.25, 0.01));
+      expect(adjustedQuarter.opacity, closeTo(0.25, 0.01));
       expect(
         colorContrastRatio(adjustedQuarter, white),
         greaterThan(colorContrastRatio(quarterIndigo, white)),
@@ -54,7 +54,7 @@ void main() {
       // 60% indigo on white starts below 3:1 and gets darkened until >= 3:1.
       expect(colorContrastRatio(sixtyIndigo, white), lessThan(3.0));
       final adjusted = ensureVisibleColor(sixtyIndigo, white);
-      expect(adjusted.a, closeTo(0.60, 0.01));
+      expect(adjusted.opacity, closeTo(0.60, 0.01));
       expect(colorContrastRatio(adjusted, white), greaterThanOrEqualTo(3.0));
     });
 

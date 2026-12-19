@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:math';
 
 import 'material.dart';
@@ -7,7 +8,7 @@ import 'material.dart';
 /// If [foreground] is translucent, it is composited over [background] first via
 /// [Color.alphaBlend] so the measured ratio reflects its rendered appearance.
 double colorContrastRatio(Color foreground, Color background) {
-  final effectiveForeground = foreground.a < 1.0
+  final effectiveForeground = foreground.opacity < 1.0
       ? Color.alphaBlend(foreground, background)
       : foreground;
   final l1 = effectiveForeground.computeLuminance();
