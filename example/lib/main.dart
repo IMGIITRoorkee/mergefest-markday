@@ -387,19 +387,7 @@ class _ExamplePageState extends State<ExamplePage> {
         .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
     final linkEvent = day == null || event.recurrence == null
         ? event
-        : MarkdayEvent(
-            title: event.title,
-            date: (event.date.isUtc ? DateTime.utc : DateTime.new)(
-              day.year,
-              day.month,
-              day.day,
-              event.date.hour,
-              event.date.minute,
-              event.date.second,
-            ),
-            color: event.color,
-            description: event.description,
-          );
+        : _occurrenceOn(event, day);
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
@@ -427,6 +415,26 @@ class _ExamplePageState extends State<ExamplePage> {
           ),
         ],
       ),
+    );
+  }
+
+  /// [event] as it happens on [day], with the same time and length.
+  MarkdayEvent _occurrenceOn(MarkdayEvent event, DateTime day) {
+    final start = (event.date.isUtc ? DateTime.utc : DateTime.new)(
+      day.year,
+      day.month,
+      day.day,
+      event.date.hour,
+      event.date.minute,
+      event.date.second,
+    );
+    final end = event.end;
+    return MarkdayEvent(
+      title: event.title,
+      date: start,
+      end: end == null ? null : start.add(end.difference(event.date)),
+      color: event.color,
+      description: event.description,
     );
   }
 }

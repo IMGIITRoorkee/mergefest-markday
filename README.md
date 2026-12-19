@@ -75,7 +75,7 @@ Export events as an RFC 5545 `.ics` string:
 final ics = eventsToIcs(events);
 ```
 
-Or build an "Add to Google Calendar" / "Add to Outlook" link for a single event (defaults to 1 hour via `defaultEventDuration`):
+Or build an "Add to Google Calendar" / "Add to Outlook" link for a single event. It ends at the event's `end`, or after `duration` if you pass one, or after 1 hour (`defaultEventDuration`) when it has neither:
 
 ```dart
 final googleUri = googleCalendarLink(event);
