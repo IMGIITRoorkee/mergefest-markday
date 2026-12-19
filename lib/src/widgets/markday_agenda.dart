@@ -66,6 +66,7 @@ class MarkdayAgenda extends StatefulWidget {
 
   /// Shown instead of a time on all-day events.
   final String allDayLabel;
+
   /// Links the agenda to a [MarkdayCalendar] that uses the same controller.
   ///
   /// The agenda never selects a day, so it never calls
@@ -301,6 +302,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> {
     return MarkdayDayEvents(
       day: day,
       events: grouped[day]!,
+      allDayLabel: widget.allDayLabel,
       eventBuilder: eventBuilder == null
           ? null
           : (context, event) => eventBuilder(context, event, day),
@@ -342,13 +344,6 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> {
         padding: EdgeInsets.only(bottom: index < days.length - 1 ? _gap : 0),
         child: _DayRow(
           day: day,
-          events: grouped[day]!,
-          allDayLabel: allDayLabel,
-          eventBuilder: eventBuilder == null
-              ? null
-              : (context, event) => eventBuilder!(context, event, day),
-        );
-      },
           rows: _rows,
           child: _dayEvents(day, grouped),
         ),

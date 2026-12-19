@@ -1,3 +1,4 @@
+import 'date_utils.dart';
 import 'markday_event.dart';
 
 /// How long an event lasts in calendar links when it has no [MarkdayEvent.end].
@@ -23,7 +24,7 @@ Uri googleCalendarLink(
     'action': 'TEMPLATE',
     'text': event.title,
     'dates': event.isAllDay
-        ? '${_formatDate(event.date)}/${_formatDate(_dayAfter(event.date))}'
+        ? '${_formatDate(event.date)}/${_formatDate(_allDayEnd(event))}'
         : '${_formatGoogleUtc(start)}/${_formatGoogleUtc(end)}',
     if (description != null && description.isNotEmpty) 'details': description,
   });
@@ -52,7 +53,7 @@ Uri outlookCalendarLink(
     'startdt':
         event.isAllDay ? _formatDate(event.date, '-') : _formatIsoUtc(start),
     'enddt': event.isAllDay
-        ? _formatDate(_dayAfter(event.date), '-')
+        ? _formatDate(_allDayEnd(event), '-')
         : _formatIsoUtc(end),
     if (event.isAllDay) 'allday': 'true',
     if (description != null && description.isNotEmpty) 'body': description,
@@ -81,8 +82,8 @@ Uri _buildHttpsUri(
   return Uri(scheme: 'https', host: host, path: path, query: query);
 }
 
-DateTime _dayAfter(DateTime date) =>
-    DateTime.utc(date.year, date.month, date.day + 1);
+DateTime _allDayEnd(MarkdayEvent event) =>
+    dayAfterLastCovered(event.date, event.end);
 
 String _formatDate(DateTime date, [String separator = '']) => [
       _fourDigits(date.year),

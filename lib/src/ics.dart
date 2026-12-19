@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'date_utils.dart';
 import 'markday_event.dart';
 
 /// Serializes [events] into an RFC 5545 compliant iCalendar (`.ics`) string.
@@ -27,17 +28,16 @@ String eventsToIcs(
     lines.add(_foldLine('UID:${_buildUid(event)}'));
     lines.add('DTSTAMP:${_formatUtc(stamp)}');
     if (event.isAllDay) {
-      // DTEND is the day after, as the end is not included.
-      final date = event.date;
-      final next = DateTime.utc(date.year, date.month, date.day + 1);
-      lines.add('DTSTART;VALUE=DATE:${_formatDate(date)}');
+      // DTEND is the day after the last day, as the end is not included.
+      final next = dayAfterLastCovered(event.date, event.end);
+      lines.add('DTSTART;VALUE=DATE:${_formatDate(event.date)}');
       lines.add('DTEND;VALUE=DATE:${_formatDate(next)}');
     } else {
       lines.add('DTSTART:${_formatUtc(startUtc)}');
-    lines.add('DTSTART:${_formatUtc(startUtc)}');
-    final end = event.end;
-    if (end != null && end.isAfter(event.date)) {
-      lines.add('DTEND:${_formatUtc(end)}');
+      final end = event.end;
+      if (end != null && end.isAfter(event.date)) {
+        lines.add('DTEND:${_formatUtc(end)}');
+      }
     }
     lines.add(_foldLine('SUMMARY:${_escapeText(event.title)}'));
 

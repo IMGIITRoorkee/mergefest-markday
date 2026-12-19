@@ -412,20 +412,6 @@ class _ExamplePageState extends State<ExamplePage> {
             .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
     final linkEvent = day == null || event.recurrence == null
         ? event
-        : MarkdayEvent(
-            title: event.title,
-            date: (event.date.isUtc ? DateTime.utc : DateTime.new)(
-              day.year,
-              day.month,
-              day.day,
-              event.date.hour,
-              event.date.minute,
-              event.date.second,
-            ),
-            color: event.color,
-            description: event.description,
-            isAllDay: event.isAllDay,
-          );
         : _occurrenceOn(event, day);
 
     return ListTile(
@@ -474,6 +460,7 @@ class _ExamplePageState extends State<ExamplePage> {
       end: end == null ? null : start.add(end.difference(event.date)),
       color: event.color,
       description: event.description,
+      isAllDay: event.isAllDay,
     );
   }
 }

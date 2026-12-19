@@ -36,7 +36,7 @@ class MarkdayEvent {
 
   /// Whether the event belongs to a date rather than a moment.
   ///
-  /// Only the year, month and day of [date] are used, exactly as given, with
-  /// no time zone conversion, even if [date] is in UTC.
+  /// Only the year, month and day of [date] and [end] are used, exactly as
+  /// given, with no time zone conversion, even if they are in UTC.
   final bool isAllDay;
 }

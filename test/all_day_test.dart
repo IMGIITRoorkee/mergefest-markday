@@ -77,4 +77,82 @@ void main() {
     expect(outlook['enddt'], '2026-12-16');
     expect(outlook['allday'], 'true');
   });
+
+  group('an all-day event with an end', () {
+    // 24 to 26 December, in each of the ways the end can be written.
+    final ends = {
+      'in the evening of the last day': DateTime(2026, 12, 26, 18),
+      'at midnight after the last day': DateTime(2026, 12, 27),
+      'in UTC, late in the day': DateTime.utc(2026, 12, 26, 20),
+    };
+
+    for (final entry in ends.entries) {
+      final trip = MarkdayEvent(
+        title: 'Winter break',
+        date: DateTime(2026, 12, 24),
+        end: entry.value,
+        isAllDay: true,
+      );
+
+      test('exports every day when the end is ${entry.key}', () {
+        final ics = eventsToIcs([trip]);
+
+        expect(ics, contains('DTSTART;VALUE=DATE:20261224\r\n'));
+        expect(ics, contains('DTEND;VALUE=DATE:20261227\r\n'));
+      });
+
+      test('links every day when the end is ${entry.key}', () {
+        expect(
+          googleCalendarLink(trip).queryParameters['dates'],
+          '20261224/20261227',
+        );
+        final outlook = outlookCalendarLink(trip).queryParameters;
+        expect(outlook['startdt'], '2026-12-24');
+        expect(outlook['enddt'], '2026-12-27');
+      });
+    }
+
+    test('is one day when the end is not after the start', () {
+      for (final end in [DateTime(2026, 12, 24), DateTime(2026, 12, 20)]) {
+        final one = MarkdayEvent(
+          title: 'Holiday',
+          date: DateTime(2026, 12, 24),
+          end: end,
+          isAllDay: true,
+        );
+
+        expect(eventsToIcs([one]), contains('DTEND;VALUE=DATE:20261225\r\n'));
+        expect(
+          googleCalendarLink(one).queryParameters['dates'],
+          '20261224/20261225',
+        );
+      }
+    });
+
+    test('exports the same days as the calendar shows', () {
+      final trip = MarkdayEvent(
+        title: 'Winter break',
+        date: DateTime.utc(2026, 12, 24, 20),
+        end: DateTime.utc(2026, 12, 26, 20),
+        isAllDay: true,
+      );
+
+      final shown = [
+        for (var day = 23; day <= 27; day++)
+          eventCoversDay(trip, DateTime(2026, 12, day)),
+      ];
+
+      expect(shown, [false, true, true, true, false]);
+      expect(eventsToIcs([trip]), contains('DTEND;VALUE=DATE:20261227\r\n'));
+    });
+  });
+
+  test('keeps the same UID for an all-day event in any time zone', () {
+    String uid(DateTime date) => eventsToIcs(
+          [MarkdayEvent(title: 'Holiday', date: date, isAllDay: true)],
+          now: DateTime.utc(2026, 12, 1),
+        ).split('\r\n').firstWhere((line) => line.startsWith('UID:'));
+
+    expect(uid(DateTime.utc(2026, 12, 15, 20)), uid(DateTime(2026, 12, 15)));
+  });
 }
