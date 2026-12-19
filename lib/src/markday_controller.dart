@@ -5,31 +5,98 @@ import 'date_utils.dart';
 import 'event_loading.dart';
 import 'markday_event.dart';
 
-/// Controls the visible month and the selection of a [MarkdayCalendar] (one
-/// selected day, or a range of days when the calendar's `selectionMode` is
-/// `MarkdaySelectionMode.range`), and holds the events its `eventLoader` has
-/// loaded.
+/// Controls the visible month or week and the selected day or range of a
+/// [MarkdayCalendar]. Holds the events its `eventLoader` has loaded.
 class MarkdayController extends ChangeNotifier {
   MarkdayController({DateTime? initialMonth, DateTime? initialSelectedDay})
-      : _month = firstOfMonth(
+      : _focus = firstOfMonth(
           initialMonth ?? initialSelectedDay ?? DateTime.now(),
         ),
         _selectedDay =
             initialSelectedDay != null ? dateOnly(initialSelectedDay) : null;
 
-  DateTime _month;
+  DateTime _focus;
+  int? _weekStartsOn;
   DateTime? _selectedDay;
   DateTime? _rangeStart;
   DateTime? _rangeEnd;
   DateTime? _firstMonth;
   DateTime? _lastMonth;
+  bool _notificationScheduled = false;
   bool _disposed = false;
   MarkdayEventLoader? _eventLoader;
   int _firstDayOfWeek = DateTime.monday;
   final _loads = MonthEventLoads();
 
-  DateTime get month => _month;
+  /// The month that will open when the calendar expands.
+  DateTime get month => firstOfMonth(_focus);
   DateTime? get selectedDay => _selectedDay;
+
+  /// The date that anchors the visible week, or null in month format.
+  DateTime? get weekFocus => _weekStartsOn == null ? null : _focus;
+
+  /// First day of the visible week, or null in month format.
+  DateTime? get weekStart {
+    final first = _weekStartsOn;
+    if (first == null) return null;
+    final offset = (_focus.weekday - first) % 7;
+    return DateTime(_focus.year, _focus.month, _focus.day - offset);
+  }
+
+  DateTime _collapseDay(DateTime month) {
+    final selected = _selectedDay;
+    if (selected != null && firstOfMonth(selected) == month) return selected;
+    final today = dateOnly(DateTime.now());
+    return firstOfMonth(today) == month ? today : month;
+  }
+
+  /// Called by the calendar with its first weekday, or null for a full month.
+  void setWeekFormat(int? firstDayOfWeek) {
+    if (firstDayOfWeek == _weekStartsOn) return;
+    if (firstDayOfWeek == null) {
+      _focus = month;
+    } else if (_weekStartsOn == null) {
+      _focus = _collapseDay(month);
+    }
+    _weekStartsOn = firstDayOfWeek;
+    _notifyAfterFrame();
+  }
+
+  /// The focus after moving [offset] weeks, or null outside the limits.
+  DateTime? weekTarget(int offset) {
+    final start = weekStart;
+    if (start == null) return null;
+    if (offset == 0) return _focus;
+    final edge = DateTime(
+        start.year, start.month, start.day + offset * 7 + (offset < 0 ? 6 : 0));
+    if (!canShowMonth(edge)) return null;
+    final target = DateTime(_focus.year, _focus.month, _focus.day + offset * 7);
+    return canShowMonth(target) ? target : edge;
+  }
+
+  bool get canShowNextWeek => weekTarget(1) != null;
+  bool get canShowPreviousWeek => weekTarget(-1) != null;
+
+  void nextWeek() => _moveWeek(1);
+
+  void previousWeek() => _moveWeek(-1);
+
+  void _moveWeek(int offset) {
+    final target = weekTarget(offset);
+    if (target != null) showDay(target);
+  }
+
+  /// Shows the week or month containing [day] without changing the selection.
+  /// Dates outside the calendar's month limits are ignored.
+  void showDay(DateTime day) {
+    if (!canShowMonth(day)) return;
+    final target = _weekStartsOn == null ? firstOfMonth(day) : dateOnly(day);
+    if (_focus == target) return;
+    final changedMonth = month != firstOfMonth(target);
+    _focus = target;
+    if (changedMonth) _load();
+    notifyListeners();
+  }
 
   /// The first day of the selected range, or null when no range is picked.
   DateTime? get rangeStart => _rangeStart;
@@ -44,7 +111,7 @@ class MarkdayController extends ChangeNotifier {
   ///
   /// This controller notifies its listeners when they arrive, so an app can
   /// show them in its own list with a [ListenableBuilder].
-  List<MarkdayEvent> get loadedEvents => loadedEventsFor(_month);
+  List<MarkdayEvent> get loadedEvents => _loads.eventsFor(month);
 
   /// Like [loadedEvents], for the month that [month] is in. Doesn't start a
   /// load, so it is empty for a month that hasn't been shown yet.
@@ -52,10 +119,10 @@ class MarkdayController extends ChangeNotifier {
       _loads.eventsFor(firstOfMonth(month));
 
   /// Whether the events for [month] are on their way.
-  bool get isLoadingEvents => _loads.isLoading(_month);
+  bool get isLoadingEvents => _loads.isLoading(month);
 
   /// What the `eventLoader` threw for [month], or null if it didn't fail.
-  Object? get eventsError => _loads.errorFor(_month);
+  Object? get eventsError => _loads.errorFor(month);
 
   /// Sets the function that loads events for the month on screen.
   ///
@@ -65,8 +132,8 @@ class MarkdayController extends ChangeNotifier {
   /// a load starting after the current frame, because the calendar may be
   /// building right now.
   ///
-  /// [firstDayOfWeek] is the calendar's, so the loader is asked for exactly
-  /// the days the grid shows. Changing it forgets the loaded months, as their
+  /// [firstDayOfWeek] matches the calendar so the loader covers the full
+  /// month grid in either format. Changing it forgets the loaded months, as their
   /// grids now cover other days.
   void setEventLoader(
     MarkdayEventLoader? loader, {
@@ -83,7 +150,7 @@ class MarkdayController extends ChangeNotifier {
     }
     // The calendar calls this on every rebuild, so a month that failed is
     // left for the retry button rather than tried again here.
-    if (_loads.has(_month)) return;
+    if (_loads.has(month)) return;
     if (_load()) _notifyAfterFrame();
   }
 
@@ -101,7 +168,7 @@ class MarkdayController extends ChangeNotifier {
   /// Loads [month] again if its load failed, keeping the other months. The
   /// calendar's retry button calls this.
   void retryEvents() {
-    if (_eventLoader == null || _loads.errorFor(_month) == null) return;
+    if (_eventLoader == null || eventsError == null) return;
     _load();
     notifyListeners();
   }
@@ -110,10 +177,10 @@ class MarkdayController extends ChangeNotifier {
   /// whose load failed is tried again. Returns whether it started.
   bool _load() {
     final loader = _eventLoader;
-    final month = _month;
-    if (loader == null || !_loads.needsLoad(month)) return false;
-    final days = monthGridDays(month, firstDayOfWeek: _firstDayOfWeek);
-    final request = _loads.start(month);
+    final requestedMonth = month;
+    if (loader == null || !_loads.needsLoad(requestedMonth)) return false;
+    final days = monthGridDays(requestedMonth, firstDayOfWeek: _firstDayOfWeek);
+    final request = _loads.start(requestedMonth);
     Future<List<MarkdayEvent>> answer;
     try {
       answer = loader(days.first, days.last);
@@ -124,12 +191,12 @@ class MarkdayController extends ChangeNotifier {
     // late never shows up as the events of the month on screen now.
     answer.then(
       (events) {
-        if (!_disposed && _loads.finish(month, request, events)) {
+        if (!_disposed && _loads.finish(requestedMonth, request, events)) {
           notifyListeners();
         }
       },
       onError: (Object error) {
-        if (!_disposed && _loads.fail(month, request, error)) {
+        if (!_disposed && _loads.fail(requestedMonth, request, error)) {
           notifyListeners();
         }
       },
@@ -138,7 +205,10 @@ class MarkdayController extends ChangeNotifier {
   }
 
   void _notifyAfterFrame() {
+    if (_notificationScheduled) return;
+    _notificationScheduled = true;
     SchedulerBinding.instance.addPostFrameCallback((_) {
+      _notificationScheduled = false;
       if (!_disposed) notifyListeners();
     });
   }
@@ -159,9 +229,9 @@ class MarkdayController extends ChangeNotifier {
   void setMonthLimits(DateTime? first, DateTime? last) {
     _firstMonth = first == null ? null : firstOfMonth(first);
     _lastMonth = last == null ? null : firstOfMonth(last);
-    final clamped = _clampMonth(_month);
-    if (clamped == _month) return;
-    _month = clamped;
+    final clamped = _clampMonth(month);
+    if (clamped == month) return;
+    _focus = _weekStartsOn == null ? clamped : _collapseDay(clamped);
     _load();
     _notifyAfterFrame();
   }
@@ -175,18 +245,21 @@ class MarkdayController extends ChangeNotifier {
     return month;
   }
 
-  /// Shows [month], or the nearest month inside the calendar's limits.
-  void showMonth(DateTime month) {
-    final target = _clampMonth(firstOfMonth(month));
-    if (_month == target) return;
-    _month = target;
-    _load();
-    notifyListeners();
+  /// Shows the month of [date], or the nearest month inside the limits.
+  /// In week format this shows the week containing the first of that month.
+  void showMonth(DateTime date) {
+    showDay(_clampMonth(firstOfMonth(date)));
   }
 
-  void nextMonth() => showMonth(addMonths(_month, 1));
+  void nextMonth() {
+    final next = addMonths(month, 1);
+    if (canShowMonth(next)) showMonth(next);
+  }
 
-  void previousMonth() => showMonth(addMonths(_month, -1));
+  void previousMonth() {
+    final previous = addMonths(month, -1);
+    if (canShowMonth(previous)) showMonth(previous);
+  }
 
   /// Selects [day] and switches to its month without calling
   /// [MarkdayCalendar.onDaySelected]. Clears any selected range.
@@ -200,8 +273,9 @@ class MarkdayController extends ChangeNotifier {
     final targetDay = dateOnly(day);
     final targetMonth = firstOfMonth(targetDay);
     if (!canShowMonth(targetMonth)) return;
+    final focus = _weekStartsOn == null ? targetMonth : targetDay;
     if (isSameDay(_selectedDay, targetDay) &&
-        _month == targetMonth &&
+        _focus == focus &&
         _rangeStart == null) {
       return;
     }
@@ -209,7 +283,7 @@ class MarkdayController extends ChangeNotifier {
     _selectedDay = targetDay;
     _rangeStart = null;
     _rangeEnd = null;
-    _month = targetMonth;
+    _focus = focus;
     _load();
     notifyListeners();
   }

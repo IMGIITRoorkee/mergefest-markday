@@ -52,6 +52,44 @@ final loadingBar = find.byType(LinearProgressIndicator);
 final errorMessage = find.text("Couldn't load this month's events");
 
 void main() {
+  testWidgets('week navigation loads and reuses the focused month across years',
+      (tester) async {
+    final server = FakeServer();
+    final controller =
+        MarkdayController(initialSelectedDay: DateTime(2026, 12, 30));
+    addTearDown(controller.dispose);
+    Widget calendar(MarkdayFormat format) => wrap(MarkdayCalendar(
+          controller: controller,
+          format: format,
+          eventLoader: server.load,
+        ));
+
+    await tester.pumpWidget(calendar(MarkdayFormat.week));
+    final december = server.forGrid(decemberGrid);
+    expect(december.lastDay, DateTime(2027, 1, 3));
+    final interview = event('Interview', DateTime(2027, 1, 2));
+    december.answer.complete([interview]);
+    await tester.pumpAndSettle();
+    expect(dots, findsOneWidget);
+
+    controller.nextWeek();
+    await tester.pump();
+    expect(loadingBar, findsOneWidget);
+    final exam = event('Exam', DateTime(2027, 1, 6));
+    server.forGrid(januaryGrid).answer.complete([interview, exam]);
+    await tester.pumpAndSettle();
+    expect(dots, findsOneWidget);
+    expect(controller.loadedEvents, contains(exam));
+
+    controller.previousWeek();
+    await tester.pumpAndSettle();
+    expect(controller.loadedEvents, [interview]);
+    expect(dots, findsOneWidget);
+    await tester.pumpWidget(calendar(MarkdayFormat.month));
+    await tester.pumpAndSettle();
+    expect(server.requests, hasLength(2));
+  });
+
   testWidgets('asks for the days the grid shows when weeks start on Sunday',
       (tester) async {
     final server = FakeServer();

@@ -50,6 +50,8 @@ class ExamplePage extends StatefulWidget {
   State<ExamplePage> createState() => _ExamplePageState();
 }
 
+enum _CalendarView { month, week, hourly }
+
 class _ExamplePageState extends State<ExamplePage> {
   final _sampleEvents = sampleEvents(DateTime.now());
   var _addedEvents = <MarkdayEvent>[];
@@ -58,7 +60,7 @@ class _ExamplePageState extends State<ExamplePage> {
 
   bool _disableSundays = false;
   bool _showEvents = true;
-  bool _showWeek = false;
+  _CalendarView _view = _CalendarView.month;
   bool _pickRange = false;
 
   /// The sample events, or none when they're hidden in the settings drawer.
@@ -220,19 +222,26 @@ class _ExamplePageState extends State<ExamplePage> {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 16),
-                  child: SegmentedButton(
+                  child: SegmentedButton<_CalendarView>(
+                    showSelectedIcon: false,
                     segments: const [
-                      ButtonSegment(value: false, label: Text('Month')),
-                      ButtonSegment(value: true, label: Text('Week')),
+                      ButtonSegment(
+                          value: _CalendarView.month, label: Text('Month')),
+                      ButtonSegment(
+                          value: _CalendarView.week, label: Text('Week')),
+                      ButtonSegment(
+                          value: _CalendarView.hourly, label: Text('Hourly')),
                     ],
-                    selected: {_showWeek},
+                    selected: {_view},
                     onSelectionChanged: (selected) =>
-                        setState(() => _showWeek = selected.single),
+                        setState(() => _view = selected.single),
                   ),
                 ),
-                // The week view scrolls by itself, so it's not in the list
-                // that the month is in.
-                Expanded(child: _showWeek ? _buildWeek() : _buildMonth()),
+                // The hourly schedule has its own scroll view.
+                Expanded(
+                    child: _view == _CalendarView.hourly
+                        ? _buildWeek()
+                        : _buildCalendar()),
               ],
             ),
             Align(
@@ -299,7 +308,7 @@ class _ExamplePageState extends State<ExamplePage> {
     );
   }
 
-  Widget _buildMonth() {
+  Widget _buildCalendar() {
     final selectedDay = _controller.selectedDay;
     final hasSelection = selectedDay != null || _controller.rangeStart != null;
 
@@ -326,6 +335,9 @@ class _ExamplePageState extends State<ExamplePage> {
             ),
             const SizedBox(height: 12),
             MarkdayCalendar(
+              format: _view == _CalendarView.week
+                  ? MarkdayFormat.week
+                  : MarkdayFormat.month,
               autofocus: true,
               events: _visibleEvents,
               controller: _controller,

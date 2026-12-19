@@ -147,7 +147,43 @@ controller.showMonth(DateTime(2027, 1));
 controller.selectDay(DateTime(2027, 1, 15));
 ```
 
-If your events come from a server, give an `eventLoader` instead of loading them all first. It's called with the first and last day of the grid each time the user moves to a month it hasn't loaded:
+### Show one week
+
+The calendar defaults to `MarkdayFormat.month`. Change `format` when you rebuild
+to animate between a full month and one row without losing the selection.
+
+```dart
+MarkdayCalendar(
+  controller: controller,
+  events: events,
+  format: showWeek ? MarkdayFormat.week : MarkdayFormat.month,
+)
+```
+
+- Collapsing focuses the selected day if it belongs to the displayed month,
+  including a day set with `initialSelectedDay`. Otherwise it focuses today
+  if it's in that month, then the 1st as a fallback.
+- `controller.weekStart` follows `firstDayOfWeek` and is null in month format.
+  A swipe, the header arrows, `nextWeek()` and `previousWeek()` move by a week.
+  A week is reachable if any day is within the month limits.
+- The keyboard arrows move by one day or seven days. Page Up and Page Down
+  move by one month. The row follows the focus without changing the selection.
+  Home and the Today button return to today's week.
+- `controller.showDay(day)` brings a date into view without selecting it.
+  `controller.weekFocus` is the date that anchors the row in week format.
+- `selectDay()` focuses the chosen date. `month` is the first of the focused
+  month. `showMonth()`, `nextMonth()` and `previousMonth()` show the week
+  containing the 1st of the target month.
+- A week spanning two months shows both month names and years. Expanding
+  opens the focused month. For example, collapse on 30 December 2026 and
+  expand to return to December, or tap 2 January first to open January 2027.
+
+### Load events by month
+
+If your events come from a server, give an `eventLoader` instead of loading them all first.
+It receives the first and last day of the focused month's full grid, including
+days from adjacent months. Week format uses the same cache, so moving between
+weeks in that month or expanding the calendar needs no extra request.
 
 ```dart
 MarkdayCalendar(
