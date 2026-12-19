@@ -50,11 +50,13 @@ class ExamplePage extends StatefulWidget {
   State<ExamplePage> createState() => _ExamplePageState();
 }
 
-class _ExamplePageState extends State<ExamplePage> {
+class _ExamplePageState extends State<ExamplePage>
+    with SingleTickerProviderStateMixin {
   final _sampleEvents = sampleEvents(DateTime.now());
   var _addedEvents = <MarkdayEvent>[];
   MarkdayEvent? _lastAdded;
   late final MarkdayController _controller;
+  late final TabController _tabController;
 
   bool _disableSundays = false;
   bool _showEvents = true;
@@ -71,10 +73,12 @@ class _ExamplePageState extends State<ExamplePage> {
     // Start with today selected, so its events show on the first frame.
     _controller = MarkdayController(initialSelectedDay: DateTime.now())
       ..addListener(_onControllerChanged);
+    _tabController = TabController(length: 4, vsync: this);
   }
 
   @override
   void dispose() {
+    _tabController.dispose();
     _controller
       ..removeListener(_onControllerChanged)
       ..dispose();
@@ -144,118 +148,133 @@ class _ExamplePageState extends State<ExamplePage> {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        floatingActionButton: FloatingActionButton(
-          onPressed: _addEvent,
-          tooltip: 'Add event',
-          child: const Icon(Icons.add),
-        ),
-        appBar: AppBar(
-          title: const Text('markday example'),
-          actions: [
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: FilledButton.tonalIcon(
-                onPressed: _exportIcs,
-                icon: const Icon(Icons.download),
-                label: const Text('Export .ics'),
-              ),
+    return Scaffold(
+      floatingActionButton: FloatingActionButton(
+        onPressed: _addEvent,
+        tooltip: 'Add event',
+        child: const Icon(Icons.add),
+      ),
+      appBar: AppBar(
+        title: const Text('markday example'),
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: FilledButton.tonalIcon(
+              onPressed: _exportIcs,
+              icon: const Icon(Icons.download),
+              label: const Text('Export .ics'),
             ),
-            Builder(
-              builder: (context) => IconButton(
-                icon: const Icon(Icons.settings),
-                tooltip: 'Settings',
-                onPressed: () => Scaffold.of(context).openEndDrawer(),
-              ),
+          ),
+          Builder(
+            builder: (context) => IconButton(
+              icon: const Icon(Icons.settings),
+              tooltip: 'Settings',
+              onPressed: () => Scaffold.of(context).openEndDrawer(),
             ),
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: const [
+            Tab(text: 'Calendar'),
+            Tab(text: 'Year'),
+            Tab(text: 'Agenda'),
+            Tab(text: 'From a server'),
           ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Calendar'),
-              Tab(text: 'Agenda'),
-              Tab(text: 'From a server'),
+        ),
+      ),
+      endDrawer: Drawer(
+        child: SafeArea(
+          child: ListView(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text(
+                  'Settings',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              SwitchListTile(
+                title: const Text('Show sample events'),
+                value: _showEvents,
+                onChanged: (value) => setState(() => _showEvents = value),
+              ),
+              SwitchListTile(
+                title: const Text('Disable Sundays'),
+                value: _disableSundays,
+                onChanged: (value) => setState(() {
+                  _disableSundays = value;
+                }),
+              ),
+              SwitchListTile(
+                title: const Text('Pick a range'),
+                value: _pickRange,
+                onChanged: (value) => setState(() {
+                  _pickRange = value;
+                  _controller.clearSelection();
+                }),
+              ),
             ],
           ),
         ),
-        endDrawer: Drawer(
-          child: SafeArea(
-            child: ListView(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text(
-                    'Settings',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: SegmentedButton(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Month')),
+                    ButtonSegment(value: true, label: Text('Week')),
+                  ],
+                  selected: {_showWeek},
+                  onSelectionChanged: (selected) =>
+                      setState(() => _showWeek = selected.single),
                 ),
-                SwitchListTile(
-                  title: const Text('Show sample events'),
-                  value: _showEvents,
-                  onChanged: (value) => setState(() => _showEvents = value),
-                ),
-                SwitchListTile(
-                  title: const Text('Disable Sundays'),
-                  value: _disableSundays,
-                  onChanged: (value) => setState(() {
-                    _disableSundays = value;
-                  }),
-                ),
-                SwitchListTile(
-                  title: const Text('Pick a range'),
-                  value: _pickRange,
-                  onChanged: (value) => setState(() {
-                    _pickRange = value;
-                    _controller.clearSelection();
-                  }),
-                ),
-              ],
+              ),
+              // The week view scrolls by itself, so it's not in the list
+              // that the month is in.
+              Expanded(child: _showWeek ? _buildWeek() : _buildMonth()),
+            ],
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1040),
+              child: MarkdayYear(
+                events: _visibleEvents,
+                padding: const EdgeInsets.all(16),
+                onMonthSelected: (month) {
+                  setState(() => _showWeek = false);
+                  _controller.showMonth(month);
+                  _tabController.animateTo(0);
+                },
+              ),
             ),
           ),
-        ),
-        body: TabBarView(
-          children: [
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: SegmentedButton(
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('Month')),
-                      ButtonSegment(value: true, label: Text('Week')),
-                    ],
-                    selected: {_showWeek},
-                    onSelectionChanged: (selected) =>
-                        setState(() => _showWeek = selected.single),
-                  ),
-                ),
-                // The week view scrolls by itself, so it's not in the list
-                // that the month is in.
-                Expanded(child: _showWeek ? _buildWeek() : _buildMonth()),
-              ],
-            ),
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: MarkdayAgenda(
-                  events: _visibleEvents,
-                  padding: const EdgeInsets.all(16),
-                  eventBuilder: (context, event, day) =>
-                      _buildEventTile(context, event, day: day),
-                ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: MarkdayAgenda(
+                events: _visibleEvents,
+                padding: const EdgeInsets.all(16),
+                eventBuilder: (context, event, day) =>
+                    _buildEventTile(context, event, day: day),
               ),
             ),
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: const ServerDemoPage(),
-              ),
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: const ServerDemoPage(),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
