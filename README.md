@@ -121,6 +121,46 @@ controller.showMonth(DateTime(2027, 1));
 controller.selectDay(DateTime(2027, 1, 15));
 ```
 
+If your events come from a server, give an `eventLoader` instead of loading them all first. It's called with the first and last day of the grid each time the user moves to a month it hasn't loaded:
+
+```dart
+MarkdayCalendar(
+  controller: controller,
+  eventLoader: (firstDay, lastDay) => api.getEvents(firstDay, lastDay),
+)
+```
+
+- A thin bar shows under the header while a month loads, and the calendar can still be used.
+- An answer always fills the month it was asked for, even if it comes late or out of order.
+- An event sent more than once, or also in `events`, shows once. `events` and loaded events are shown together.
+- Loaded months are remembered while the calendar is shown. Call `controller.reloadEvents()` to load them again.
+- If a load fails, a message with a retry button shows, and the month is tried again when the user comes back to it. Use `loadErrorBuilder` to show your own.
+- `controller.loadedEvents`, `controller.isLoadingEvents` and `controller.eventsError` describe the month on screen, and the controller notifies its listeners when they change, so you can show the loaded events in your own list.
+
+To let the user pick a range of days instead of one day, turn on range mode:
+
+```dart
+MarkdayCalendar(
+  events: events,
+  selectionMode: MarkdaySelectionMode.range,
+  onRangeSelected: (start, end) {
+    // end is null until the user picks the last day
+  },
+)
+```
+
+How taps work in range mode:
+
+- The first tap sets the start, and `onRangeSelected` gets a null `end`.
+- The second tap sets the end. If it's before the start, they swap, so `start` is always the earlier day. Tapping the start again picks just that one day (`start == end`).
+- A third tap starts a new range.
+- Days turned off with `isDayEnabled` can't be the start or end. A disabled day in the middle stays in the range: it looks faded inside the band, and `onRangeSelected` still reports the whole range, so skip those days yourself if you need to. If the start or end becomes disabled, the range is cleared.
+- The range stays while the user moves between months, and a faded day from the month before or after can be tapped as well without changing the month.
+- `onDaySelected` isn't called in range mode.
+- Changing `selectionMode` clears the selection, so a range never stays drawn in single mode.
+
+Read or set the range from code with `controller.rangeStart`, `controller.rangeEnd` and `controller.selectRange(start, end)`.
+
 Requires Flutter 3.24 or newer.
 
 ## Contributing

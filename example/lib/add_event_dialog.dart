@@ -4,18 +4,6 @@ import 'package:markday/markday.dart';
 
 import 'sample_events.dart';
 
-enum EventType {
-  assessment('Online assessment', assessmentColor),
-  test('Test', testColor),
-  interview('Interview', interviewColor),
-  deadline('Deadline', deadlineColor);
-
-  const EventType(this.label, this.color);
-
-  final String label;
-  final Color color;
-}
-
 class AddEventDialog extends StatefulWidget {
   const AddEventDialog({super.key, required this.initialDate});
 
@@ -30,7 +18,7 @@ class _AddEventDialogState extends State<AddEventDialog> {
   final _titleController = TextEditingController();
   late DateTime _date = widget.initialDate;
   TimeOfDay _time = const TimeOfDay(hour: 10, minute: 0);
-  EventType _type = EventType.assessment;
+  SampleEventType _type = SampleEventType.assessment;
 
   @override
   void dispose() {
@@ -102,12 +90,12 @@ class _AddEventDialogState extends State<AddEventDialog> {
                 title: Text(_time.format(context)),
                 onTap: _pickTime,
               ),
-              DropdownButtonFormField<EventType>(
+              DropdownButtonFormField<SampleEventType>(
                 // ignore: deprecated_member_use
                 value: _type,
                 decoration: const InputDecoration(labelText: 'Type'),
                 items: [
-                  for (final type in EventType.values)
+                  for (final type in SampleEventType.values)
                     DropdownMenuItem(value: type, child: Text(type.label)),
                 ],
                 onChanged: (value) => _type = value ?? _type,
