@@ -5,10 +5,12 @@ import 'package:markday/markday.dart';
 import 'sample_events.dart';
 
 String _typeOf(MarkdayEvent event) {
-  if (event.color == assessmentColor) return 'Online assessment';
-  if (event.color == testColor) return 'Test';
-  if (event.color == interviewColor) return 'Interview';
-  if (event.color == deadlineColor) return 'Deadline';
+  if (event.color == SampleEventType.assessment.color) {
+    return 'Online assessment';
+  }
+  if (event.color == SampleEventType.test.color) return 'Test';
+  if (event.color == SampleEventType.interview.color) return 'Interview';
+  if (event.color == SampleEventType.deadline.color) return 'Deadline';
   return 'Other';
 }
 
