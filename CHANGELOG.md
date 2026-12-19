@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- Ensure event colours stay visible on light and dark backgrounds, and export `colorContrastRatio` and `ensureVisibleColor`.
 - First version: a month calendar with event markers.
 - Export events to iCalendar (`.ics`) via `eventsToIcs`.
 - `MarkdayDayEvents` lists the selected day's events.

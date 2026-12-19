@@ -2,10 +2,16 @@ import 'dart:math';
 
 import 'material.dart';
 
-/// WCAG 2.1 contrast ratio between [first] and [second], from `1.0` to `21.0`.
-double colorContrastRatio(Color first, Color second) {
-  final l1 = first.computeLuminance();
-  final l2 = second.computeLuminance();
+/// WCAG 2.1 contrast ratio between [foreground] and [background], from `1.0` to `21.0`.
+///
+/// If [foreground] is translucent, it is composited over [background] first via
+/// [Color.alphaBlend] so the measured ratio reflects its rendered appearance.
+double colorContrastRatio(Color foreground, Color background) {
+  final effectiveForeground = foreground.a < 1.0
+      ? Color.alphaBlend(foreground, background)
+      : foreground;
+  final l1 = effectiveForeground.computeLuminance();
+  final l2 = background.computeLuminance();
   final lighter = max(l1, l2);
   final darker = min(l1, l2);
   return (lighter + 0.05) / (darker + 0.05);
@@ -15,8 +21,8 @@ double colorContrastRatio(Color first, Color second) {
 /// already at least [minContrast] (3.0 by default for graphical marks).
 ///
 /// Otherwise nudges [color]'s lightness lighter (on dark backgrounds) or
-/// darker (on light backgrounds) while preserving its hue until it reaches
-/// [minContrast].
+/// darker (on light backgrounds) while preserving its hue and alpha until it
+/// reaches [minContrast].
 Color ensureVisibleColor(
   Color color,
   Color background, {
@@ -26,35 +32,16 @@ Color ensureVisibleColor(
     return color;
   }
 
-  final lighten = background.computeLuminance() < 0.5;
   final hsl = HSLColor.fromColor(color);
+  var lighten = background.computeLuminance() < 0.5;
+  if (colorContrastRatio(
+          hsl.withLightness(lighten ? 1.0 : 0.0).toColor(), background) <
+      minContrast) {
+    lighten = !lighten;
+  }
+
   var low = lighten ? hsl.lightness : 0.0;
   var high = lighten ? 1.0 : hsl.lightness;
-
-  final extreme = hsl.withLightness(lighten ? 1.0 : 0.0).toColor();
-  if (colorContrastRatio(extreme, background) < minContrast) {
-    final oppositeLighten = !lighten;
-    low = oppositeLighten ? hsl.lightness : 0.0;
-    high = oppositeLighten ? 1.0 : hsl.lightness;
-    for (var i = 0; i < 24; i++) {
-      final mid = (low + high) / 2;
-      final candidate = hsl.withLightness(mid).toColor();
-      if (colorContrastRatio(candidate, background) >= minContrast) {
-        if (oppositeLighten) {
-          high = mid;
-        } else {
-          low = mid;
-        }
-      } else {
-        if (oppositeLighten) {
-          low = mid;
-        } else {
-          high = mid;
-        }
-      }
-    }
-    return hsl.withLightness(oppositeLighten ? high : low).toColor();
-  }
 
   for (var i = 0; i < 24; i++) {
     final mid = (low + high) / 2;
