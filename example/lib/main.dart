@@ -405,7 +405,10 @@ class _ExamplePageState extends State<ExamplePage> {
       contentPadding: EdgeInsets.zero,
       leading: CircleAvatar(
         radius: 6,
-        backgroundColor: event.color ?? Theme.of(context).colorScheme.primary,
+        backgroundColor: ensureVisibleColor(
+          event.color ?? Theme.of(context).colorScheme.primary,
+          Theme.of(context).colorScheme.surface,
+        ),
       ),
       title: Text(event.title),
       subtitle: Text(

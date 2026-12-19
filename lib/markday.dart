@@ -2,6 +2,7 @@
 library;
 
 export 'src/calendar_links.dart';
+export 'src/color_contrast.dart';
 export 'src/event_layout.dart' show eventCoversDay;
 export 'src/event_loading.dart' show MarkdayEventLoader;
 export 'src/ics.dart';
