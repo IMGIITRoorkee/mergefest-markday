@@ -31,6 +31,58 @@ void main() {
     });
   });
 
+  test('starts weeks on the chosen day', () {
+    // 1 December 2026 is a Tuesday.
+    final sunday = monthGridDays(
+      DateTime(2026, 12),
+      firstDayOfWeek: DateTime.sunday,
+    );
+    expect(sunday.first, DateTime(2026, 11, 29));
+    expect(sunday.last, DateTime(2027, 1, 2));
+    expect(sunday.length, 35);
+
+    final saturday = monthGridDays(
+      DateTime(2026, 12),
+      firstDayOfWeek: DateTime.saturday,
+    );
+    expect(saturday.first, DateTime(2026, 11, 28));
+    expect(saturday.last, DateTime(2027, 1, 1));
+    expect(saturday.length, 35);
+  });
+
+  test('fits a month that starts on the chosen day into whole weeks', () {
+    // February 2026 starts on a Sunday and has 28 days.
+    final days = monthGridDays(
+      DateTime(2026, 2),
+      firstDayOfWeek: DateTime.sunday,
+    );
+
+    expect(days.first, DateTime(2026, 2, 1));
+    expect(days.last, DateTime(2026, 2, 28));
+    expect(days.length, 28);
+  });
+
+  test('always makes whole weeks that cover the month', () {
+    for (var start = DateTime.monday; start <= DateTime.sunday; start++) {
+      for (final month in [
+        DateTime(2026, 2),
+        DateTime(2026, 12),
+        DateTime(2027, 2),
+      ]) {
+        final days = monthGridDays(month, firstDayOfWeek: start);
+        final first = DateTime(month.year, month.month);
+        final last = DateTime(month.year, month.month + 1, 0);
+
+        expect(days.length % 7, 0);
+        expect(days.first.weekday, start);
+        expect(days.first.isAfter(first), isFalse);
+        expect(first.difference(days.first).inDays, lessThan(7));
+        expect(days.last.isBefore(last), isFalse);
+        expect(days.last.difference(last).inDays, lessThan(7));
+      }
+    }
+  });
+
   test('addMonths crosses year boundaries', () {
     expect(addMonths(DateTime(2026, 12), 1), DateTime(2027, 1));
     expect(addMonths(DateTime(2027, 1), -1), DateTime(2026, 12));

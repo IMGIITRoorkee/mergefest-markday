@@ -1,3 +1,5 @@
+import 'dart:math';
+
 DateTime dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
 bool isSameDay(DateTime? a, DateTime? b) {
@@ -10,13 +12,17 @@ DateTime firstOfMonth(DateTime date) => DateTime(date.year, date.month);
 DateTime addMonths(DateTime month, int months) =>
     DateTime(month.year, month.month + months);
 
-/// Every day in the grid for [month], as full Monday-to-Sunday weeks,
-/// including the days from the months before and after that fill them.
-List<DateTime> monthGridDays(DateTime month) {
+/// Every day in the grid for [month], as full weeks that start on
+/// [firstDayOfWeek] ([DateTime.monday] to [DateTime.sunday]), including the
+/// days from the months before and after that fill them.
+List<DateTime> monthGridDays(
+  DateTime month, {
+  int firstDayOfWeek = DateTime.monday,
+}) {
   final first = firstOfMonth(month);
   // Day 0 of the next month is the last day of this one.
   final daysInMonth = DateTime(first.year, first.month + 1, 0).day;
-  final leadingDays = first.weekday - DateTime.monday;
+  final leadingDays = (first.weekday - firstDayOfWeek) % 7;
   final weeks = ((leadingDays + daysInMonth) / 7).ceil();
 
   // Build each day from its year, month and day rather than adding
@@ -59,3 +65,21 @@ Duration _timeOfDay(DateTime date) => Duration(
       milliseconds: date.millisecond,
       microseconds: date.microsecond,
     );
+
+bool isMidnight(DateTime date) =>
+    date.hour == 0 &&
+    date.minute == 0 &&
+    date.second == 0 &&
+    date.millisecond == 0 &&
+    date.microsecond == 0;
+
+int lastCoveredDayNumber(DateTime start, DateTime? end) {
+  final startDay = dayNumber(start);
+  if (end == null || !end.isAfter(start)) return startDay;
+  final endDay = dayNumber(end);
+  final lastDay = isMidnight(end) ? endDay - 1 : endDay;
+  return max(startDay, lastDay);
+}
+
+int eventSpanDays(DateTime start, DateTime? end) =>
+    lastCoveredDayNumber(start, end) - dayNumber(start) + 1;

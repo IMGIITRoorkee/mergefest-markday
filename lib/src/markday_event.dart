@@ -6,6 +6,7 @@ class MarkdayEvent {
   const MarkdayEvent({
     required this.title,
     required this.date,
+    this.end,
     this.color,
     this.description,
     this.recurrence,
@@ -18,6 +19,12 @@ class MarkdayEvent {
   ///
   /// For a recurring event this is the start of the series.
   final DateTime date;
+
+  /// When the event ends, or null for a single-day event.
+  ///
+  /// An end at midnight (`00:00`) finishes at the close of the previous day;
+  /// an end before [date] is treated as ending at [date].
+  final DateTime? end;
 
   /// Falls back to the theme's primary colour.
   final Color? color;
