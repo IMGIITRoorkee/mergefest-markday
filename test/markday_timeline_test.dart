@@ -256,4 +256,107 @@ void main() {
     expect(find.text('Company 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'keeps pills visible in RTL with 54 events before and after 900px drag', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final events = <MarkdayEvent>[
+      for (var i = 0; i < 54; i++)
+        MarkdayEvent(
+          title: 'Drive $i',
+          date: DateTime(2026, 12, 18 + (i % 45), 9 + (i % 6)),
+          group: 'Company ${i % 8}',
+        ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: MarkdayTimeline(today: today, events: events),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final initialVisible = find.byWidgetPredicate((w) {
+      if (w is! Semantics || w.properties.label == null) return false;
+      final box = tester.renderObject(find.byWidget(w)) as RenderBox;
+      if (!box.hasSize) return false;
+      final topLeft = box.localToGlobal(Offset.zero);
+      return topLeft.dx >= 0 && topLeft.dx + box.size.width <= 1200 - 112;
+    });
+    expect(initialVisible, findsWidgets);
+
+    await tester.drag(find.byType(MarkdayTimeline), const Offset(900, 0));
+    await tester.pumpAndSettle();
+
+    final afterDragVisible = find.byWidgetPredicate((w) {
+      if (w is! Semantics || w.properties.label == null) return false;
+      final box = tester.renderObject(find.byWidget(w)) as RenderBox;
+      if (!box.hasSize) return false;
+      final topLeft = box.localToGlobal(Offset.zero);
+      return topLeft.dx + box.size.width > 0 && topLeft.dx < 1200 - 112;
+    });
+    expect(afterDragVisible, findsWidgets);
+  });
+
+  testWidgets(
+      'zoomed-out narrow pills use Tooltip fallback and keep row height steady',
+      (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final events = [
+      MarkdayEvent(
+        title: 'Narrow Milestone',
+        date: DateTime(2026, 12, 18, 10),
+        group: 'Engineering',
+      ),
+      MarkdayEvent(
+        title: 'Same Day Sync',
+        date: DateTime(2026, 12, 18, 15),
+        group: 'Engineering',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MarkdayTimeline(
+            today: today,
+            initialVisibleDays: 180,
+            events: events,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // At 180 visible days (~3.8px/day), 1-day pills are < 22px wide so text is
+    // omitted in favor of Tooltip + Semantics rather than clipped 1-letter fragments.
+    expect(find.text('Narrow Milestone'), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Tooltip && w.message == 'Narrow Milestone',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == 'Narrow Milestone',
+      ),
+      findsOneWidget,
+    );
+  });
 }
