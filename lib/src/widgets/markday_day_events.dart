@@ -1,4 +1,5 @@
 import '../date_utils.dart';
+import '../event_clock.dart';
 import '../markday_event.dart';
 import '../material.dart';
 
@@ -28,7 +29,7 @@ class MarkdayDayEvents extends StatelessWidget {
     final localizations = MaterialLocalizations.of(context);
     // Not by the full date, as a recurring event keeps the date it started on.
     final sorted = [...events]
-      ..sort((a, b) => compareTimeOfDay(a.date, b.date));
+      ..sort((a, b) => compareTimeOfDay(a.shownDate, b.shownDate));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,7 +55,7 @@ class _EventTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
+        .formatTimeOfDay(TimeOfDay.fromDateTime(event.shownDate));
 
     return ListTile(
       contentPadding: EdgeInsets.zero,

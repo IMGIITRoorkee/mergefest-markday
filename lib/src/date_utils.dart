@@ -33,6 +33,13 @@ List<DateTime> monthGridDays(
   );
 }
 
+/// [date] on the clock of the person looking at the calendar.
+///
+/// A time in UTC is converted to the device's time zone, so 20:00 UTC on the
+/// 15th is 1:30 am on the 16th in India. A time that isn't in UTC is already on
+/// that clock and comes back as it is.
+DateTime viewerTime(DateTime date) => date.isUtc ? date.toLocal() : date;
+
 /// Days since 1 January 1970. Counted in UTC, where every day has 24 hours.
 int dayNumber(DateTime date) =>
     DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch ~/

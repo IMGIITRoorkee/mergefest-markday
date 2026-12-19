@@ -1,4 +1,5 @@
 import 'date_utils.dart';
+import 'event_clock.dart';
 import 'markday_event.dart';
 import 'recurrence.dart';
 
@@ -62,7 +63,7 @@ List<MarkdayEventMatch> searchEvents(
     if (!words.every((word) => word.hasMatch(text))) continue;
     // Look back far enough to catch an occurrence that started earlier and
     // still covers the first day.
-    final extraDays = eventSpanDays(event.date, event.end) - 1;
+    final extraDays = eventSpanDays(event.shownDate, event.shownEnd) - 1;
     final from = dayFromNumber(dayNumber(firstDay) - extraDays);
     for (final date in occurrencesBetween(event, from, lastDay)) {
       matches.add(MarkdayEventMatch(event: event, date: date));

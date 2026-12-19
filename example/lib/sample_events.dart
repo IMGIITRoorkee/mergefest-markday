@@ -36,6 +36,14 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
       color: SampleEventType.assessment.color,
       description: '90 minutes, 3 coding questions',
     ),
+    // Servers often send times in UTC. This one is 1:30 am the next day in
+    // India, and markday puts it there.
+    MarkdayEvent(
+      title: 'Wonka Works online assessment',
+      date: DateTime.utc(today.year, today.month, today.day + 2, 20),
+      color: SampleEventType.assessment.color,
+      description: 'Sent by the server as 20:00 UTC',
+    ),
     MarkdayEvent(
       title: 'Globex aptitude test',
       date: day(3, 11),

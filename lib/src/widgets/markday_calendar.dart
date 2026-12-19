@@ -91,7 +91,8 @@ class MarkdayCalendar extends StatefulWidget {
   /// Called with the tapped day and its events, as the objects in [events].
   ///
   /// A recurring event keeps the date its series started on, so use the day
-  /// for the date of the occurrence.
+  /// for the date of the occurrence. An event whose time is in UTC is on the
+  /// day it happens in the device's time zone, as [MarkdayEvent.date] explains.
   ///
   /// Not called when code changes the selection through [MarkdayController]
   /// (such as [MarkdayController.selectDay] or [MarkdayController.clearSelection]),

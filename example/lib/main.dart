@@ -123,7 +123,9 @@ class _ExamplePageState extends State<ExamplePage> {
       _lastAdded = event;
     });
 
-    final day = DateTime(event.date.year, event.date.month, event.date.day);
+    // On the local clock, as the calendar shows it.
+    final shown = event.date.toLocal();
+    final day = DateTime(shown.year, shown.month, shown.day);
     if (!_disableSundays || day.weekday != DateTime.sunday) {
       _controller.selectDay(day);
     }
@@ -271,7 +273,7 @@ class _ExamplePageState extends State<ExamplePage> {
           child: MarkdayWeekView(
             // A new key makes it open at the week of the event just added.
             key: ObjectKey(_lastAdded),
-            initialWeek: _lastAdded?.date,
+            initialWeek: _lastAdded?.date.toLocal(),
             events: _visibleEvents,
             onEventTap: (event, start) => _showDay(start, [event]),
             onMoreTap: _showDay,
@@ -406,8 +408,11 @@ class _ExamplePageState extends State<ExamplePage> {
     MarkdayEvent event, {
     DateTime? day,
   }) {
+    // The local time, as the calendar shows it. For a time in UTC that isn't
+    // the time it was written with.
+    final shown = event.date.toLocal();
     final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
+        .formatTimeOfDay(TimeOfDay.fromDateTime(shown));
     final linkEvent = day == null || event.recurrence == null
         ? event
         : _occurrenceOn(event, day);
@@ -443,13 +448,15 @@ class _ExamplePageState extends State<ExamplePage> {
 
   /// [event] as it happens on [day], with the same time and length.
   MarkdayEvent _occurrenceOn(MarkdayEvent event, DateTime day) {
-    final start = (event.date.isUtc ? DateTime.utc : DateTime.new)(
+    // On the local clock, as the calendar shows the event.
+    final shown = event.date.toLocal();
+    final start = DateTime(
       day.year,
       day.month,
       day.day,
-      event.date.hour,
-      event.date.minute,
-      event.date.second,
+      shown.hour,
+      shown.minute,
+      shown.second,
     );
     final end = event.end;
     return MarkdayEvent(

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'date_utils.dart';
+import 'event_clock.dart';
 import 'markday_event.dart';
 import 'recurrence.dart';
 
@@ -182,7 +183,7 @@ GridEvents buildGridEvents(
 
   for (var i = 0; i < events.length; i++) {
     final event = events[i];
-    final extraDays = eventSpanDays(event.date, event.end) - 1;
+    final extraDays = eventSpanDays(event.shownDate, event.shownEnd) - 1;
     final queryFirst = extraDays > 0
         ? dayFromNumber(firstGridDay - extraDays)
         : gridDays.first;
@@ -235,10 +236,11 @@ GridEvents buildGridEvents(
 /// The time of day is ignored for both [day] and the event's dates.
 /// An [MarkdayEvent.end] at exact midnight (`00:00:00.000`) is excluded
 /// from that day, and an end before [MarkdayEvent.date] falls back to a
-/// single-day event.
+/// single-day event. Times in UTC count on the clock of the device's time
+/// zone, as [MarkdayEvent.date] explains.
 bool eventCoversDay(MarkdayEvent event, DateTime day) {
   final targetDay = dayNumber(day);
-  final extraDays = eventSpanDays(event.date, event.end) - 1;
+  final extraDays = eventSpanDays(event.shownDate, event.shownEnd) - 1;
   final queryFirst = extraDays > 0 ? dayFromNumber(targetDay - extraDays) : day;
   for (final occurrence in occurrencesBetween(event, queryFirst, day)) {
     final occStartDay = dayNumber(occurrence);
