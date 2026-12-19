@@ -147,6 +147,8 @@ class _ExamplePageState extends State<ExamplePage> {
     );
     if (match == null || !mounted) return;
     tabs.animateTo(0);
+    // The selected day is only shown in the month.
+    setState(() => _showWeek = false);
     _controller.selectDay(match.date);
   }
 
