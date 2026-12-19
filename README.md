@@ -90,6 +90,32 @@ MarkdayAgenda(
 )
 ```
 
+For a week with the hours down the side, use `MarkdayWeekView`:
+
+```dart
+Expanded(
+  child: MarkdayWeekView(
+    events: events,
+    initialWeek: DateTime(2026, 12, 18), // any date in the week; defaults to this week
+    hourHeight: 48,
+    firstDayOfWeek: DateTime.sunday, // Monday by default, as in MarkdayCalendar
+    onEventTap: (event, start) {
+      // start is when the tapped occurrence starts
+    },
+    onMoreTap: (day, events) {
+      // a "+2" was tapped: show all the day's events
+    },
+  ),
+)
+```
+
+- It scrolls through the day by itself, so give it a bounded height, as with `Expanded` here. Inside another scrolling list it is 480 pixels tall (`MarkdayWeekView.defaultHeight`).
+- It opens about an hour before now if today is in the week, and at 8 in the morning if not. The "Today" button in its header, the same one as in the month calendar, goes back to this week and to that time.
+- Each event runs from its `date` to its `end`. One without an `end`, or shorter than 15 minutes, is drawn as 15 minutes.
+- Events that overlap sit side by side. If a day is too narrow for all of them, as on a phone, the rest become a "+N" block.
+- Events that last 24 hours or more go in a strip above the hours, as bars laid out like the month's, so they don't fill each day from top to bottom. The 24 hours are counted on the clock, from `date` to `end`, so daylight saving can't move an event. Shorter events stay in the hours, even when they go over midnight, like a talk from 10 pm to 2 am.
+- The strip shows up to 4 lines, or 2 when the week view is narrower than 600 pixels, as on a phone. If there are more, the last line has a "+N" under each day, which calls `onMoreTap` like the "+N" in the hours.
+
 To repeat an event, give it a `recurrence`:
 
 ```dart
