@@ -1,6 +1,6 @@
 # markday
 
-A Flutter month calendar that puts a coloured dot under each day that has events, such as tests, online assessments and interviews.
+A Flutter month calendar that puts a coloured dot under each day that has events, such as tests, online assessments and interviews. A day with more than three events shows a "+N" after its dots.
 
 [Try the example in your browser](https://imgiitroorkee.github.io/mergefest-markday/)
 
@@ -32,6 +32,30 @@ MarkdayCalendar(
   },
 )
 ```
+
+Pass an optional `end` to `MarkdayEvent` for multi-day events such as a hiring drive or bootcamp:
+
+```dart
+MarkdayEvent(
+  title: 'Hiring drive',
+  date: DateTime(2026, 12, 10, 9),
+  end: DateTime(2026, 12, 12, 18),
+  color: Colors.teal,
+)
+```
+
+Multi-day events render as horizontal bars across the days they cover (wrapping onto the next week row when needed), while single-day events keep their dots. An `end` at exact midnight (`00:00:00.000`) ends at the close of the previous day and does not mark the midnight date. If `end` is before `date`, it is clamped to `date` and treated as a single-day event. `onDaySelected` includes the event on every day it covers.
+
+To start with a day selected, pass `initialSelectedDay`. The calendar opens on that day's month unless you also set `initialMonth`, and `onDaySelected` is not called for it:
+
+```dart
+MarkdayCalendar(
+  events: events,
+  initialSelectedDay: DateTime.now(),
+)
+```
+
+In `MarkdaySelectionMode.range` the day is not selected, because it would look like the start of a range, but the calendar still opens on its month. If you pass a `controller`, give it the day instead: `MarkdayController(initialSelectedDay: DateTime.now())`.
 
 To list the selected day's events, pass what `onDaySelected` gives you to `MarkdayDayEvents`:
 
@@ -66,6 +90,32 @@ MarkdayAgenda(
 )
 ```
 
+For a week with the hours down the side, use `MarkdayWeekView`:
+
+```dart
+Expanded(
+  child: MarkdayWeekView(
+    events: events,
+    initialWeek: DateTime(2026, 12, 18), // any date in the week; defaults to this week
+    hourHeight: 48,
+    firstDayOfWeek: DateTime.sunday, // Monday by default, as in MarkdayCalendar
+    onEventTap: (event, start) {
+      // start is when the tapped occurrence starts
+    },
+    onMoreTap: (day, events) {
+      // a "+2" was tapped: show all the day's events
+    },
+  ),
+)
+```
+
+- It scrolls through the day by itself, so give it a bounded height, as with `Expanded` here. Inside another scrolling list it is 480 pixels tall (`MarkdayWeekView.defaultHeight`).
+- It opens about an hour before now if today is in the week, and at 8 in the morning if not. The "Today" button in its header, the same one as in the month calendar, goes back to this week and to that time.
+- Each event runs from its `date` to its `end`. One without an `end`, or shorter than 15 minutes, is drawn as 15 minutes.
+- Events that overlap sit side by side. If a day is too narrow for all of them, as on a phone, the rest become a "+N" block.
+- Events that last 24 hours or more go in a strip above the hours, as bars laid out like the month's, so they don't fill each day from top to bottom. The 24 hours are counted on the clock, from `date` to `end`, so daylight saving can't move an event. Shorter events stay in the hours, even when they go over midnight, like a talk from 10 pm to 2 am.
+- The strip shows up to 4 lines, or 2 when the week view is narrower than 600 pixels, as on a phone. If there are more, the last line has a "+N" under each day, which calls `onMoreTap` like the "+N" in the hours.
+
 To repeat an event, give it a `recurrence`:
 
 ```dart
@@ -96,6 +146,46 @@ MarkdayCalendar(controller: controller, events: events);
 controller.showMonth(DateTime(2027, 1));
 controller.selectDay(DateTime(2027, 1, 15));
 ```
+
+If your events come from a server, give an `eventLoader` instead of loading them all first. It's called with the first and last day of the grid each time the user moves to a month it hasn't loaded:
+
+```dart
+MarkdayCalendar(
+  controller: controller,
+  eventLoader: (firstDay, lastDay) => api.getEvents(firstDay, lastDay),
+)
+```
+
+- A thin bar shows under the header while a month loads, and the calendar can still be used.
+- An answer always fills the month it was asked for, even if it comes late or out of order.
+- An event sent more than once, or also in `events`, shows once. `events` and loaded events are shown together.
+- Loaded months are remembered while the calendar is shown. Call `controller.reloadEvents()` to load them again.
+- If a load fails, a message with a retry button shows, and the month is tried again when the user comes back to it. Use `loadErrorBuilder` to show your own.
+- `controller.loadedEvents`, `controller.isLoadingEvents` and `controller.eventsError` describe the month on screen, and the controller notifies its listeners when they change, so you can show the loaded events in your own list.
+
+To let the user pick a range of days instead of one day, turn on range mode:
+
+```dart
+MarkdayCalendar(
+  events: events,
+  selectionMode: MarkdaySelectionMode.range,
+  onRangeSelected: (start, end) {
+    // end is null until the user picks the last day
+  },
+)
+```
+
+How taps work in range mode:
+
+- The first tap sets the start, and `onRangeSelected` gets a null `end`.
+- The second tap sets the end. If it's before the start, they swap, so `start` is always the earlier day. Tapping the start again picks just that one day (`start == end`).
+- A third tap starts a new range.
+- Days turned off with `isDayEnabled` can't be the start or end. A disabled day in the middle stays in the range: it looks faded inside the band, and `onRangeSelected` still reports the whole range, so skip those days yourself if you need to. If the start or end becomes disabled, the range is cleared.
+- The range stays while the user moves between months, and a faded day from the month before or after can be tapped as well without changing the month.
+- `onDaySelected` isn't called in range mode.
+- Changing `selectionMode` clears the selection, so a range never stays drawn in single mode.
+
+Read or set the range from code with `controller.rangeStart`, `controller.rangeEnd` and `controller.selectRange(start, end)`.
 
 Requires Flutter 3.24 or newer.
 
