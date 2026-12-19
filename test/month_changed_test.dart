@@ -1,0 +1,99 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:markday/markday.dart';
+import 'package:markday/src/material.dart';
+
+Widget wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
+
+Finder get pages => find.byType(PageView);
+
+void main() {
+  late MarkdayController controller;
+  late List<DateTime> changes;
+
+  setUp(() {
+    controller = MarkdayController(initialMonth: DateTime(2026, 12));
+    changes = [];
+  });
+  tearDown(() => controller.dispose());
+
+  Widget calendar({MarkdayController? using}) => MarkdayCalendar(
+        controller: using ?? controller,
+        onMonthChanged: changes.add,
+      );
+
+  testWidgets('is not called when the calendar first appears', (tester) async {
+    await tester.pumpWidget(wrap(calendar()));
+    await tester.pumpAndSettle();
+    expect(changes, isEmpty);
+  });
+
+  testWidgets('is called once for each month change, with its first day',
+      (tester) async {
+    await tester.pumpWidget(wrap(calendar()));
+
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    expect(changes, [DateTime(2027, 1)]);
+
+    await tester.fling(pages, const Offset(300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(changes, [DateTime(2027, 1), DateTime(2026, 12)]);
+
+    controller.showMonth(DateTime(2027, 5, 20));
+    await tester.pumpAndSettle();
+    expect(changes.last, DateTime(2027, 5));
+
+    // Selecting a day in another month moves to it.
+    controller.selectDay(DateTime(2027, 3, 9));
+    await tester.pumpAndSettle();
+    expect(changes.last, DateTime(2027, 3));
+    expect(changes, hasLength(4));
+  });
+
+  testWidgets('is not called when something else changes', (tester) async {
+    await tester.pumpWidget(wrap(calendar()));
+
+    controller.selectDay(DateTime(2026, 12, 20));
+    controller.showMonth(DateTime(2026, 12, 31));
+    await tester.pumpAndSettle();
+    expect(changes, isEmpty);
+  });
+
+  testWidgets('the keyboard moves months too', (tester) async {
+    await tester.pumpWidget(wrap(MarkdayCalendar(
+      controller: controller,
+      autofocus: true,
+      onMonthChanged: changes.add,
+    )));
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.pumpAndSettle();
+    expect(changes, [DateTime(2027, 1)]);
+  });
+
+  testWidgets('works without a controller of its own', (tester) async {
+    await tester.pumpWidget(wrap(MarkdayCalendar(
+      initialMonth: DateTime(2026, 12),
+      onMonthChanged: changes.add,
+    )));
+    await tester.pumpAndSettle();
+    expect(changes, isEmpty);
+
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    expect(changes, [DateTime(2026, 11)]);
+  });
+
+  testWidgets('a new controller on another month counts as a change',
+      (tester) async {
+    final other = MarkdayController(initialMonth: DateTime(2027, 8));
+    addTearDown(other.dispose);
+    await tester.pumpWidget(wrap(calendar()));
+
+    await tester.pumpWidget(wrap(calendar(using: other)));
+    await tester.pumpAndSettle();
+    expect(changes, [DateTime(2027, 8)]);
+  });
+}

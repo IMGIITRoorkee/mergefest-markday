@@ -34,6 +34,7 @@ class MarkdayCalendar extends StatefulWidget {
     this.highlightWeekends = true,
     this.selectionMode = MarkdaySelectionMode.single,
     this.onRangeSelected,
+    this.onMonthChanged,
     this.eventLoader,
     this.loadErrorBuilder,
     this.firstDayOfWeek = DateTime.monday,
@@ -139,6 +140,14 @@ class MarkdayCalendar extends StatefulWidget {
   /// [MarkdayController.selectRange] or [MarkdayController.clearSelection].
   final void Function(DateTime start, DateTime? end)? onRangeSelected;
 
+  /// Called with the first day of the month on screen whenever it changes:
+  /// by a swipe, the arrows, the keyboard, or [MarkdayController], for
+  /// example to fetch that month's events from a server.
+  ///
+  /// Not called when the calendar first appears, so read the month it opens
+  /// on from [MarkdayController.month] or [initialMonth].
+  final ValueChanged<DateTime>? onMonthChanged;
+
   /// Loads the events of each month as the user moves to it, for apps that
   /// get their events from a server.
   ///
@@ -198,6 +207,10 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
 
   /// The controller's month that the pages last moved to, or are sliding to.
   late DateTime _pagesMonth;
+
+  /// The month last reported to [MarkdayCalendar.onMonthChanged], so it's
+  /// called once per change and not for the month the calendar opens on.
+  late DateTime _reportedMonth;
 
   /// More than zero while the calendar moves the pages itself, so that the
   /// scroll ending is not taken as the user choosing a month.
@@ -366,6 +379,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     }
     _applyMonthLimits();
     _resetPages();
+    _reportedMonth = _effectiveController.month;
     _effectiveController.addListener(_handleControllerChanged);
     _scheduleClearDisabledSelection();
   }
@@ -394,6 +408,11 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       }
 
       _effectiveController.addListener(_handleControllerChanged);
+      // A new controller can show another month. Tell the app after this
+      // frame, since its callback may call setState.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reportMonthChange();
+      });
     }
 
     // The events or the first day of the week may have changed.
@@ -480,6 +499,14 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     });
     _showControllerMonth();
     _scheduleClearDisabledSelection();
+    _reportMonthChange();
+  }
+
+  void _reportMonthChange() {
+    final month = _effectiveController.month;
+    if (month == _reportedMonth) return;
+    _reportedMonth = month;
+    widget.onMonthChanged?.call(month);
   }
 
   DateTime _initialFocusDay() {
