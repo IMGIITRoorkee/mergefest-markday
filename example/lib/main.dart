@@ -5,6 +5,7 @@ import 'package:markday/markday.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'add_event_dialog.dart';
+import 'event_search_delegate.dart';
 import 'ics_download.dart';
 import 'sample_events.dart';
 import 'server_demo.dart';
@@ -83,15 +84,6 @@ class _ExamplePageState extends State<ExamplePage> {
 
   void _onControllerChanged() => setState(() {});
 
-  List<MarkdayEvent> _eventsFor(DateTime day) {
-    final target = DateTime(day.year, day.month, day.day);
-    return _visibleEvents
-        .where((e) =>
-            eventCoversDay(e, target) ||
-            occurrencesBetween(e, target, target).isNotEmpty)
-        .toList();
-  }
-
   void _jumpToNextUpcomingEvent() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -137,6 +129,20 @@ class _ExamplePageState extends State<ExamplePage> {
     }
   }
 
+  /// Opens the search, and shows the day of the event the user picks.
+  Future<void> _search(BuildContext context) async {
+    final tabs = DefaultTabController.of(context);
+    final match = await showSearch(
+      context: context,
+      delegate: EventSearchDelegate(_visibleEvents),
+    );
+    if (match == null || !mounted) return;
+    tabs.animateTo(0);
+    // The selected day is only shown in the month.
+    setState(() => _showWeek = false);
+    _controller.selectDay(match.date);
+  }
+
   void _exportIcs() {
     final ics = eventsToIcs(_visibleEvents);
     downloadIcsFile('placement-events.ics', ics);
@@ -155,6 +161,13 @@ class _ExamplePageState extends State<ExamplePage> {
         appBar: AppBar(
           title: const Text('markday example'),
           actions: [
+            Builder(
+              builder: (context) => IconButton(
+                icon: const Icon(Icons.search),
+                tooltip: 'Search events',
+                onPressed: () => _search(context),
+              ),
+            ),
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 8),
               child: FilledButton.tonalIcon(
@@ -174,7 +187,6 @@ class _ExamplePageState extends State<ExamplePage> {
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Calendar'),
-              Tab(text: 'Agenda'),
               Tab(text: 'From a server'),
               Tab(text: 'Timeline'),
             ],
@@ -236,18 +248,6 @@ class _ExamplePageState extends State<ExamplePage> {
                 // that the month is in.
                 Expanded(child: _showWeek ? _buildWeek() : _buildMonth()),
               ],
-            ),
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: MarkdayAgenda(
-                  events: _visibleEvents,
-                  padding: const EdgeInsets.all(16),
-                  eventBuilder: (context, event, day) =>
-                      _buildEventTile(context, event, day: day),
-                ),
-              ),
             ),
             Align(
               alignment: Alignment.topCenter,
@@ -319,55 +319,78 @@ class _ExamplePageState extends State<ExamplePage> {
   }
 
   Widget _buildMonth() {
-    final selectedDay = _controller.selectedDay;
-    final hasSelection = selectedDay != null || _controller.rangeStart != null;
+    final hasSelection =
+        _controller.selectedDay != null || _controller.rangeStart != null;
 
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Wrap(
-              spacing: 8,
-              children: [
-                FilledButton.tonal(
-                  onPressed: _jumpToNextUpcomingEvent,
-                  child: const Text('Next upcoming event'),
-                ),
-                if (hasSelection)
-                  OutlinedButton(
-                    onPressed: _controller.clearSelection,
-                    child: const Text('Clear selection'),
+        // The calendar scrolls away to give the agenda more room,
+        // which it needs on short screens.
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            FilledButton.tonal(
+                              onPressed: _jumpToNextUpcomingEvent,
+                              child: const Text('Next upcoming event'),
+                            ),
+                            if (hasSelection)
+                              OutlinedButton(
+                                onPressed: _controller.clearSelection,
+                                child: const Text('Clear selection'),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        MarkdayCalendar(
+                          autofocus: true,
+                          events: _visibleEvents,
+                          controller: _controller,
+                          isDayEnabled: (day) =>
+                              !_disableSundays ||
+                              day.weekday != DateTime.sunday,
+                          selectionMode: _pickRange
+                              ? MarkdaySelectionMode.range
+                              : MarkdaySelectionMode.single,
+                        ),
+                        const SizedBox(height: 12),
+                        const _EventLegend(),
+                        if (_pickRange) ...[
+                          const SizedBox(height: 12),
+                          _buildRangeSummary(context),
+                        ],
+                        const SizedBox(height: 12),
+                      ],
+                    ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            MarkdayCalendar(
-              autofocus: true,
-              events: _visibleEvents,
-              controller: _controller,
-              isDayEnabled: (day) =>
-                  !_disableSundays || day.weekday != DateTime.sunday,
-              selectionMode: _pickRange
-                  ? MarkdaySelectionMode.range
-                  : MarkdaySelectionMode.single,
-            ),
-            const SizedBox(height: 12),
-            const _EventLegend(),
-            const Divider(height: 32),
-            if (_pickRange)
-              _buildRangeSummary(context)
-            else if (selectedDay == null)
-              const Text('Tap a day or jump to the next event.')
-            else
-              MarkdayDayEvents(
-                day: selectedDay,
-                events: _eventsFor(selectedDay),
-                eventBuilder: (context, event) =>
-                    _buildEventTile(context, event, day: selectedDay),
+                  const Divider(height: 1),
+                ],
               ),
+            ),
+            // Tapping a day scrolls the agenda to it, and scrolling
+            // the agenda shows the month of the day at the top.
+            SliverFillRemaining(
+              child: MarkdayAgenda(
+                events: _visibleEvents,
+                controller: _controller,
+                // Leaves room for the add button under the last day.
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+                eventBuilder: (context, event, day) =>
+                    _buildEventTile(context, event, day: day),
+              ),
+            ),
           ],
         ),
       ),
@@ -406,19 +429,7 @@ class _ExamplePageState extends State<ExamplePage> {
         .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
     final linkEvent = day == null || event.recurrence == null
         ? event
-        : MarkdayEvent(
-            title: event.title,
-            date: (event.date.isUtc ? DateTime.utc : DateTime.new)(
-              day.year,
-              day.month,
-              day.day,
-              event.date.hour,
-              event.date.minute,
-              event.date.second,
-            ),
-            color: event.color,
-            description: event.description,
-          );
+        : _occurrenceOn(event, day);
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
@@ -446,6 +457,26 @@ class _ExamplePageState extends State<ExamplePage> {
           ),
         ],
       ),
+    );
+  }
+
+  /// [event] as it happens on [day], with the same time and length.
+  MarkdayEvent _occurrenceOn(MarkdayEvent event, DateTime day) {
+    final start = (event.date.isUtc ? DateTime.utc : DateTime.new)(
+      day.year,
+      day.month,
+      day.day,
+      event.date.hour,
+      event.date.minute,
+      event.date.second,
+    );
+    final end = event.end;
+    return MarkdayEvent(
+      title: event.title,
+      date: start,
+      end: end == null ? null : start.add(end.difference(event.date)),
+      color: event.color,
+      description: event.description,
     );
   }
 }
