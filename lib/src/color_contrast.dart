@@ -22,7 +22,7 @@ double colorContrastRatio(Color foreground, Color background) {
 ///
 /// Otherwise nudges [color]'s lightness lighter (on dark backgrounds) or
 /// darker (on light backgrounds) while preserving its hue and alpha until it
-/// reaches [minContrast].
+/// reaches [minContrast] (or the highest achievable contrast at that alpha).
 Color ensureVisibleColor(
   Color color,
   Color background, {
@@ -34,10 +34,13 @@ Color ensureVisibleColor(
 
   final hsl = HSLColor.fromColor(color);
   var lighten = background.computeLuminance() < 0.5;
-  if (colorContrastRatio(
-          hsl.withLightness(lighten ? 1.0 : 0.0).toColor(), background) <
-      minContrast) {
-    lighten = !lighten;
+  final preferredExtreme = hsl.withLightness(lighten ? 1.0 : 0.0).toColor();
+  final preferredContrast = colorContrastRatio(preferredExtreme, background);
+  if (preferredContrast < minContrast) {
+    final oppositeExtreme = hsl.withLightness(lighten ? 0.0 : 1.0).toColor();
+    if (colorContrastRatio(oppositeExtreme, background) > preferredContrast) {
+      lighten = !lighten;
+    }
   }
 
   var low = lighten ? hsl.lightness : 0.0;

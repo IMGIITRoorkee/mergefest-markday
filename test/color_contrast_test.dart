@@ -43,7 +43,13 @@ void main() {
       final sixtyIndigo = const Color(0xFF3F51B5).withValues(alpha: 0.60);
 
       // 25% indigo on white is ~1.5:1 (not opaque 7.6:1).
-      expect(colorContrastRatio(quarterIndigo, white), lessThan(2.0));
+      expect(colorContrastRatio(quarterIndigo, white), closeTo(1.46, 0.1));
+      final adjustedQuarter = ensureVisibleColor(quarterIndigo, white);
+      expect(adjustedQuarter.a, closeTo(0.25, 0.01));
+      expect(
+        colorContrastRatio(adjustedQuarter, white),
+        greaterThan(colorContrastRatio(quarterIndigo, white)),
+      );
 
       // 60% indigo on white starts below 3:1 and gets darkened until >= 3:1.
       expect(colorContrastRatio(sixtyIndigo, white), lessThan(3.0));
