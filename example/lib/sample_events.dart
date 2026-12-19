@@ -20,6 +20,10 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
   DateTime day(int offset, [int hour = 10, int minute = 0]) =>
       DateTime(today.year, today.month, today.day + offset, hour, minute);
 
+  // Day 0 is the Monday of this week.
+  DateTime thisWeek(int day, int hour, [int minute = 0]) => DateTime(today.year,
+      today.month, today.day - (today.weekday - 1) + day, hour, minute);
+
   return [
     MarkdayEvent(
       title: 'Acme Corp resume deadline',
@@ -168,6 +172,106 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
       date: DateTime(today.year, today.month + 1, 0, 9),
       end: DateTime(today.year, today.month + 1, 3, 18),
       color: SampleEventType.test.color,
+    ),
+
+    // A busy week, Monday to Sunday, for the week view. Events that last a
+    // day or more, like the drives above, sit in the strip above its hours.
+    MarkdayEvent(
+      title: 'Aptitude practice',
+      date: thisWeek(-7, 8),
+      end: thisWeek(-7, 9),
+      color: SampleEventType.test.color,
+      description: 'Every weekday for three weeks',
+      recurrence: MarkdayRecurrence(
+        frequency: MarkdayFrequency.weekly,
+        weekdays: {1, 2, 3, 4, 5},
+        count: 15,
+      ),
+    ),
+    // Two that overlap.
+    MarkdayEvent(
+      title: 'Soylent online assessment',
+      date: thisWeek(0, 10),
+      end: thisWeek(0, 11, 30),
+      color: SampleEventType.assessment.color,
+    ),
+    MarkdayEvent(
+      title: 'Globex pre-placement talk',
+      date: thisWeek(0, 11),
+      end: thisWeek(0, 12, 30),
+      color: SampleEventType.interview.color,
+    ),
+    // A chain: the first and last don't overlap, but both overlap the middle.
+    MarkdayEvent(
+      title: 'Initech group discussion',
+      date: thisWeek(1, 10),
+      end: thisWeek(1, 11, 30),
+      color: SampleEventType.interview.color,
+    ),
+    MarkdayEvent(
+      title: 'Hooli pair programming round',
+      date: thisWeek(1, 11),
+      end: thisWeek(1, 13),
+      color: SampleEventType.assessment.color,
+    ),
+    MarkdayEvent(
+      title: 'Initech aptitude test',
+      date: thisWeek(1, 12),
+      end: thisWeek(1, 14),
+      color: SampleEventType.test.color,
+    ),
+    // These touch, so they don't overlap.
+    MarkdayEvent(
+      title: 'Acme Corp interview 1',
+      date: thisWeek(2, 10),
+      end: thisWeek(2, 11),
+      color: SampleEventType.interview.color,
+    ),
+    MarkdayEvent(
+      title: 'Acme Corp interview 2',
+      date: thisWeek(2, 11),
+      end: thisWeek(2, 12),
+      color: SampleEventType.interview.color,
+    ),
+    // Five minutes long, with another right after it.
+    MarkdayEvent(
+      title: 'Collect ID card',
+      date: thisWeek(3, 10),
+      end: thisWeek(3, 10, 5),
+      color: SampleEventType.deadline.color,
+    ),
+    MarkdayEvent(
+      title: 'Umbrella Labs test',
+      date: thisWeek(3, 10, 5),
+      end: thisWeek(3, 11),
+      color: SampleEventType.test.color,
+    ),
+    // Over midnight, but shorter than a day, so it stays in the hours.
+    MarkdayEvent(
+      title: 'Overnight hackathon',
+      date: thisWeek(3, 20),
+      end: thisWeek(4, 6),
+      color: SampleEventType.test.color,
+    ),
+    // Four at once.
+    for (final (i, company)
+        in ['Acme Corp', 'Globex', 'Initech', 'Hooli'].indexed)
+      MarkdayEvent(
+        title: '$company final interviews',
+        date: thisWeek(4, 10, i * 15),
+        end: thisWeek(4, 12, i * 15),
+        color: SampleEventType.values[i].color,
+      ),
+    // No end.
+    MarkdayEvent(
+      title: 'Initech resume deadline',
+      date: thisWeek(5, 12),
+      color: SampleEventType.deadline.color,
+    ),
+    MarkdayEvent(
+      title: 'Hooli resume deadline',
+      date: thisWeek(6, 23, 59),
+      color: SampleEventType.deadline.color,
     ),
   ];
 }
