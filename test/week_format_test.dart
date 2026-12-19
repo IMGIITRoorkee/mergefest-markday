@@ -23,6 +23,32 @@ Widget calendar(MarkdayController controller, MarkdayFormat format,
 }
 
 void main() {
+  testWidgets('a swipe moves one week across New Year and keeps selection',
+      (tester) async {
+    final selected = DateTime(2026, 12, 30);
+    final controller = MarkdayController(initialSelectedDay: selected);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(calendar(controller, MarkdayFormat.month));
+    await tester.pumpWidget(calendar(controller, MarkdayFormat.week));
+    await tester.pumpAndSettle();
+    final pages = find.byType(PageView);
+    await tester.drag(pages, const Offset(-250, 0));
+    await tester.pumpAndSettle();
+    expect(controller.weekStart, DateTime(2027, 1, 4));
+    expect(controller.weekFocus, DateTime(2027, 1, 6));
+    expect(controller.selectedDay, selected);
+    expect(find.byType(DayCell), findsNWidgets(7));
+
+    await tester.drag(pages, const Offset(250, 0));
+    await tester.pumpAndSettle();
+    expect(controller.weekStart, DateTime(2026, 12, 28));
+    expect(controller.weekFocus, selected);
+    await tester.pumpWidget(calendar(controller, MarkdayFormat.month));
+    await tester.pumpAndSettle();
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(controller.selectedDay, selected);
+  });
+
   testWidgets('week keyboard navigation keeps the focused cell in the row',
       (tester) async {
     final selected = DateTime(2026, 12, 27); // Sunday, last day of the row.
@@ -171,15 +197,15 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(calendar(controller, MarkdayFormat.week));
     await tester.tap(find.byIcon(Icons.chevron_right));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(controller.weekStart, DateTime(2026, 12, 28));
     expect(controller.month, DateTime(2026, 12));
     await tester.tap(find.byIcon(Icons.chevron_right));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(controller.weekStart, DateTime(2027, 1, 4));
     expect(find.text('January 2027'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.chevron_left));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(controller.weekStart, DateTime(2026, 12, 28));
     expect(controller.selectedDay, selected);
 
@@ -204,10 +230,10 @@ void main() {
     expect(controller.month, DateTime(2026, 12));
     expect(controller.weekStart, DateTime(2026, 11, 30));
     controller.selectDay(DateTime(2026, 12, 16));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('16'), findsOneWidget);
     controller.selectDay(DateTime(2028, 2, 29));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(controller.weekStart, DateTime(2028, 2, 28));
     expect(find.text('29'), findsOneWidget);
     expect(find.text('February 2028 – March 2028'), findsOneWidget);
@@ -230,14 +256,21 @@ void main() {
       ),
     ));
     expect(controller.canShowPreviousWeek, isFalse);
+    await tester.drag(find.byType(PageView), const Offset(600, 0));
+    await tester.pumpAndSettle();
+    expect(controller.weekStart, DateTime(2026, 11, 30));
     await tester.tap(find.text('30'));
     expect(controller.selectedDay, DateTime(2026, 12, 6));
     controller.selectDay(DateTime(2026, 12, 27));
-    controller.nextWeek();
-    await tester.pump();
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(PageView), const Offset(-600, 0));
+    await tester.pumpAndSettle();
     expect(controller.weekStart, DateTime(2026, 12, 28));
     expect(controller.month, december);
     expect(controller.canShowNextWeek, isFalse);
+    await tester.drag(find.byType(PageView), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    expect(controller.weekStart, DateTime(2026, 12, 28));
     await tester.tap(find.text('1'));
     expect(controller.selectedDay, DateTime(2026, 12, 27));
   });

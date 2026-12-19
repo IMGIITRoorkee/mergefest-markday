@@ -164,7 +164,7 @@ MarkdayCalendar(
   including a day set with `initialSelectedDay`. Otherwise it focuses today
   if it's in that month, then the 1st as a fallback.
 - `controller.weekStart` follows `firstDayOfWeek` and is null in month format.
-  The arrows, `nextWeek()` and `previousWeek()` move the focus by seven days.
+  A swipe, the header arrows, `nextWeek()` and `previousWeek()` move by a week.
   A week is reachable if any day is within the month limits.
 - The keyboard arrows move by one day or seven days. Page Up and Page Down
   move by one month. The row follows the focus without changing the selection.

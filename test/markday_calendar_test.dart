@@ -167,7 +167,8 @@ void main() {
 
     // December 2026 grid has 1 Dec (first) and trailing 1 Jan 2027 (last).
     await tester.tap(find.text('1').last);
-    await tester.pump();
+    // The months slide, so wait until only the new one shows.
+    await tester.pumpAndSettle();
 
     expect(find.text('January 2027'), findsOneWidget);
     expect(callCount, 1);
@@ -226,11 +227,12 @@ void main() {
     expect(find.byType(MarkerDot), findsNWidgets(2));
 
     await tester.tap(find.byTooltip('Next month'));
-    await tester.pump();
+    // The months slide, so wait until only the new one shows.
+    await tester.pumpAndSettle();
     expect(find.byType(MarkerDot), findsOneWidget);
 
     await tester.tap(find.byTooltip('Next month'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byType(MarkerDot), findsNothing);
   });
 
@@ -344,7 +346,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Next month'));
       await tester.tap(find.byTooltip('Next month'));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(find.text('February 2027'), findsOneWidget);
       expect(selectedDays(tester), [DateTime(2027, 2, 14)]);
@@ -989,6 +991,8 @@ void main() {
       await tester.tap(find.text('30').last);
       await tester.tap(find.text('31'));
       await tester.tap(find.text('1').last);
+      // Tapping a day of January opens it, so wait for the slide to end.
+      await tester.pumpAndSettle();
       await tester.tap(find.text('2').last);
       await tester.tap(find.text('3').last);
 

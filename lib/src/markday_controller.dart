@@ -62,25 +62,27 @@ class MarkdayController extends ChangeNotifier {
     _notifyAfterFrame();
   }
 
-  DateTime? _weekTarget(int offset) {
+  /// The focus after moving [offset] weeks, or null outside the limits.
+  DateTime? weekTarget(int offset) {
     final start = weekStart;
     if (start == null) return null;
-    final edge =
-        DateTime(start.year, start.month, start.day + (offset > 0 ? 7 : -1));
+    if (offset == 0) return _focus;
+    final edge = DateTime(
+        start.year, start.month, start.day + offset * 7 + (offset < 0 ? 6 : 0));
     if (!canShowMonth(edge)) return null;
     final target = DateTime(_focus.year, _focus.month, _focus.day + offset * 7);
     return canShowMonth(target) ? target : edge;
   }
 
-  bool get canShowNextWeek => _weekTarget(1) != null;
-  bool get canShowPreviousWeek => _weekTarget(-1) != null;
+  bool get canShowNextWeek => weekTarget(1) != null;
+  bool get canShowPreviousWeek => weekTarget(-1) != null;
 
   void nextWeek() => _moveWeek(1);
 
   void previousWeek() => _moveWeek(-1);
 
   void _moveWeek(int offset) {
-    final target = _weekTarget(offset);
+    final target = weekTarget(offset);
     if (target != null) showDay(target);
   }
 
@@ -110,6 +112,11 @@ class MarkdayController extends ChangeNotifier {
   /// This controller notifies its listeners when they arrive, so an app can
   /// show them in its own list with a [ListenableBuilder].
   List<MarkdayEvent> get loadedEvents => _loads.eventsFor(month);
+
+  /// Like [loadedEvents], for the month that [month] is in. Doesn't start a
+  /// load, so it is empty for a month that hasn't been shown yet.
+  List<MarkdayEvent> loadedEventsFor(DateTime month) =>
+      _loads.eventsFor(firstOfMonth(month));
 
   /// Whether the events for [month] are on their way.
   bool get isLoadingEvents => _loads.isLoading(month);
