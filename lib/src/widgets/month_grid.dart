@@ -5,6 +5,8 @@ import '../material.dart';
 import 'day_cell.dart';
 import 'week_bars.dart';
 
+/// The weeks of one month, without the weekday labels, so that months can
+/// slide under labels that stay put.
 class MonthGrid extends StatelessWidget {
   const MonthGrid({
     super.key,
@@ -39,6 +41,18 @@ class MonthGrid extends StatelessWidget {
 
   static const double rowHeight = 52;
 
+  /// The height of a grid with [weekCount] weeks, whose rows are taller by
+  /// the space for the event bars in [weekLayouts].
+  static double heightOf(int weekCount, List<WeekBarLayout> weekLayouts) {
+    var height = 0.0;
+    for (var i = 0; i < weekCount; i++) {
+      final layout =
+          i < weekLayouts.length ? weekLayouts[i] : WeekBarLayout.empty;
+      height += rowHeight + weekBarsAreaHeight(layout);
+    }
+    return height;
+  }
+
   bool _isInsideRange(DateTime day) {
     final start = rangeStart;
     final end = rangeEnd;
@@ -61,10 +75,6 @@ class MonthGrid extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _WeekdayLabels(
-          highlightWeekends: highlightWeekends,
-          firstDayOfWeek: firstDayOfWeek,
-        ),
         for (var weekIndex = 0; weekIndex < weeks.length; weekIndex++)
           _buildWeekRow(
             weeks[weekIndex],
@@ -128,8 +138,10 @@ class MonthGrid extends StatelessWidget {
   }
 }
 
-class _WeekdayLabels extends StatelessWidget {
-  const _WeekdayLabels({
+/// The narrow weekday names above the grid, starting on [firstDayOfWeek].
+class WeekdayLabels extends StatelessWidget {
+  const WeekdayLabels({
+    super.key,
     required this.highlightWeekends,
     required this.firstDayOfWeek,
   });

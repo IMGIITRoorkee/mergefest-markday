@@ -182,16 +182,16 @@ void main() {
     await tester.pumpWidget(rangeCalendar());
     await tapDay(tester, DateTime(2026, 12, 28));
     await tester.tap(find.byTooltip('Next month'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tapDay(tester, DateTime(2027, 1, 6));
 
     expect(reports.last, (DateTime(2026, 12, 28), DateTime(2027, 1, 6)));
 
     await tester.tap(find.byTooltip('Next month'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Previous month'));
     await tester.tap(find.byTooltip('Previous month'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('December 2026'), findsOneWidget);
 
     expect(cell(tester, DateTime(2026, 12, 28)).isSelected, isTrue);

@@ -19,3 +19,6 @@
 - `firstDayOfWeek` chooses the day each week starts on, Monday by default.
 - Add optional `end` field to `MarkdayEvent`, render multi-day events as bars across weeks, and export `eventCoversDay`.
 - `dimPastDays` fades the number and event dots of days before today.
+- Swipe, or drag with a mouse, to move between months, which now slide in and out.
+- `MarkdayWeekView` shows a week with hours, with overlapping events side by side, and events of 24 hours or more in a strip above the hours. It takes the same `firstDayOfWeek` as `MarkdayCalendar`.
+- `initialSelectedDay` starts the calendar with a day selected, without calling `onDaySelected`.
