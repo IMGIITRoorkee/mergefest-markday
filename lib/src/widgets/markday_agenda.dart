@@ -20,9 +20,9 @@ import 'markday_day_events.dart';
 /// [endDate] (90 days from [startDate] by default).
 ///
 /// Give it the same [controller] as a [MarkdayCalendar] to link the two:
-/// selecting a day scrolls the agenda to that day, or to the next day that has
-/// events, and scrolling the agenda shows the month of the day at the top in
-/// the calendar, without changing the selected day.
+/// selecting a day, or the first day of a range, scrolls the agenda to it, or
+/// to the next day that has events, and scrolling the agenda shows the month
+/// of the day at the top in the calendar, without changing the selection.
 ///
 /// The agenda lists only [events]. It doesn't show the events a calendar's
 /// `eventLoader` loads, even when the two share a controller.
@@ -102,8 +102,12 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> {
   /// later frames do nothing once a newer one has started.
   int _scrollGeneration = 0;
 
-  /// The controller's selected day the last time the agenda looked.
-  DateTime? _selectedDay;
+  /// The day the agenda follows, the selected day or the first day of a
+  /// range, the last time it looked.
+  DateTime? _followedDay;
+
+  static DateTime? _dayToFollow(MarkdayController? controller) =>
+      controller?.selectedDay ?? controller?.rangeStart;
 
   @override
   void initState() {
@@ -125,12 +129,12 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> {
   }
 
   void _attach(MarkdayController? controller) {
-    _selectedDay = controller?.selectedDay;
+    _followedDay = _dayToFollow(controller);
     if (controller == null) return;
     controller.addListener(_handleControllerChanged);
-    if (_selectedDay != null) {
+    if (_followedDay != null) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted && widget.controller == controller) _scrollToSelectedDay();
+        if (mounted && widget.controller == controller) _scrollToFollowedDay();
       });
     }
   }
@@ -144,19 +148,20 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> {
 
   /// The controller also notifies when the month changes (including when the
   /// agenda itself changes it) and when loaded events arrive, so only a new
-  /// selected day scrolls the agenda.
+  /// selected day, or a new first day of a range, scrolls the agenda. Picking
+  /// the last day of a range leaves it where it is.
   void _handleControllerChanged() {
-    final selected = widget.controller?.selectedDay;
-    if (isSameDay(selected, _selectedDay) ||
-        (selected == null && _selectedDay == null)) {
+    final followed = _dayToFollow(widget.controller);
+    if (isSameDay(followed, _followedDay) ||
+        (followed == null && _followedDay == null)) {
       return;
     }
-    _selectedDay = selected;
-    if (selected != null) _scrollToSelectedDay();
+    _followedDay = followed;
+    if (followed != null) _scrollToFollowedDay();
   }
 
-  void _scrollToSelectedDay() {
-    final selected = widget.controller?.selectedDay;
+  void _scrollToFollowedDay() {
+    final selected = _dayToFollow(widget.controller);
     if (selected == null || _days.isEmpty || !mounted) return;
 
     final index = _lowerBound(_days, dateOnly(selected));

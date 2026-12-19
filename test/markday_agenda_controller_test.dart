@@ -307,6 +307,31 @@ void main() {
     expect(months, isEmpty);
   });
 
+  testWidgets('in range mode it follows the first day of the range',
+      (tester) async {
+    await pumpHost(tester);
+
+    controller.selectRange(DateTime(2027, 3, 9));
+    await tester.pumpAndSettle();
+    expect(offsetFromTop(tester, DateTime(2027, 3, 9)), closeTo(0, 0.5));
+
+    // Picking the last day leaves the agenda where it is.
+    controller.selectRange(DateTime(2027, 3, 9), DateTime(2027, 3, 21));
+    await tester.pumpAndSettle();
+    expect(offsetFromTop(tester, DateTime(2027, 3, 9)), closeTo(0, 0.5));
+
+    // A range picked backwards starts at the earlier day.
+    controller.selectRange(DateTime(2027, 4, 17), DateTime(2027, 2, 13));
+    await tester.pumpAndSettle();
+    expect(controller.rangeStart, DateTime(2027, 2, 13));
+    expect(offsetFromTop(tester, DateTime(2027, 2, 13)), closeTo(0, 0.5));
+
+    // Clearing the range doesn't move it either.
+    controller.clearSelection();
+    await tester.pumpAndSettle();
+    expect(offsetFromTop(tester, DateTime(2027, 2, 13)), closeTo(0, 0.5));
+  });
+
   testWidgets('scrolls only the agenda, not a scroll view around it',
       (tester) async {
     tester.view.physicalSize = const Size(800, 700);
