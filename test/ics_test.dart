@@ -60,6 +60,41 @@ void main() {
       expect(ics.contains('DTEND:'), isFalse);
     });
 
+    test('writes DTEND in UTC for an event with an end', () {
+      final end = DateTime(2026, 12, 23, 17);
+      final lines = eventsToIcs([
+        MarkdayEvent(
+          title: 'Hiring drive',
+          date: DateTime.utc(2026, 12, 21, 9),
+          end: DateTime.utc(2026, 12, 23, 17),
+        ),
+        MarkdayEvent(
+          title: 'Local times',
+          date: DateTime(2026, 12, 21, 9),
+          end: end,
+        ),
+      ]).split('\r\n');
+
+      final first = lines.indexOf('DTSTART:20261221T090000Z');
+      expect(lines[first + 1], 'DTEND:20261223T170000Z');
+      final ends = lines.where((line) => line.startsWith('DTEND:')).toList();
+      expect(ends, hasLength(2));
+      expect(DateTime.parse(ends.last.substring(6)), end.toUtc());
+    });
+
+    test('omits DTEND when the end is not after the start', () {
+      final start = DateTime.utc(2026, 12, 21, 9);
+      final ics = eventsToIcs([
+        MarkdayEvent(title: 'Same time', date: start, end: start),
+        MarkdayEvent(
+          title: 'Backwards',
+          date: start,
+          end: DateTime.utc(2026, 12, 20),
+        ),
+      ]);
+      expect(ics, isNot(contains('DTEND')));
+    });
+
     test('keeps UID deterministic across exports and list insertions', () {
       final target = MarkdayEvent(
         title: 'Acme Corp online assessment',

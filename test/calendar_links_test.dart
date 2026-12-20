@@ -153,4 +153,42 @@ void main() {
       expect(uri.queryParameters.containsKey('body'), isFalse);
     });
   });
+
+  group('an event with an end', () {
+    final drive = MarkdayEvent(
+      title: 'Hiring drive',
+      date: DateTime.utc(2026, 12, 21, 9),
+      end: DateTime.utc(2026, 12, 23, 17),
+    );
+
+    test('ends at its end in both links', () {
+      expect(googleCalendarLink(drive).queryParameters['dates'],
+          '20261221T090000Z/20261223T170000Z');
+      expect(outlookCalendarLink(drive).queryParameters['enddt'],
+          '2026-12-23T17:00:00Z');
+    });
+
+    test('ends after the duration when one is given', () {
+      const duration = Duration(minutes: 90);
+      expect(
+          googleCalendarLink(drive, duration: duration)
+              .queryParameters['dates'],
+          '20261221T090000Z/20261221T103000Z');
+      expect(
+          outlookCalendarLink(drive, duration: duration)
+              .queryParameters['enddt'],
+          '2026-12-21T10:30:00Z');
+    });
+
+    test('lasts an hour when the end is not after the start', () {
+      final start = DateTime.utc(2026, 12, 21, 9);
+      for (final end in [start, DateTime.utc(2026, 12, 20)]) {
+        final event = MarkdayEvent(title: 'Talk', date: start, end: end);
+        expect(googleCalendarLink(event).queryParameters['dates'],
+            '20261221T090000Z/20261221T100000Z');
+        expect(outlookCalendarLink(event).queryParameters['enddt'],
+            '2026-12-21T10:00:00Z');
+      }
+    });
+  });
 }
