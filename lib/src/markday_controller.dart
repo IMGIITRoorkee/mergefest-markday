@@ -50,7 +50,13 @@ class MarkdayController extends ChangeNotifier {
     return firstOfMonth(today) == month ? today : month;
   }
 
-  /// Called by the calendar with its first weekday, or null for a full month.
+  /// Sets the first weekday in week format, or null for a full month.
+  ///
+  /// [MarkdayCalendar] calls this for you. Apps should change
+  /// [MarkdayCalendar.format] and [MarkdayCalendar.firstDayOfWeek] instead.
+  /// Calling this directly can leave the controller and the calendar's pages
+  /// using different formats until the widget configures the controller again.
+  /// Listeners are notified after the frame because the widget may be building.
   void setWeekFormat(int? firstDayOfWeek) {
     if (firstDayOfWeek == _weekStartsOn) return;
     if (firstDayOfWeek == null) {
@@ -62,7 +68,8 @@ class MarkdayController extends ChangeNotifier {
     _notifyAfterFrame();
   }
 
-  /// The focus after moving [offset] weeks, or null outside the limits.
+  /// Returns the focus [offset] weeks away without moving the calendar.
+  /// Returns null in month format or if the whole week is outside the limits.
   DateTime? weekTarget(int offset) {
     final start = weekStart;
     if (start == null) return null;

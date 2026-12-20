@@ -70,6 +70,7 @@ void main() {
     final interview = event('Interview', DateTime(2027, 1, 2));
     december.answer.complete([interview]);
     await tester.pumpAndSettle();
+    expect(server.requests, [december]);
     expect(dots, findsOneWidget);
 
     controller.nextWeek();
