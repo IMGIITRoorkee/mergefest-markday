@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import '../color_contrast.dart';
 import '../material.dart';
 import '../week_layout.dart';
