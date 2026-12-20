@@ -99,6 +99,18 @@ final googleUri = googleCalendarLink(event);
 final outlookUri = outlookCalendarLink(event);
 ```
 
+Or build links for users to subscribe to a live `.ics` feed:
+
+```dart
+final feed = calendarFeedLinks(
+  Uri.parse('https://example.com/placements/feed.ics'),
+  name: 'Placements',
+);
+// feed.webcal  -> webcal://... (Apple Calendar / phones)
+// feed.google  -> https://calendar.google.com/calendar/r?cid=...
+// feed.outlook -> https://outlook.live.com/calendar/0/addfromweb?...
+```
+
 For a scrolling list of upcoming events grouped by day, use `MarkdayAgenda`:
 
 ```dart
@@ -260,6 +272,20 @@ for (final match in matches) {
 - Every word has to appear in the title or description, ignoring case and in any order, as the start of a word: "acme interview" finds "Acme Corp interviews", but "oa" doesn't find "board".
 - A recurring event is found at each of its occurrences in the range. A multi-day event is found once, at its start, even if it started before `firstDay`.
 - A query with no words finds nothing.
+
+To display events across a horizontal date axis with one pinned row per group (`MarkdayEvent.group`), use `MarkdayTimeline`:
+
+```dart
+MarkdayTimeline(
+  events: events,
+  onEventTap: (event, day) {
+    // day is the tapped occurrence date
+  },
+)
+```
+
+- Named groups are ordered by their earliest upcoming event (or `groupOrder` if given), and events with `group == null` appear in a bottom `Other` row.
+- Supports diagonal scrolling with pinned group labels and date headers, two-finger pinch and Ctrl/Cmd + scroll wheel zoom, light/dark themes, and RTL layouts.
 
 Requires Flutter 3.24 or newer.
 

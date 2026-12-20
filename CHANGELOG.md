@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- Add optional `group` field to `MarkdayEvent` and `MarkdayTimeline` to display events on a horizontal date axis with one pinned row per group, two-dimensional scrolling, pinch/wheel zoom, and RTL support.
 - First version: a month calendar with event markers.
 - Export events to iCalendar (`.ics`) via `eventsToIcs`.
 - `MarkdayDayEvents` lists the selected day's events.
@@ -27,4 +28,4 @@
 - `MarkdayFormat.week` shows one week and lets the arrows and swipes move by a week.
 - `eventsToIcs` preserves recurring events, their duration and skipped dates in a single iCalendar event.
 - `ensureVisibleColor` and `colorContrastRatio` keep event colours visible on any background.
-- `MarkdayCalendar` and `MarkdayAgenda` move on to the new day at midnight, without the app rebuilding them.
+- `MarkdayCalendar`, `MarkdayAgenda` and `MarkdayTimeline` move on to the new day at midnight, without the app rebuilding them.

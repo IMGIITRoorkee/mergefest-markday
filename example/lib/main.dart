@@ -152,10 +152,24 @@ class _ExamplePageState extends State<ExamplePage> {
     downloadIcsFile('placement-events.ics', ics);
   }
 
+  Map<String, Uri> _feedLinks() {
+    final feedUrl = Uri.base.scheme == 'https'
+        ? Uri.base.resolve('sample-feed.ics')
+        : Uri.parse(
+            'https://imgiitroorkee.github.io/mergefest-markday/sample-feed.ics',
+          );
+    final links = calendarFeedLinks(feedUrl, name: 'markday sample placements');
+    return {
+      'Apple Calendar / Phone (webcal)': links.webcal,
+      'Google Calendar': links.google,
+      'Outlook': links.outlook,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 4,
       child: Scaffold(
         floatingActionButton: FloatingActionButton(
           onPressed: _addEvent,
@@ -192,6 +206,7 @@ class _ExamplePageState extends State<ExamplePage> {
             tabs: [
               Tab(text: 'Calendar'),
               Tab(text: 'From a server'),
+              Tab(text: 'Timeline'),
             ],
           ),
         ),
@@ -226,11 +241,29 @@ class _ExamplePageState extends State<ExamplePage> {
                     _controller.clearSelection();
                   }),
                 ),
+                const Divider(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Text(
+                    'Subscribe to feed',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                for (final entry in _feedLinks().entries)
+                  ListTile(
+                    leading: const Icon(Icons.rss_feed),
+                    title: Text(entry.key),
+                    onTap: () => launchUrl(
+                      entry.value,
+                      mode: LaunchMode.externalApplication,
+                    ),
+                  ),
               ],
             ),
           ),
         ),
         body: TabBarView(
+          physics: const NeverScrollableScrollPhysics(),
           children: [
             Column(
               children: [
@@ -263,6 +296,23 @@ class _ExamplePageState extends State<ExamplePage> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
                 child: const ServerDemoPage(),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: MarkdayTimeline(
+                events: _visibleEvents,
+                onEventTap: (event, day) {
+                  final formatted =
+                      MaterialLocalizations.of(context).formatMediumDate(day);
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(
+                        content: Text('${event.title} · $formatted'),
+                      ),
+                    );
+                },
               ),
             ),
           ],

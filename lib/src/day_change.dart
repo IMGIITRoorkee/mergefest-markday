@@ -25,6 +25,10 @@ mixin RebuildOnNewDay<T extends StatefulWidget> on State<T> {
     _waitForNewDay();
   }
 
+  /// Called just before the rebuild, for a widget that keeps today's date.
+  @protected
+  void onNewDay() {}
+
   void _waitForNewDay() {
     final now = currentTime();
     final untilMidnight =
@@ -33,7 +37,12 @@ mixin RebuildOnNewDay<T extends StatefulWidget> on State<T> {
       untilMidnight < _longestWait ? untilMidnight : _longestWait,
       () {
         final today = dateOnly(currentTime());
-        if (today != _day) setState(() => _day = today);
+        if (today != _day) {
+          setState(() {
+            _day = today;
+            onNewDay();
+          });
+        }
         _waitForNewDay();
       },
     );

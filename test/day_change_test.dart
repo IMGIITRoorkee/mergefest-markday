@@ -113,4 +113,41 @@ void main() {
     await tester.pump(const Duration(minutes: 2));
     expect(find.text('Acme OA'), findsOneWidget);
   });
+
+  group('the timeline', () {
+    final events = [
+      MarkdayEvent(title: 'Acme OA', date: DateTime(2026, 12, 16, 10)),
+    ];
+
+    /// The day numbers drawn in bold, which is only today's.
+    List<String?> boldDays(WidgetTester tester) => [
+          for (final text in tester.widgetList<Text>(find.byType(Text)))
+            if (int.tryParse(text.data ?? '') != null &&
+                text.style?.fontWeight == FontWeight.w800)
+              text.data,
+        ];
+
+    testWidgets('moves its today line at midnight, and nothing else',
+        (tester) async {
+      await tester.pumpWidget(wrap(MarkdayTimeline(events: events)));
+      await tester.pump();
+      expect(boldDays(tester), ['15']);
+      final before = tester.getTopLeft(find.text('15'));
+
+      await wait(tester, const Duration(seconds: 60));
+      expect(boldDays(tester), ['15']);
+      await wait(tester, const Duration(seconds: 30));
+      expect(boldDays(tester), ['16']);
+      expect(tester.getTopLeft(find.text('15')), before);
+    });
+
+    testWidgets('stays on the today it was given', (tester) async {
+      await tester.pumpWidget(
+        wrap(MarkdayTimeline(today: DateTime(2026, 12, 15), events: events)),
+      );
+      await tester.pump();
+      await wait(tester, const Duration(seconds: 90));
+      expect(boldDays(tester), ['15']);
+    });
+  });
 }
