@@ -75,6 +75,23 @@ Export events as an RFC 5545 `.ics` string:
 final ics = eventsToIcs(events);
 ```
 
+One-off events export in UTC. Recurring events keep their original clock time.
+For example, a local Tuesday at 02:00 imports as Tuesday at 02:00 in the
+receiver's time zone (a floating time). No named time zone travels with the
+file. Explicit UTC series stay in UTC, so their local display can change with
+daylight saving. Calendar apps may handle floating times and DST gaps differently.
+
+Each series uses one `VEVENT`. Skipped dates become `EXDATE` and still count
+towards `COUNT`. If the first date falls outside the pattern, it becomes an
+`RDATE` and the rule starts on the first matching date with one fewer occurrence
+when counted. If none can occur, only the original start and exclusions remain.
+`MarkdayRecurrence.fromRRule` reads the rule itself. Apply `RDATE` and `EXDATE`
+separately to recover the full set of dates.
+
+If `end` is after the start, `DTEND` uses the same time format as `DTSTART`.
+When the rule starts on a later date, the end keeps its clock time and day offset
+like the week view, even across daylight saving changes.
+
 Or build an "Add to Google Calendar" / "Add to Outlook" link for a single event. It ends at the event's `end`, or after `duration` if you pass one, or after 1 hour (`defaultEventDuration`) when it has neither:
 
 ```dart
