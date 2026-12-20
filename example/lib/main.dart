@@ -155,7 +155,7 @@ class _ExamplePageState extends State<ExamplePage> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 4,
       child: Scaffold(
         floatingActionButton: FloatingActionButton(
           onPressed: _addEvent,
@@ -192,6 +192,7 @@ class _ExamplePageState extends State<ExamplePage> {
             tabs: [
               Tab(text: 'Calendar'),
               Tab(text: 'From a server'),
+              Tab(text: 'Timeline'),
             ],
           ),
         ),
@@ -231,6 +232,7 @@ class _ExamplePageState extends State<ExamplePage> {
           ),
         ),
         body: TabBarView(
+          physics: const NeverScrollableScrollPhysics(),
           children: [
             Column(
               children: [
@@ -263,6 +265,23 @@ class _ExamplePageState extends State<ExamplePage> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
                 child: const ServerDemoPage(),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: MarkdayTimeline(
+                events: _visibleEvents,
+                onEventTap: (event, day) {
+                  final formatted =
+                      MaterialLocalizations.of(context).formatMediumDate(day);
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(
+                        content: Text('${event.title} · $formatted'),
+                      ),
+                    );
+                },
               ),
             ),
           ],

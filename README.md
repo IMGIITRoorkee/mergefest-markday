@@ -261,6 +261,20 @@ for (final match in matches) {
 - A recurring event is found at each of its occurrences in the range. A multi-day event is found once, at its start, even if it started before `firstDay`.
 - A query with no words finds nothing.
 
+To display events across a horizontal date axis with one pinned row per group (`MarkdayEvent.group`), use `MarkdayTimeline`:
+
+```dart
+MarkdayTimeline(
+  events: events,
+  onEventTap: (event, day) {
+    // day is the tapped occurrence date
+  },
+)
+```
+
+- Named groups are ordered by their earliest upcoming event (or `groupOrder` if given), and events with `group == null` appear in a bottom `Other` row.
+- Supports diagonal scrolling with pinned group labels and date headers, two-finger pinch and Ctrl/Cmd + scroll wheel zoom, light/dark themes, and RTL layouts.
+
 Requires Flutter 3.24 or newer.
 
 ## Contributing
