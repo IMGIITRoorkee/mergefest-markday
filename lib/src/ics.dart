@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'date_utils.dart';
 import 'markday_event.dart';
 
 /// Serializes [events] into an RFC 5545 compliant iCalendar (`.ics`) string.
@@ -26,10 +27,17 @@ String eventsToIcs(
     lines.add('BEGIN:VEVENT');
     lines.add(_foldLine('UID:${_buildUid(event)}'));
     lines.add('DTSTAMP:${_formatUtc(stamp)}');
-    lines.add('DTSTART:${_formatUtc(startUtc)}');
-    final end = event.end;
-    if (end != null && end.isAfter(event.date)) {
-      lines.add('DTEND:${_formatUtc(end)}');
+    if (event.isAllDay) {
+      // DTEND is the day after the last day, as the end is not included.
+      final next = dayAfterLastCovered(event.date, event.end);
+      lines.add('DTSTART;VALUE=DATE:${_formatDate(event.date)}');
+      lines.add('DTEND;VALUE=DATE:${_formatDate(next)}');
+    } else {
+      lines.add('DTSTART:${_formatUtc(startUtc)}');
+      final end = event.end;
+      if (end != null && end.isAfter(event.date)) {
+        lines.add('DTEND:${_formatUtc(end)}');
+      }
     }
     lines.add(_foldLine('SUMMARY:${_escapeText(event.title)}'));
 
@@ -47,9 +55,10 @@ String eventsToIcs(
 
 String _buildUid(MarkdayEvent event) {
   final startUtc = event.date.toUtc();
-  final start = _formatUtc(startUtc);
-  final payload =
-      '${event.title}\x00${startUtc.millisecondsSinceEpoch}\x00${event.description ?? ''}';
+  // An all-day event keeps the same UID in every time zone.
+  final start = event.isAllDay ? _formatDate(event.date) : _formatUtc(startUtc);
+  final key = event.isAllDay ? start : '${startUtc.millisecondsSinceEpoch}';
+  final payload = '${event.title}\x00$key\x00${event.description ?? ''}';
   final h1 = _fnv1a32(payload, 0x811c9dc5);
   final h2 = _fnv1a32(payload, 0x010003);
   final hex =
@@ -65,6 +74,10 @@ int _fnv1a32(String input, int offsetBasis) {
   }
   return hash.toUnsigned(32);
 }
+
+String _formatDate(DateTime date) => '${date.year.toString().padLeft(4, '0')}'
+    '${date.month.toString().padLeft(2, '0')}'
+    '${date.day.toString().padLeft(2, '0')}';
 
 String _formatUtc(DateTime utc) {
   final d = utc.toUtc();

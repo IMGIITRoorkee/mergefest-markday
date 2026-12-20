@@ -84,3 +84,11 @@ int lastCoveredDayNumber(DateTime start, DateTime? end) {
 
 int eventSpanDays(DateTime start, DateTime? end) =>
     lastCoveredDayNumber(start, end) - dayNumber(start) + 1;
+
+/// The day after the last day that an event from [start] to [end] covers, as
+/// midnight in UTC. Calendars write a range of dates without its last day, so
+/// this is what an all-day event's end is exported as. It follows the same
+/// rules as the bars: [end] counts on the day it is written, and an end at
+/// midnight finishes at the close of the day before.
+DateTime dayAfterLastCovered(DateTime start, DateTime? end) =>
+    dayFromNumber(lastCoveredDayNumber(start, end) + 1);

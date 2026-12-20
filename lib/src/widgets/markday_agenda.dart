@@ -35,6 +35,7 @@ class MarkdayAgenda extends StatefulWidget {
     this.eventBuilder,
     this.emptyState = const Text('No upcoming events.'),
     this.padding,
+    this.allDayLabel = 'All day',
     this.controller,
   });
 
@@ -62,6 +63,9 @@ class MarkdayAgenda extends StatefulWidget {
 
   /// Padding around the scrolling list.
   final EdgeInsetsGeometry? padding;
+
+  /// Shown instead of a time on all-day events.
+  final String allDayLabel;
 
   /// Links the agenda to a [MarkdayCalendar] that uses the same controller.
   ///
@@ -303,6 +307,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> {
     return MarkdayDayEvents(
       day: day,
       events: grouped[day]!,
+      allDayLabel: widget.allDayLabel,
       eventBuilder: eventBuilder == null
           ? null
           : (context, event) => eventBuilder(context, event, day),
