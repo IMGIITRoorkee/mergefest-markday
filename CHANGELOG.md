@@ -27,3 +27,4 @@
 - `MarkdayFormat.week` shows one week and lets the arrows and swipes move by a week.
 - `eventsToIcs` preserves recurring events, their duration and skipped dates in a single iCalendar event.
 - `ensureVisibleColor` and `colorContrastRatio` keep event colours visible on any background.
+- `MarkdayCalendar` and `MarkdayAgenda` move on to the new day at midnight, without the app rebuilding them.
