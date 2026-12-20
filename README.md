@@ -99,6 +99,18 @@ final googleUri = googleCalendarLink(event);
 final outlookUri = outlookCalendarLink(event);
 ```
 
+Or build links for users to subscribe to a live `.ics` feed:
+
+```dart
+final feed = calendarFeedLinks(
+  Uri.parse('https://example.com/placements/feed.ics'),
+  name: 'Placements',
+);
+// feed.webcal  -> webcal://... (Apple Calendar / phones)
+// feed.google  -> https://calendar.google.com/calendar/r?cid=...
+// feed.outlook -> https://outlook.live.com/calendar/0/addfromweb?...
+```
+
 For a scrolling list of upcoming events grouped by day, use `MarkdayAgenda`:
 
 ```dart

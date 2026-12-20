@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../color_contrast.dart';
 import '../date_utils.dart';
 import '../markday_event.dart';
 import '../material.dart';
@@ -349,7 +350,12 @@ class _MiniMonthCard extends StatelessWidget {
     final isToday = isSameDay(day, today);
     final keyDay = dayNumber(day);
     final hasEvent = markedDays.containsKey(keyDay);
-    final dotColor = markedDays[keyDay] ?? colors.primary;
+    final dotColor = hasEvent
+        ? ensureVisibleColor(
+            markedDays[keyDay] ?? colors.primary,
+            colors.surfaceContainerLow,
+          )
+        : null;
     final isWeekend = highlightWeekends &&
         (day.weekday == DateTime.saturday || day.weekday == DateTime.sunday);
 

@@ -76,7 +76,7 @@ class _ExamplePageState extends State<ExamplePage>
     // Start with today selected, so its events show on the first frame.
     _controller = MarkdayController(initialSelectedDay: DateTime.now())
       ..addListener(_onControllerChanged);
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
   }
 
   @override
@@ -155,6 +155,20 @@ class _ExamplePageState extends State<ExamplePage>
     downloadIcsFile('placement-events.ics', ics);
   }
 
+  Map<String, Uri> _feedLinks() {
+    final feedUrl = Uri.base.scheme == 'https'
+        ? Uri.base.resolve('sample-feed.ics')
+        : Uri.parse(
+            'https://imgiitroorkee.github.io/mergefest-markday/sample-feed.ics',
+          );
+    final links = calendarFeedLinks(feedUrl, name: 'markday sample placements');
+    return {
+      'Apple Calendar / Phone (webcal)': links.webcal,
+      'Google Calendar': links.google,
+      'Outlook': links.outlook,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -194,7 +208,6 @@ class _ExamplePageState extends State<ExamplePage>
           tabs: const [
             Tab(text: 'Calendar'),
             Tab(text: 'Year'),
-            Tab(text: 'Agenda'),
             Tab(text: 'From a server'),
             Tab(text: 'Timeline'),
           ],
@@ -231,6 +244,23 @@ class _ExamplePageState extends State<ExamplePage>
                   _controller.clearSelection();
                 }),
               ),
+              const Divider(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Text(
+                  'Subscribe to feed',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              for (final entry in _feedLinks().entries)
+                ListTile(
+                  leading: const Icon(Icons.rss_feed),
+                  title: Text(entry.key),
+                  onTap: () => launchUrl(
+                    entry.value,
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
             ],
           ),
         ),
@@ -284,18 +314,6 @@ class _ExamplePageState extends State<ExamplePage>
                   _controller.showMonth(month);
                   _tabController.animateTo(0);
                 },
-              ),
-            ),
-          ),
-          Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: MarkdayAgenda(
-                events: _visibleEvents,
-                padding: const EdgeInsets.all(16),
-                eventBuilder: (context, event, day) =>
-                    _buildEventTile(context, event, day: day),
               ),
             ),
           ),
