@@ -182,7 +182,7 @@ void main() {
       // Faded alpha (97) is preserved after adjusting the base colour.
       expect(dot.color.alpha, 97);
     });
-  
+
     testWidgets(
       'MarkdayWeekView adjusts low-contrast colours and keeps text >= 4.5 across dark/light themes and alpha',
       (tester) async {
@@ -230,7 +230,8 @@ void main() {
         );
 
         final bar = tester.widget<EventBar>(find.byType(EventBar).first);
-        expect(colorContrastRatio(bar.color, darkSurface), greaterThanOrEqualTo(3.0));
+        expect(colorContrastRatio(bar.color, darkSurface),
+            greaterThanOrEqualTo(3.0));
         final barText = tester.widget<Text>(find.text('All-day indigo'));
         expect(
           colorContrastRatio(barText.style!.color!, bar.color),
@@ -243,9 +244,12 @@ void main() {
             matching: find.byType(WeekEventBlock),
           );
           final mat = tester.widget<Material>(
-            find.descendant(of: blockFinder, matching: find.byType(Material)).first,
+            find
+                .descendant(of: blockFinder, matching: find.byType(Material))
+                .first,
           );
-          expect(colorContrastRatio(mat.color!, darkSurface), greaterThanOrEqualTo(3.0));
+          expect(colorContrastRatio(mat.color!, darkSurface),
+              greaterThanOrEqualTo(3.0));
           final txt = tester.widget<Text>(find.text(label));
           final renderedBg = mat.color!.opacity < 1.0
               ? Color.alphaBlend(mat.color!, darkSurface)
@@ -291,7 +295,8 @@ void main() {
         await tester.pumpAndSettle();
 
         final lightBar = tester.widget<EventBar>(find.byType(EventBar).first);
-        expect(colorContrastRatio(lightBar.color, lightSurface), greaterThanOrEqualTo(3.0));
+        expect(colorContrastRatio(lightBar.color, lightSurface),
+            greaterThanOrEqualTo(3.0));
         final lightBarText = tester.widget<Text>(find.text('All-day yellow'));
         expect(
           colorContrastRatio(lightBarText.style!.color!, lightBar.color),
@@ -303,9 +308,12 @@ void main() {
           matching: find.byType(WeekEventBlock),
         );
         final lightMat = tester.widget<Material>(
-          find.descendant(of: lightBlockFinder, matching: find.byType(Material)).first,
+          find
+              .descendant(of: lightBlockFinder, matching: find.byType(Material))
+              .first,
         );
-        expect(colorContrastRatio(lightMat.color!, lightSurface), greaterThanOrEqualTo(3.0));
+        expect(colorContrastRatio(lightMat.color!, lightSurface),
+            greaterThanOrEqualTo(3.0));
         final lightTxt = tester.widget<Text>(find.text('Timed yellow'));
         expect(
           colorContrastRatio(lightTxt.style!.color!, lightMat.color!),
