@@ -10,6 +10,7 @@ class MarkdayDayEvents extends StatelessWidget {
     required this.day,
     required this.events,
     this.eventBuilder,
+    this.onUrlTap,
     this.emptyState = const Text('Nothing on this day.'),
   });
 
@@ -20,6 +21,12 @@ class MarkdayDayEvents extends StatelessWidget {
 
   /// Replaces the default row for each event.
   final Widget Function(BuildContext context, MarkdayEvent event)? eventBuilder;
+
+  /// Called when the user taps an event with a URL.
+  ///
+  /// The app decides how to open the URL. This package does not depend on
+  /// a URL-launching plugin.
+  final void Function(Uri url)? onUrlTap;
 
   /// Shown when [events] is empty.
   final Widget emptyState;
@@ -41,16 +48,18 @@ class MarkdayDayEvents extends StatelessWidget {
         if (sorted.isEmpty)
           Padding(padding: const EdgeInsets.only(top: 8), child: emptyState),
         for (final event in sorted)
-          eventBuilder?.call(context, event) ?? _EventTile(event: event),
+          eventBuilder?.call(context, event) ??
+              _EventTile(event: event, onUrlTap: onUrlTap),
       ],
     );
   }
 }
 
 class _EventTile extends StatelessWidget {
-  const _EventTile({required this.event});
+  const _EventTile({required this.event, this.onUrlTap});
 
   final MarkdayEvent event;
+  final void Function(Uri url)? onUrlTap;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +68,15 @@ class _EventTile extends StatelessWidget {
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
+      onTap: event.url != null && onUrlTap != null
+          ? () => onUrlTap!(event.url!)
+          : null,
+      trailing: event.url == null
+          ? null
+          : const Tooltip(
+              message: 'Event link',
+              child: Icon(Icons.link),
+            ),
       leading: CircleAvatar(
         radius: 6,
         backgroundColor: ensureVisibleColor(

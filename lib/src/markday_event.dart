@@ -9,6 +9,7 @@ class MarkdayEvent {
     this.end,
     this.color,
     this.description,
+    this.url,
     this.recurrence,
     this.group,
   });
@@ -30,6 +31,11 @@ class MarkdayEvent {
   final Color? color;
 
   final String? description;
+
+  /// Optional link associated with this event, such as an assessment or call.
+  ///
+  /// Apps decide how to open it when the user taps the event row.
+  final Uri? url;
 
   /// How the event repeats, or null if it happens once.
   final MarkdayRecurrence? recurrence;

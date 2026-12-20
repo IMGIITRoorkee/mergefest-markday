@@ -45,6 +45,11 @@ String eventsToIcs(
       lines.add(_foldLine('DESCRIPTION:${_escapeText(description)}'));
     }
 
+    final url = event.url;
+    if (url != null) {
+      lines.add(_foldLine('URL:$url'));
+    }
+
     lines.add('END:VEVENT');
   }
 
