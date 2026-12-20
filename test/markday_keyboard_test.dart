@@ -175,7 +175,7 @@ void main() {
         ),
       ),
     );
-    
+
     // Tab 1: Previous month
     // Tab 2: Month/year picker
     // Tab 3: Today

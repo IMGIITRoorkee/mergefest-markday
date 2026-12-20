@@ -648,7 +648,8 @@ void main() {
     expect(find.text('2037 – 2048'), findsOneWidget);
   });
 
-  testWidgets('reopening year selection highlights the most recently selected year',
+  testWidgets(
+      'reopening year selection highlights the most recently selected year',
       (tester) async {
     await tester.pumpWidget(
       wrap(
@@ -675,16 +676,21 @@ void main() {
 
     // 2032 should be highlighted, not the original year 2026.
     final selectedYear = tester.widget<Container>(
-      find.ancestor(
-        of: find.text('2032'),
-        matching: find.byType(Container),
-      ).first,
+      find
+          .ancestor(
+            of: find.text('2032'),
+            matching: find.byType(Container),
+          )
+          .first,
     );
 
     final decoration = selectedYear.decoration as BoxDecoration;
 
-    expect(decoration.color, Theme.of(tester.element(find.text('2032')))
-        .colorScheme.primaryContainer);
+    expect(
+        decoration.color,
+        Theme.of(tester.element(find.text('2032')))
+            .colorScheme
+            .primaryContainer);
   });
 
   testWidgets('puts a dot under each event, at most three per day',
