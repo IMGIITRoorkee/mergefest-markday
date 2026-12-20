@@ -8,6 +8,7 @@ import 'recurrence.dart';
 /// Serializes [events] into an RFC 5545 compliant iCalendar (`.ics`) string.
 ///
 /// Local series use floating times. UTC series and one-off events use UTC.
+/// An event with a [MarkdayEvent.end] after its start gets a `DTEND`.
 String eventsToIcs(
   List<MarkdayEvent> events, {
   DateTime? now,
@@ -27,10 +28,14 @@ String eventsToIcs(
     lines.add(_foldLine('UID:${_buildUid(event)}'));
     lines.add('DTSTAMP:${_formatUtc(stamp)}');
     final rule = event.recurrence;
+    final end = event.end;
     if (rule == null) {
       lines.add('DTSTART:${_formatUtc(event.date)}');
+      if (end != null && end.isAfter(event.date)) {
+        lines.add('DTEND:${_formatUtc(end)}');
+      }
     } else {
-      lines.addAll(_seriesLines(event.date, rule));
+      lines.addAll(_seriesLines(event.date, end, rule));
     }
     lines.add(_foldLine('SUMMARY:${_escapeText(event.title)}'));
 
@@ -46,9 +51,18 @@ String eventsToIcs(
   return '${lines.join('\r\n')}\r\n';
 }
 
-Iterable<String> _seriesLines(DateTime start, MarkdayRecurrence rule) sync* {
+Iterable<String> _seriesLines(
+  DateTime start,
+  DateTime? end,
+  MarkdayRecurrence rule,
+) sync* {
   final first = firstRuleDate(start, rule);
   yield 'DTSTART:${_formatDateTime(first ?? start, start)}';
+  if (end != null && end.isAfter(start)) {
+    final anchor = first == null ? start : atTimeOf(start, first);
+    final seriesEnd = anchor.add(end.difference(start));
+    yield 'DTEND:${_formatDateTime(seriesEnd, seriesEnd)}';
+  }
   if (first != null) {
     final extraStart = !isSameDay(first, start);
     const names = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];

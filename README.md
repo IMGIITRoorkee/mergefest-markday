@@ -88,7 +88,10 @@ when counted. If none can occur, only the original start and exclusions remain.
 `MarkdayRecurrence.fromRRule` reads the rule itself. Apply `RDATE` and `EXDATE`
 separately to recover the full set of dates.
 
-Or build an "Add to Google Calendar" / "Add to Outlook" link for a single event (defaults to 1 hour via `defaultEventDuration`):
+If `end` is after the start, `DTEND` uses the same time format as `DTSTART`.
+When the rule starts on a later date, the end moves with it to preserve the duration.
+
+Or build an "Add to Google Calendar" / "Add to Outlook" link for a single event. It ends at the event's `end`, or after `duration` if you pass one, or after 1 hour (`defaultEventDuration`) when it has neither:
 
 ```dart
 final googleUri = googleCalendarLink(event);
@@ -199,6 +202,24 @@ How taps work in range mode:
 - Changing `selectionMode` clears the selection, so a range never stays drawn in single mode.
 
 Read or set the range from code with `controller.rangeStart`, `controller.rangeEnd` and `controller.selectRange(start, end)`.
+
+To find events by text, use `searchEvents`. It returns each match with the date that occurrence starts, soonest first:
+
+```dart
+final matches = searchEvents(
+  events,
+  'acme interview',
+  firstDay: DateTime.now(),
+  lastDay: DateTime.now().add(const Duration(days: 365)),
+);
+for (final match in matches) {
+  print('${match.event.title} on ${match.date}');
+}
+```
+
+- Every word has to appear in the title or description, ignoring case and in any order, as the start of a word: "acme interview" finds "Acme Corp interviews", but "oa" doesn't find "board".
+- A recurring event is found at each of its occurrences in the range. A multi-day event is found once, at its start, even if it started before `firstDay`.
+- A query with no words finds nothing.
 
 Requires Flutter 3.24 or newer.
 

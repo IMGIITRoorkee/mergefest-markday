@@ -49,6 +49,51 @@ void _checkRoundTrip(MarkdayEvent event, DateTime end) {
 }
 
 void main() {
+  test('moving a Wednesday start to Friday preserves the overnight duration',
+      () {
+    final event = MarkdayEvent(
+      title: 'Night shift',
+      date: DateTime(2027, 1, 6, 23, 30),
+      end: DateTime(2027, 1, 7, 1),
+      recurrence: MarkdayRecurrence(
+        frequency: MarkdayFrequency.weekly,
+        weekdays: {DateTime.friday},
+        count: 3,
+        skipDates: {DateTime(2027, 1, 6)},
+      ),
+    );
+    expect(
+        _lines(event),
+        containsAll([
+          'DTSTART:20270108T233000',
+          'DTEND:20270109T010000',
+          'RRULE:FREQ=WEEKLY;BYDAY=FR;COUNT=2',
+          'RDATE:20270106T233000',
+          'EXDATE:20270106T233000',
+        ]));
+    _checkRoundTrip(event, DateTime(2027, 2));
+  });
+
+  test('UTC series use UTC for both start and end and omit invalid ends', () {
+    final start = DateTime.utc(2027, 1, 5, 14);
+    List<String> exportWithEnd(DateTime end) => _lines(MarkdayEvent(
+          title: 'Weekly test',
+          date: start,
+          end: end,
+          recurrence: MarkdayRecurrence(frequency: MarkdayFrequency.weekly),
+        ));
+    expect(
+        exportWithEnd(DateTime.utc(2027, 1, 5, 15).toLocal()),
+        containsAll([
+          'DTSTART:20270105T140000Z',
+          'DTEND:20270105T150000Z',
+        ]));
+    for (final end in [start, start.subtract(const Duration(minutes: 1))]) {
+      expect(exportWithEnd(end).where((line) => line.startsWith('DTEND:')),
+          isEmpty);
+    }
+  });
+
   test('02:00 Tuesday stays Tuesday even when UTC is Monday', () {
     final lines = _lines(_event(
         _TuesdayInIndia(),
