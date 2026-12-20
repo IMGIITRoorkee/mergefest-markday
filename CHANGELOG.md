@@ -26,3 +26,5 @@
 - `initialSelectedDay` starts the calendar with a day selected, without calling `onDaySelected`.
 - `eventsToIcs`, `googleCalendarLink` and `outlookCalendarLink` use an event's `end`. The links' `duration` is now optional, and wins over `end` when given.
 - `MarkdayFormat.week` shows one week and lets the arrows and swipes move by a week.
+- `eventsToIcs` preserves recurring events, their duration and skipped dates in a single iCalendar event.
+- `ensureVisibleColor` and `colorContrastRatio` keep event colours visible on any background.
