@@ -1,3 +1,4 @@
+import 'package:markday/src/widgets/week_blocks.dart';
 // ignore_for_file: deprecated_member_use
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
@@ -181,5 +182,136 @@ void main() {
       // Faded alpha (97) is preserved after adjusting the base colour.
       expect(dot.color.alpha, 97);
     });
+  
+    testWidgets(
+      'MarkdayWeekView adjusts low-contrast colours and keeps text >= 4.5 across dark/light themes and alpha',
+      (tester) async {
+        const darkIndigo = Color(0xFF3F51B5);
+        const paleYellow = Color(0xFFFFF59D);
+        final translucentIndigo = darkIndigo.withAlpha(180);
+        final day = DateTime(2020, 1, 8);
+
+        // Dark theme: low-contrast indigo all-day bar + timed blocks + translucent alpha
+        final darkTheme = ThemeData.dark();
+        final darkSurface = darkTheme.colorScheme.surface;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: darkTheme,
+            home: Scaffold(
+              body: SizedBox(
+                width: 800,
+                height: 600,
+                child: MarkdayWeekView(
+                  initialWeek: day,
+                  events: [
+                    MarkdayEvent(
+                      title: 'All-day indigo',
+                      date: day,
+                      end: DateTime(2020, 1, 9),
+                      color: darkIndigo,
+                    ),
+                    MarkdayEvent(
+                      title: 'Timed indigo',
+                      date: DateTime(2020, 1, 8, 9, 0),
+                      end: DateTime(2020, 1, 8, 10, 0),
+                      color: darkIndigo,
+                    ),
+                    MarkdayEvent(
+                      title: 'Translucent block',
+                      date: DateTime(2020, 1, 8, 11, 0),
+                      end: DateTime(2020, 1, 8, 12, 0),
+                      color: translucentIndigo,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final bar = tester.widget<EventBar>(find.byType(EventBar).first);
+        expect(colorContrastRatio(bar.color, darkSurface), greaterThanOrEqualTo(3.0));
+        final barText = tester.widget<Text>(find.text('All-day indigo'));
+        expect(
+          colorContrastRatio(barText.style!.color!, bar.color),
+          greaterThanOrEqualTo(4.5),
+        );
+
+        for (final label in ['Timed indigo', 'Translucent block']) {
+          final blockFinder = find.ancestor(
+            of: find.text(label),
+            matching: find.byType(WeekEventBlock),
+          );
+          final mat = tester.widget<Material>(
+            find.descendant(of: blockFinder, matching: find.byType(Material)).first,
+          );
+          expect(colorContrastRatio(mat.color!, darkSurface), greaterThanOrEqualTo(3.0));
+          final txt = tester.widget<Text>(find.text(label));
+          final renderedBg = mat.color!.opacity < 1.0
+              ? Color.alphaBlend(mat.color!, darkSurface)
+              : mat.color!;
+          expect(
+            colorContrastRatio(txt.style!.color!, renderedBg),
+            greaterThanOrEqualTo(4.5),
+          );
+        }
+
+        // Light theme: pale yellow on light surface
+        final lightTheme = ThemeData.light();
+        final lightSurface = lightTheme.colorScheme.surface;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: lightTheme,
+            home: Scaffold(
+              body: SizedBox(
+                width: 800,
+                height: 600,
+                child: MarkdayWeekView(
+                  initialWeek: day,
+                  events: [
+                    MarkdayEvent(
+                      title: 'All-day yellow',
+                      date: day,
+                      end: DateTime(2020, 1, 9),
+                      color: paleYellow,
+                    ),
+                    MarkdayEvent(
+                      title: 'Timed yellow',
+                      date: DateTime(2020, 1, 8, 9, 0),
+                      end: DateTime(2020, 1, 8, 10, 0),
+                      color: paleYellow,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+
+        final lightBar = tester.widget<EventBar>(find.byType(EventBar).first);
+        expect(colorContrastRatio(lightBar.color, lightSurface), greaterThanOrEqualTo(3.0));
+        final lightBarText = tester.widget<Text>(find.text('All-day yellow'));
+        expect(
+          colorContrastRatio(lightBarText.style!.color!, lightBar.color),
+          greaterThanOrEqualTo(4.5),
+        );
+
+        final lightBlockFinder = find.ancestor(
+          of: find.text('Timed yellow'),
+          matching: find.byType(WeekEventBlock),
+        );
+        final lightMat = tester.widget<Material>(
+          find.descendant(of: lightBlockFinder, matching: find.byType(Material)).first,
+        );
+        expect(colorContrastRatio(lightMat.color!, lightSurface), greaterThanOrEqualTo(3.0));
+        final lightTxt = tester.widget<Text>(find.text('Timed yellow'));
+        expect(
+          colorContrastRatio(lightTxt.style!.color!, lightMat.color!),
+          greaterThanOrEqualTo(4.5),
+        );
+      },
+    );
   });
 }
