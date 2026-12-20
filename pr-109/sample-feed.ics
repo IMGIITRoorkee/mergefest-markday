@@ -1,0 +1,21 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//markday//example//EN
+X-WR-CALNAME:markday sample placements
+BEGIN:VEVENT
+UID:sample-oa-1@markday.example
+DTSTAMP:20261215T000000Z
+DTSTART:20261221T123000Z
+DTEND:20261221T140000Z
+SUMMARY:Acme Corp online assessment
+DESCRIPTION:90 minutes\, 3 coding questions
+END:VEVENT
+BEGIN:VEVENT
+UID:sample-interview-1@markday.example
+DTSTAMP:20261215T000000Z
+DTSTART:20261224T043000Z
+DTEND:20261224T053000Z
+SUMMARY:Globex interviews
+DESCRIPTION:Shortlist out the evening before
+END:VEVENT
+END:VCALENDAR
