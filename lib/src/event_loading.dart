@@ -2,8 +2,8 @@ import 'markday_event.dart';
 
 /// Fetches the events between [firstDay] and [lastDay], both inclusive.
 ///
-/// [MarkdayCalendar] calls it with the first and last day of the grid on
-/// screen, so the days it shows from the months next to it are included.
+/// [MarkdayCalendar] requests the full month grid even in week format,
+/// including any days from the months next to it.
 typedef MarkdayEventLoader = Future<List<MarkdayEvent>> Function(
   DateTime firstDay,
   DateTime lastDay,
