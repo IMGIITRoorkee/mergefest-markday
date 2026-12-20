@@ -25,3 +25,4 @@
 - `MarkdayWeekView` shows a week with hours, with overlapping events side by side, and events of 24 hours or more in a strip above the hours. It takes the same `firstDayOfWeek` as `MarkdayCalendar`.
 - `initialSelectedDay` starts the calendar with a day selected, without calling `onDaySelected`.
 - `eventsToIcs`, `googleCalendarLink` and `outlookCalendarLink` use an event's `end`. The links' `duration` is now optional, and wins over `end` when given.
+- `MarkdayFormat.week` shows one week and lets the arrows and swipes move by a week.
