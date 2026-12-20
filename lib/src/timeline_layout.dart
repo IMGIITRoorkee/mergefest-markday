@@ -325,3 +325,16 @@ double zoomScrollOffset({
   final last = (endX / dayWidth).ceil().clamp(0, totalDays - 1);
   return (first, last);
 }
+
+/// Computes a zoomed-in day width that separates touching pills inside a merged
+/// bar and makes individual labels readable, clamped to [minDayWidth, maxDayWidth].
+double targetDayWidthForMergedBar({
+  required double currentDayWidth,
+  required double minDayWidth,
+  required double maxDayWidth,
+  double minGap = 1.0,
+}) {
+  final minSeparatingWidth = kBarHorizontalGap + minGap + 0.5;
+  final desired = max(max(currentDayWidth * 2.5, 28.0), minSeparatingWidth);
+  return desired.clamp(minDayWidth, maxDayWidth);
+}

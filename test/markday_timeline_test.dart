@@ -442,4 +442,139 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'tapping a merged pill zooms in until its pills separate instead of firing onEventTap',
+    (tester) async {
+      final tapped = <String>[];
+      final d1 = DateTime(2026, 3, 10);
+      final d2 = DateTime(2026, 3, 11);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              height: 240,
+              child: MarkdayTimeline(
+                today: d1,
+                firstDay: DateTime(2026, 1, 1),
+                lastDay: DateTime(2026, 12, 31),
+                initialVisibleDays: 180,
+                maxVisibleDays: 240,
+                onEventTap: (event, _) => tapped.add(event.title),
+                events: [
+                  MarkdayEvent(title: 'First Kickoff', date: d1, group: 'Team'),
+                  MarkdayEvent(title: 'Second Review', date: d2, group: 'Team'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Zoomed out to 180 days: the two adjacent pills merge into one pill.
+      final mergedFinder = find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            (w.properties.label?.startsWith('2 events:') ?? false),
+      );
+      expect(mergedFinder, findsOneWidget);
+
+      // Tapping the merged pill zooms in and separates them without firing onEventTap.
+      await tester.tap(mergedFinder);
+      await tester.pumpAndSettle();
+
+      expect(tapped, isEmpty);
+      expect(mergedFinder, findsNothing);
+      expect(find.text('First Kickoff'), findsOneWidget);
+      expect(find.text('Second Review'), findsOneWidget);
+
+      // Tapping each separated pill now fires onEventTap for that specific event.
+      await tester.tap(find.text('Second Review'));
+      await tester.pumpAndSettle();
+      expect(tapped, ['Second Review']);
+    },
+  );
+
+  testWidgets(
+    'merged pill falls back to onEventTap when already at max zoom and separates cleanly in RTL',
+    (tester) async {
+      final tapped = <String>[];
+      final d1 = DateTime(2026, 3, 10);
+      final d2 = DateTime(2026, 3, 11);
+
+      // Edge case: already at max zoom (initialVisibleDays: 2) -> falls back to onEventTap
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              height: 240,
+              child: MarkdayTimeline(
+                today: d1,
+                firstDay: DateTime(2026, 1, 1),
+                lastDay: DateTime(2026, 12, 31),
+                initialVisibleDays: 2,
+                minVisibleDays: 2,
+                onEventTap: (event, _) => tapped.add(event.title),
+                events: [
+                  MarkdayEvent(title: 'Locked A', date: d1, group: 'Team'),
+                  MarkdayEvent(title: 'Locked B', date: d2, group: 'Team'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // At max zoom (initialVisibleDays: 2 -> dayWidth == maxW), d1 and d2 are already separate.
+      await tester.tap(find.text('Locked A'));
+      await tester.pumpAndSettle();
+      expect(tapped, ['Locked A']);
+
+      final mergedFinder = find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            (w.properties.label?.startsWith('2 events:') ?? false),
+      );
+
+      // Edge case: RTL directionality separates merged pills on tap
+      tapped.clear();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 360,
+                height: 240,
+                child: MarkdayTimeline(
+                  today: d1,
+                  firstDay: DateTime(2026, 1, 1),
+                  lastDay: DateTime(2026, 12, 31),
+                  initialVisibleDays: 180,
+                  maxVisibleDays: 240,
+                  onEventTap: (event, _) => tapped.add(event.title),
+                  events: [
+                    MarkdayEvent(title: 'RTL First', date: d1, group: 'Team'),
+                    MarkdayEvent(title: 'RTL Second', date: d2, group: 'Team'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(mergedFinder);
+      await tester.pumpAndSettle();
+      expect(tapped, isEmpty);
+      expect(find.text('RTL First'), findsOneWidget);
+      expect(find.text('RTL Second'), findsOneWidget);
+    },
+  );
 }

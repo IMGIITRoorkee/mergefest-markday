@@ -231,6 +231,43 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
     });
   }
 
+  void _zoomToMergedBar(TimelineBar bar, double gridWidth, bool isRtl) {
+    final currentW = _dayWidth;
+    if (currentW == null) return;
+    final (minW, maxW) = _dayWidthBounds(gridWidth);
+    final nextW = targetDayWidthForMergedBar(
+      currentDayWidth: currentW,
+      minDayWidth: minW,
+      maxDayWidth: maxW,
+    );
+    if ((nextW - currentW).abs() < 0.01) {
+      widget.onEventTap?.call(bar.event, bar.day);
+      return;
+    }
+
+    final pillCenterDay = bar.startDayOffset + (bar.daySpan / 2.0);
+    final maxExtent = max(0.0, _totalDays * nextW - gridWidth);
+    final targetOffset =
+        ((pillCenterDay * nextW) - (gridWidth / 2.0)).clamp(0.0, maxExtent);
+
+    setState(() {
+      _dayWidth = nextW;
+      _pendingScrollOffset = targetOffset;
+      _lastPinchTargetOffset = targetOffset;
+      _ensureLayout(nextW);
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _pendingScrollOffset;
+      _pendingScrollOffset = null;
+      if (target != null && _horizontalController.hasClients) {
+        _horizontalController.jumpTo(
+          target.clamp(0.0, _horizontalController.position.maxScrollExtent),
+        );
+      }
+    });
+  }
+
   void _handlePointerSignal(
     PointerSignalEvent event,
     double gridWidth,
@@ -478,6 +515,8 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
                                   laneHeight: widget.laneHeight,
                                   rowVerticalPadding: widget.rowVerticalPadding,
                                   onEventTap: widget.onEventTap,
+                                  onMergedPillTap: (bar) =>
+                                      _zoomToMergedBar(bar, gridWidth, isRtl),
                                   isRtl: isRtl,
                                 ),
                               ),
@@ -729,6 +768,7 @@ class _TimelineTwoDimensionalGrid extends TwoDimensionalScrollView {
     required this.laneHeight,
     required this.rowVerticalPadding,
     required this.onEventTap,
+    this.onMergedPillTap,
     required this.isRtl,
   }) : super(
           diagonalDragBehavior: DiagonalDragBehavior.free,
@@ -746,6 +786,7 @@ class _TimelineTwoDimensionalGrid extends TwoDimensionalScrollView {
   final double laneHeight;
   final double rowVerticalPadding;
   final void Function(MarkdayEvent event, DateTime day)? onEventTap;
+  final void Function(TimelineBar bar)? onMergedPillTap;
   final bool isRtl;
 
   @override
@@ -767,6 +808,7 @@ class _TimelineTwoDimensionalGrid extends TwoDimensionalScrollView {
             laneHeight: laneHeight,
             rowVerticalPadding: rowVerticalPadding,
             onEventTap: onEventTap,
+            onMergedPillTap: onMergedPillTap,
             isRtl: isRtl,
           );
         },
@@ -933,6 +975,7 @@ class _TimelineRowTrack extends StatelessWidget {
     required this.laneHeight,
     required this.rowVerticalPadding,
     required this.onEventTap,
+    this.onMergedPillTap,
     required this.isRtl,
   });
 
@@ -946,6 +989,7 @@ class _TimelineRowTrack extends StatelessWidget {
   final double laneHeight;
   final double rowVerticalPadding;
   final void Function(MarkdayEvent event, DateTime day)? onEventTap;
+  final void Function(TimelineBar bar)? onMergedPillTap;
   final bool isRtl;
 
   @override
@@ -1020,8 +1064,11 @@ class _TimelineRowTrack extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
         child: InkWell(
           borderRadius: BorderRadius.circular(6),
-          onTap:
-              onEventTap == null ? null : () => onEventTap!(bar.event, bar.day),
+          onTap: bar.isMerged
+              ? (onMergedPillTap == null ? null : () => onMergedPillTap!(bar))
+              : (onEventTap == null
+                  ? null
+                  : () => onEventTap!(bar.event, bar.day)),
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: hasRoomForLabel ? 6 : 0,
