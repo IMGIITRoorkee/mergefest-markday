@@ -561,6 +561,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       _effectiveController.showMonth(selectedMonth);
     }
   }
+
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
