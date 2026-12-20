@@ -2,7 +2,6 @@
 
 ## 0.1.0 (unreleased)
 
-- Ensure event colours stay visible on light and dark backgrounds, and export `colorContrastRatio` and `ensureVisibleColor`.
 - First version: a month calendar with event markers.
 - Export events to iCalendar (`.ics`) via `eventsToIcs`.
 - `MarkdayDayEvents` lists the selected day's events.
@@ -27,3 +26,4 @@
 - `eventsToIcs`, `googleCalendarLink` and `outlookCalendarLink` use an event's `end`. The links' `duration` is now optional, and wins over `end` when given.
 - `MarkdayFormat.week` shows one week and lets the arrows and swipes move by a week.
 - `eventsToIcs` preserves recurring events, their duration and skipped dates in a single iCalendar event.
+- `ensureVisibleColor` and `colorContrastRatio` keep event colours visible on any background.
