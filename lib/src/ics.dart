@@ -4,6 +4,7 @@ import 'date_utils.dart';
 import 'markday_event.dart';
 import 'markday_recurrence.dart';
 import 'recurrence.dart';
+import 'week_layout.dart' show occurrenceEnd;
 
 /// Serializes [events] into an RFC 5545 compliant iCalendar (`.ics`) string.
 ///
@@ -35,7 +36,7 @@ String eventsToIcs(
         lines.add('DTEND:${_formatUtc(end)}');
       }
     } else {
-      lines.addAll(_seriesLines(event.date, end, rule));
+      lines.addAll(_seriesLines(event, rule));
     }
     lines.add(_foldLine('SUMMARY:${_escapeText(event.title)}'));
 
@@ -52,15 +53,15 @@ String eventsToIcs(
 }
 
 Iterable<String> _seriesLines(
-  DateTime start,
-  DateTime? end,
+  MarkdayEvent event,
   MarkdayRecurrence rule,
 ) sync* {
+  final start = event.date;
   final first = firstRuleDate(start, rule);
   yield 'DTSTART:${_formatDateTime(first ?? start, start)}';
-  if (end != null && end.isAfter(start)) {
-    final anchor = first == null ? start : atTimeOf(start, first);
-    final seriesEnd = anchor.add(end.difference(start));
+  final end = occurrenceEnd(event, first ?? start);
+  if (end != null) {
+    final seriesEnd = start.isUtc ? end.toUtc() : end.toLocal();
     yield 'DTEND:${_formatDateTime(seriesEnd, seriesEnd)}';
   }
   if (first != null) {

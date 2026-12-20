@@ -49,6 +49,26 @@ void _checkRoundTrip(MarkdayEvent event, DateTime end) {
 }
 
 void main() {
+  test('shifting past the March clock change keeps the 04:00 end', () {
+    // Los Angeles springs forward on March 14. Only five hours elapse
+    // overnight there, but the Monday occurrence still ends at 04:00.
+    final event = MarkdayEvent(
+      title: 'Night shift',
+      date: DateTime(2027, 3, 13, 22),
+      end: DateTime(2027, 3, 14, 4),
+      recurrence: MarkdayRecurrence(
+        frequency: MarkdayFrequency.weekly,
+        weekdays: {DateTime.monday},
+      ),
+    );
+    expect(
+        _lines(event),
+        containsAll([
+          'DTSTART:20270315T220000',
+          'DTEND:20270316T040000',
+        ]));
+  });
+
   test('moving a Wednesday start to Friday preserves the overnight duration',
       () {
     final event = MarkdayEvent(
