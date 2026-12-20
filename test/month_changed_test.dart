@@ -96,4 +96,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(changes, [DateTime(2027, 8)]);
   });
+
+  testWidgets('in week format it follows the first day of the visible week',
+      (tester) async {
+    // A selected day keeps the week from depending on today's date.
+    final weekly = MarkdayController(
+      initialMonth: DateTime(2026, 12),
+      initialSelectedDay: DateTime(2026, 12, 29),
+    );
+    addTearDown(weekly.dispose);
+    await tester.pumpWidget(wrap(MarkdayCalendar(
+      controller: weekly,
+      format: MarkdayFormat.week,
+      firstDayOfWeek: DateTime.monday,
+      onMonthChanged: changes.add,
+    )));
+    await tester.pumpAndSettle();
+    expect(weekly.weekStart, DateTime(2026, 12, 28));
+    expect(changes, isEmpty);
+
+    // Still the week of Dec 28 - Jan 3, so the row hasn't moved.
+    weekly.selectDay(DateTime(2027, 1, 2));
+    await tester.pumpAndSettle();
+    expect(weekly.weekStart, DateTime(2026, 12, 28));
+    expect(changes, isEmpty);
+
+    weekly.nextWeek();
+    await tester.pumpAndSettle();
+    expect(weekly.weekStart, DateTime(2027, 1, 4));
+    expect(changes, [DateTime(2027, 1)]);
+
+    // Another week in January isn't a change.
+    weekly.nextWeek();
+    await tester.pumpAndSettle();
+    expect(changes, [DateTime(2027, 1)]);
+  });
+
+  testWidgets('narrowing the months so the month is clamped counts as a change',
+      (tester) async {
+    controller.showMonth(DateTime(2027, 3));
+    await tester.pumpWidget(wrap(calendar()));
+    await tester.pumpAndSettle();
+    expect(changes, isEmpty);
+
+    await tester.pumpWidget(wrap(MarkdayCalendar(
+      controller: controller,
+      lastMonth: DateTime(2027, 2),
+      onMonthChanged: changes.add,
+    )));
+    await tester.pumpAndSettle();
+    expect(controller.month, DateTime(2027, 2));
+    expect(changes, [DateTime(2027, 2)]);
+  });
+
+  testWidgets('a month changed while the calendar was gone is not reported',
+      (tester) async {
+    await tester.pumpWidget(wrap(calendar()));
+    await tester.pumpWidget(wrap(const SizedBox()));
+
+    controller.showMonth(DateTime(2027, 6));
+    await tester.pumpWidget(wrap(calendar()));
+    await tester.pumpAndSettle();
+    expect(changes, isEmpty);
+  });
 }
