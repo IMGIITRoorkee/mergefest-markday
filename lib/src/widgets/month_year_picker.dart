@@ -18,6 +18,7 @@ class MonthYearPicker extends StatefulWidget {
 
 class _MonthYearPickerState extends State<MonthYearPicker> {
   late int _year;
+  late int _yearRangeAnchor;
   int _slideDirection = 1;
   bool _showingYears = false;
   double _arrowTurns = 0;
@@ -26,12 +27,13 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
   void initState() {
     super.initState();
     _year = widget.initialMonth.year;
+    _yearRangeAnchor = widget.initialMonth.year;
   }
 
   int get _yearRangeStart {
-    if (_year <= 8) return 1;
+    if (_yearRangeAnchor <= 8) return 1;
 
-    return 9 + ((_year - 9) ~/ 12) * 12;
+    return 9 + ((_yearRangeAnchor - 9) ~/ 12) * 12;
   }
 
   int get _yearRangeEnd =>
@@ -84,7 +86,7 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
               ? () {
                   setState(() {
                     _slideDirection = -1;
-                    _year = _yearRangeStart - 1;
+                    _yearRangeAnchor = _yearRangeStart - 1;
                   });
                 }
               : null,
@@ -134,7 +136,7 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
               ? () {
                   setState(() {
                     _slideDirection = 1;
-                    _year = _yearRangeEnd + 1;
+                    _yearRangeAnchor = _yearRangeEnd + 1;
                   });
                 }
               : null,
@@ -161,30 +163,27 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
       itemBuilder: (context, index) {
         final year = _yearRangeStart + index;
         final enabled = _hasSelectableMonthInYear(year);
-        final isSelected = year == widget.initialMonth.year;
+        final isSelected = year == _year;
 
-        return InkWell(
-          onTap: enabled
-              ? () {
-                  setState(() {
-                    _year = year;
-                    _showingYears = false;
-                    _slideDirection = 1;
-                  });
-                }
-              : null,
-          customBorder: const CircleBorder(),
-          child: Center(
+        return Center(
+          child: InkWell(
+            onTap: enabled
+                ? () {
+                    setState(() {
+                      _year = year;
+                      _yearRangeAnchor = year;
+                      _showingYears = false;
+                      _slideDirection = 1;
+                    });
+                  }
+                : null,
+            borderRadius: BorderRadius.circular(8),
             child: Container(
-              width: 52,
-              height: 52,
+              width: 64,
+              height: 48,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected ? colors.primary : colors.outlineVariant,
-                  width: isSelected ? 2 : 1,
-                ),
                 color: isSelected ? colors.primaryContainer : null,
+                borderRadius: BorderRadius.circular(8),
               ),
               alignment: Alignment.center,
               child: Text(
@@ -234,7 +233,7 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
     final dialogWidth = (screenWidth - 56).clamp(0.0, 420.0).toDouble();
 
     return AlertDialog(
-      alignment: Alignment.bottomCenter,
+      alignment: Alignment.center,
       insetPadding: const EdgeInsets.symmetric(
         horizontal: 16,
         vertical: 24,
@@ -245,6 +244,36 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            InkWell(
+              onTap: () {
+                Navigator.of(context).pop(
+                  DateTime(_year, widget.initialMonth.month),
+                );
+              },
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.primary,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  DateFormat.yMMMM(locale).format(
+                    DateTime(_year, widget.initialMonth.month),
+                  ),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: colors.onPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
             if (_showingYears)
               _buildYearNavigation(context)
             else
@@ -341,28 +370,22 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
                             final enabled = widget.isMonthEnabled(date);
 
                             final isSelected =
-                                _year == widget.initialMonth.year &&
-                                    month == widget.initialMonth.month;
+                                month == widget.initialMonth.month;
 
                             return Center(
                               child: InkWell(
                                 onTap: enabled
                                     ? () => Navigator.of(context).pop(date)
                                     : null,
-                                customBorder: const CircleBorder(),
+                                borderRadius: BorderRadius.circular(8),
                                 child: Container(
-                                  width: 52,
-                                  height: 52,
+                                  width: 64,
+                                  height: 48,
                                   decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
                                     color: isSelected
                                         ? colors.primaryContainer
                                         : null,
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? colors.primary
-                                          : colors.outlineVariant,
-                                    ),
+                                    borderRadius: BorderRadius.circular(8),
                                   ),
                                   alignment: Alignment.center,
                                   child: Text(
