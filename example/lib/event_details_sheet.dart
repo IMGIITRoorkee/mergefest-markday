@@ -1,16 +1,13 @@
-// ignore: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import 'package:markday/markday.dart';
 
 import 'sample_events.dart';
 
 String _typeOf(MarkdayEvent event) {
-  if (event.color == SampleEventType.assessment.color) {
-    return 'Online assessment';
+  for (final type in SampleEventType.values) {
+    if (type.color == event.color) return type.label;
   }
-  if (event.color == SampleEventType.test.color) return 'Test';
-  if (event.color == SampleEventType.interview.color) return 'Interview';
-  if (event.color == SampleEventType.deadline.color) return 'Deadline';
   return 'Other';
 }
 
@@ -21,8 +18,12 @@ void showEventDetails(
 }) {
   final localizations = MaterialLocalizations.of(context);
   final date = localizations.formatFullDate(day ?? event.date);
-  final time =
+  final startTime =
       localizations.formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
+  final endTime = event.end == null
+      ? null
+      : localizations.formatTimeOfDay(TimeOfDay.fromDateTime(event.end!));
+  final time = endTime == null ? startTime : '$startTime – $endTime';
   final description = event.description;
 
   showModalBottomSheet<void>(
