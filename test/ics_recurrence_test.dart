@@ -57,12 +57,12 @@ void _checkRoundTrip(MarkdayEvent event, DateTime end) {
   for (final line in lines) {
     if (line.startsWith('RDATE:')) dates.add(_parseIcsDateTime(field('RDATE')));
     if (line.startsWith('EXDATE:')) {
-    final exclusions =
-    field('EXDATE').split(',').map(DateTime.parse).toList();
+      final exclusions =
+          field('EXDATE').split(',').map(DateTime.parse).toList();
 
-dates.removeWhere(
-  (date) => exclusions.any(date.isAtSameMomentAs),
-);
+      dates.removeWhere(
+        (date) => exclusions.any(date.isAtSameMomentAs),
+      );
     }
   }
   expect(dates.toList()..sort(),
