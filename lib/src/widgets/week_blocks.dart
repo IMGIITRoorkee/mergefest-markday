@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+import '../color_contrast.dart';
 import '../material.dart';
 import '../week_layout.dart';
 
@@ -18,9 +20,19 @@ class WeekEventBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = segment.event.color ?? Theme.of(context).colorScheme.primary;
+    final colors = Theme.of(context).colorScheme;
+    final color = ensureVisibleColor(
+      segment.event.color ?? colors.primary,
+      colors.surface,
+    );
+    final effectiveBg =
+        color.opacity < 1.0 ? Color.alphaBlend(color, colors.surface) : color;
     final isDark =
-        ThemeData.estimateBrightnessForColor(color) == Brightness.dark;
+        ThemeData.estimateBrightnessForColor(effectiveBg) == Brightness.dark;
+    final candidateText =
+        isDark ? const Color(0xFFFAFAFA) : const Color(0xFF1A1A1A);
+    final textColor =
+        ensureVisibleColor(candidateText, effectiveBg, minContrast: 4.5);
     final textHeight =
         MediaQuery.textScalerOf(context).scale(_fontSize) * _lineHeight;
 
@@ -65,9 +77,7 @@ class WeekEventBlock extends StatelessWidget {
                     fontSize: _fontSize,
                     height: _lineHeight,
                     fontWeight: FontWeight.w500,
-                    color: isDark
-                        ? const Color(0xFFFAFAFA)
-                        : const Color(0xFF1A1A1A),
+                    color: textColor,
                   ),
                 ),
               );

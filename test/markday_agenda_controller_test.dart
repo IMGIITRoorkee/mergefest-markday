@@ -24,9 +24,14 @@ String heading(DateTime day) =>
     const DefaultMaterialLocalizations().formatFullDate(day);
 
 class _Host extends StatelessWidget {
-  const _Host({required this.controller, this.onDaySelected});
+  const _Host({
+    required this.controller,
+    this.onDaySelected,
+    this.format = MarkdayFormat.month,
+  });
 
   final MarkdayController? controller;
+  final MarkdayFormat format;
   final void Function(DateTime, List<MarkdayEvent>)? onDaySelected;
 
   @override
@@ -39,6 +44,7 @@ class _Host extends StatelessWidget {
             MarkdayCalendar(
               events: events,
               controller: controller,
+              format: format,
               onDaySelected: onDaySelected,
             ),
             Expanded(
@@ -252,6 +258,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.month, DateTime(2027, 1));
     expect(selected, [DateTime(2027, 1, 26)]);
+  });
+
+  testWidgets('scrolling the agenda shows the top day in week format',
+      (tester) async {
+    final selected = DateTime(2027, 1, 2);
+    controller.selectDay(selected);
+    await tester.pumpWidget(
+      _Host(controller: controller, format: MarkdayFormat.week),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.weekStart, DateTime(2026, 12, 28));
+
+    final target = DateTime(2027, 1, 9);
+    await tester.drag(
+      find.byType(MarkdayAgenda),
+      Offset(0, -offsetFromTop(tester, target)),
+      touchSlopY: 0,
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.weekStart, DateTime(2027, 1, 4));
+    expect(controller.weekFocus, target);
+    expect(controller.selectedDay, selected);
   });
 
   testWidgets('swapping, removing and disposing the controller',

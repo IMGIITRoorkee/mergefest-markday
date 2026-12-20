@@ -22,8 +22,8 @@ import 'markday_day_events.dart';
 ///
 /// Give it the same [controller] as a [MarkdayCalendar] to link the two:
 /// selecting a day, or the first day of a range, scrolls the agenda to it, or
-/// to the next day that has events, and scrolling the agenda shows the month
-/// of the day at the top in the calendar, without changing the selection.
+/// to the next day that has events. Scrolling the agenda shows the month or
+/// week of the day at the top without changing the selection.
 ///
 /// The agenda lists only [events]. It doesn't show the events a calendar's
 /// `eventLoader` loads, even when the two share a controller.
@@ -253,7 +253,12 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> {
       final controller = widget.controller;
       if (!mounted || controller == null || _scrollingToDay) return;
       final top = _topRow();
-      if (top != null) controller.showMonth(top.$1);
+      if (top == null) return;
+      if (controller.weekStart == null) {
+        controller.showMonth(top.$1);
+      } else {
+        controller.showDay(top.$1);
+      }
     });
   }
 

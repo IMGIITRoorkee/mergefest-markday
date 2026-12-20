@@ -10,6 +10,7 @@ class MarkdayEvent {
     this.color,
     this.description,
     this.recurrence,
+    this.group,
   });
 
   final String title;
@@ -44,4 +45,9 @@ class MarkdayEvent {
 
   /// How the event repeats, or null if it happens once.
   final MarkdayRecurrence? recurrence;
+
+  /// Optional row label in [MarkdayTimeline], such as a company or room name.
+  ///
+  /// Events without a group share a single row at the bottom.
+  final String? group;
 }

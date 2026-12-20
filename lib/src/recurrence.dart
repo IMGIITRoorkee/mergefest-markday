@@ -76,6 +76,26 @@ Iterable<DateTime> _seriesOccurrences(
   }
 }
 
+/// The first day matching the pattern, before exclusions. Unlike markday,
+/// iCalendar needs a DTSTART that fits the rule.
+DateTime? firstRuleDate(DateTime start, MarkdayRecurrence rule) {
+  final first = dayNumber(start);
+  final end = dayNumber(rule.until ?? DateTime.utc(9999, 12, 31));
+  // The Gregorian calendar repeats every 400 years. After a full cycle
+  // of monthly periods even an impossible rule (e.g. Feb 30) must stop.
+  final periods = rule.frequency == MarkdayFrequency.monthly ? 4800 : 2;
+  for (var i = 0; i < periods; i++) {
+    final (begin, days) = _period(rule, start, i);
+    if (begin > end) break;
+    for (final day in days) {
+      if (day < first) continue;
+      if (day > end || (day != first && rule.count == 1)) return null;
+      return dayFromNumber(day);
+    }
+  }
+  return null;
+}
+
 /// The day numbers of the series from [from] to [end], before skipping any.
 Iterable<int> _seriesDays(
   MarkdayRecurrence rule,
