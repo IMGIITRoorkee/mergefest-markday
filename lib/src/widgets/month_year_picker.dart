@@ -194,7 +194,7 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
                       ? (isSelected
                           ? colors.onPrimaryContainer
                           : colors.onSurface)
-                      : colors.onSurface.withValues(alpha: 0.38),
+                      : colors.onSurface.withAlpha(97),
                 ),
               ),
             ),
@@ -392,8 +392,7 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
                                     DateFormat.MMM(locale).format(date),
                                     style: TextStyle(
                                       color: !enabled
-                                          ? colors.onSurface
-                                              .withValues(alpha: 0.38)
+                                          ? colors.onSurface.withAlpha(97)
                                           : isSelected
                                               ? colors.onPrimaryContainer
                                               : colors.onSurface,
