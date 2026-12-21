@@ -169,9 +169,12 @@ class MarkdayCalendar extends StatefulWidget {
   /// [DateTime.sunday]. Defaults to Monday.
   final int firstDayOfWeek;
 
-  /// Fades the number and event dots of days before today. Off by default.
+  /// Fades the number, event dots, and multi-day bar segments of days before
+  /// today. Off by default.
   ///
-  /// Past days can still be tapped, and today and later days look the same.
+  /// Bars crossing today fade only up to yesterday while keeping their title
+  /// once on the unfaded part. Past days can still be tapped, and today and
+  /// later days look the same.
   final bool dimPastDays;
 
   /// Whether the calendar grid should request focus when first mounted.
