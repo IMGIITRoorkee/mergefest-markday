@@ -11,6 +11,7 @@ class MonthGrid extends StatelessWidget {
   const MonthGrid({
     super.key,
     required this.month,
+    required this.days,
     required this.today,
     required this.selectedDay,
     this.focusedDay,
@@ -26,6 +27,7 @@ class MonthGrid extends StatelessWidget {
   });
 
   final DateTime month;
+  final List<DateTime> days;
   final DateTime today;
   final DateTime? selectedDay;
   final DateTime? focusedDay;
@@ -67,7 +69,6 @@ class MonthGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final days = monthGridDays(month, firstDayOfWeek: firstDayOfWeek);
     final weeks = [
       for (var i = 0; i < days.length; i += 7) days.sublist(i, i + 7),
     ];
