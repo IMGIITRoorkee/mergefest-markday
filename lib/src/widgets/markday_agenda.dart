@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/scheduler.dart';
 
 import '../date_utils.dart';
+import '../day_change.dart';
 import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
@@ -74,7 +75,7 @@ class MarkdayAgenda extends StatefulWidget {
   State<MarkdayAgenda> createState() => _MarkdayAgendaState();
 }
 
-class _MarkdayAgendaState extends State<MarkdayAgenda> {
+class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   static const _gap = 16.0;
   static const _scrollDuration = Duration(milliseconds: 300);
 
@@ -311,7 +312,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> {
 
   @override
   Widget build(BuildContext context) {
-    final start = dateOnly(widget.startDate ?? DateTime.now());
+    final start = dateOnly(widget.startDate ?? currentTime());
     final end = widget.endDate != null ? dateOnly(widget.endDate!) : null;
     final grouped = _groupUpcomingEvents(widget.events, start, end);
     _days = grouped.keys.toList()..sort();
