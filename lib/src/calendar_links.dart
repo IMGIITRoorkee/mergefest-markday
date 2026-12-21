@@ -53,6 +53,7 @@ Uri outlookCalendarLink(
   });
 }
 
+
 String? _eventDetails(MarkdayEvent event) {
   final description = event.description;
   final url = event.url;
@@ -61,6 +62,49 @@ String? _eventDetails(MarkdayEvent event) {
   }
   if (description == null || description.isEmpty) return url.toString();
   return '$description\n${url.toString()}';
+}
+
+/// Links for subscribing a calendar app to a live `.ics` feed.
+class CalendarFeedLinks {
+  const CalendarFeedLinks({
+    required this.webcal,
+    required this.google,
+    required this.outlook,
+  });
+
+  /// A `webcal://` link, which phones and Apple Calendar open as a subscription.
+  final Uri webcal;
+
+  /// A Google Calendar "add by URL" subscription link.
+  final Uri google;
+
+  /// An Outlook "add from web" subscription link.
+  final Uri outlook;
+}
+
+/// Builds subscription links for a live `.ics` feed at [feedUrl].
+///
+/// Pass [name] to pre-fill the calendar title in Outlook's subscribe dialog.
+CalendarFeedLinks calendarFeedLinks(
+  Uri feedUrl, {
+  String? name,
+}) {
+  final webcal = feedUrl.replace(scheme: 'webcal');
+  final httpFeed =
+      feedUrl.scheme == 'webcal' ? feedUrl.replace(scheme: 'https') : feedUrl;
+
+  return CalendarFeedLinks(
+    webcal: webcal,
+    google: _buildHttpsUri('calendar.google.com', '/calendar/r', {
+      'cid': webcal.toString(),
+    }),
+    outlook: _buildHttpsUri('outlook.live.com', '/calendar/0/addfromweb', {
+      'url': httpFeed.toString(),
+      if (name != null && name.isNotEmpty) 'name': name,
+    }),
+  );
+}
+
 }
 
 DateTime _endFor(MarkdayEvent event, Duration? duration) {

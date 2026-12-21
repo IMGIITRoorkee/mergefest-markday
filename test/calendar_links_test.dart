@@ -247,4 +247,63 @@ void main() {
       }
     });
   });
+
+  group('calendarFeedLinks', () {
+    test('builds webcal, Google Calendar, and Outlook subscription links', () {
+      final feed = Uri.parse('https://example.com/placements/feed.ics');
+      final links = calendarFeedLinks(feed, name: 'Placements');
+
+      expect(
+          links.webcal.toString(), 'webcal://example.com/placements/feed.ics');
+
+      expect(links.google.scheme, 'https');
+      expect(links.google.host, 'calendar.google.com');
+      expect(links.google.path, '/calendar/r');
+      expect(links.google.queryParameters, {
+        'cid': 'webcal://example.com/placements/feed.ics',
+      });
+
+      expect(links.outlook.scheme, 'https');
+      expect(links.outlook.host, 'outlook.live.com');
+      expect(links.outlook.path, '/calendar/0/addfromweb');
+      expect(links.outlook.queryParameters, {
+        'url': 'https://example.com/placements/feed.ics',
+        'name': 'Placements',
+      });
+    });
+
+    test('encodes addresses with spaces and query strings', () {
+      final feed = Uri.parse(
+        'https://example.com/my feed.ics?dept=cse&year=2026',
+      );
+      final links = calendarFeedLinks(feed, name: 'Placement Feed');
+
+      expect(
+        links.webcal.toString(),
+        'webcal://example.com/my%20feed.ics?dept=cse&year=2026',
+      );
+      expect(
+        links.google.queryParameters['cid'],
+        'webcal://example.com/my%20feed.ics?dept=cse&year=2026',
+      );
+      expect(
+        links.outlook.queryParameters['url'],
+        'https://example.com/my%20feed.ics?dept=cse&year=2026',
+      );
+      expect(links.outlook.queryParameters['name'], 'Placement Feed');
+      expect(links.outlook.query, isNot(contains('+')));
+    });
+
+    test('normalizes webcal input to https for Outlook and omits empty name',
+        () {
+      final feed = Uri.parse('webcal://example.com/feed.ics');
+      final links = calendarFeedLinks(feed, name: '');
+
+      expect(links.webcal.toString(), 'webcal://example.com/feed.ics');
+      expect(
+        links.outlook.queryParameters,
+        {'url': 'https://example.com/feed.ics'},
+      );
+    });
+  });
 }
