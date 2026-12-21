@@ -275,4 +275,47 @@ void main() {
     expect(janDesk.dy, closeTo(aprDesk.dy, 0.01));
     expect(mayDesk.dy, greaterThan(janDesk.dy));
   });
+
+  testWidgets('adjusts a pale event colour so its dot stays visible',
+      (tester) async {
+    setViewport(tester, const Size(1200, 1200));
+    const pale = Color(0xFFFFFDE7);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF1B435E),
+            brightness: Brightness.light,
+          ),
+        ),
+        home: Scaffold(
+          body: MarkdayYear(
+            initialYear: 2026,
+            today: DateTime(2026, 6, 15),
+            events: [
+              MarkdayEvent(
+                title: 'Pale event',
+                date: DateTime(2026, 1, 10, 14),
+                color: pale,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final card = tester.widget<Material>(
+      find.byKey(const ValueKey('markday_year_month_2026_1')),
+    );
+    final dot = tester.widget<Container>(
+      find.byKey(const ValueKey('markday_year_mark_2026_1_10')),
+    );
+    final dotColor = (dot.decoration! as BoxDecoration).color!;
+    final surface = card.color!;
+
+    expect(dotColor, isNot(pale));
+    expect(dotColor, ensureVisibleColor(pale, surface));
+    expect(colorContrastRatio(dotColor, surface), greaterThanOrEqualTo(3.0));
+  });
 }

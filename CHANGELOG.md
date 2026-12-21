@@ -28,3 +28,4 @@
 - `MarkdayFormat.week` shows one week and lets the arrows and swipes move by a week.
 - `eventsToIcs` preserves recurring events, their duration and skipped dates in a single iCalendar event.
 - `ensureVisibleColor` and `colorContrastRatio` keep event colours visible on any background.
+- `MarkdayYear` shows all twelve months as compact grids with event dots, year navigation, and `onMonthSelected` to open a month.
