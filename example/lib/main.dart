@@ -53,11 +53,13 @@ class ExamplePage extends StatefulWidget {
 
 enum _CalendarView { month, week, hourly }
 
-class _ExamplePageState extends State<ExamplePage> {
+class _ExamplePageState extends State<ExamplePage>
+    with SingleTickerProviderStateMixin {
   final _sampleEvents = sampleEvents(DateTime.now());
   var _addedEvents = <MarkdayEvent>[];
   MarkdayEvent? _lastAdded;
   late final MarkdayController _controller;
+  late final TabController _tabController;
 
   bool _disableSundays = false;
   bool _showEvents = true;
@@ -74,10 +76,12 @@ class _ExamplePageState extends State<ExamplePage> {
     // Start with today selected, so its events show on the first frame.
     _controller = MarkdayController(initialSelectedDay: DateTime.now())
       ..addListener(_onControllerChanged);
+    _tabController = TabController(length: 4, vsync: this);
   }
 
   @override
   void dispose() {
+    _tabController.dispose();
     _controller
       ..removeListener(_onControllerChanged)
       ..dispose();
@@ -133,13 +137,12 @@ class _ExamplePageState extends State<ExamplePage> {
 
   /// Opens the search, and shows the day of the event the user picks.
   Future<void> _search(BuildContext context) async {
-    final tabs = DefaultTabController.of(context);
     final match = await showSearch(
       context: context,
       delegate: EventSearchDelegate(_visibleEvents),
     );
     if (match == null || !mounted) return;
-    tabs.animateTo(0);
+    _tabController.animateTo(0);
     // Both calendar formats show the selection. The hourly schedule doesn't.
     if (_view == _CalendarView.hourly) {
       setState(() => _view = _CalendarView.month);
@@ -168,155 +171,175 @@ class _ExamplePageState extends State<ExamplePage> {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 4,
-      child: Scaffold(
-        floatingActionButton: FloatingActionButton(
-          onPressed: _addEvent,
-          tooltip: 'Add event',
-          child: const Icon(Icons.add),
-        ),
-        appBar: AppBar(
-          title: const Text('markday example'),
-          actions: [
-            Builder(
-              builder: (context) => IconButton(
-                icon: const Icon(Icons.search),
-                tooltip: 'Search events',
-                onPressed: () => _search(context),
-              ),
+    return Scaffold(
+      floatingActionButton: FloatingActionButton(
+        onPressed: _addEvent,
+        tooltip: 'Add event',
+        child: const Icon(Icons.add),
+      ),
+      appBar: AppBar(
+        title: const Text('markday example'),
+        actions: [
+          Builder(
+            builder: (context) => IconButton(
+              icon: const Icon(Icons.search),
+              tooltip: 'Search events',
+              onPressed: () => _search(context),
             ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: FilledButton.tonalIcon(
-                onPressed: _exportIcs,
-                icon: const Icon(Icons.download),
-                label: const Text('Export .ics'),
-              ),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: FilledButton.tonalIcon(
+              onPressed: _exportIcs,
+              icon: const Icon(Icons.download),
+              label: const Text('Export .ics'),
             ),
-            Builder(
-              builder: (context) => IconButton(
-                icon: const Icon(Icons.settings),
-                tooltip: 'Settings',
-                onPressed: () => Scaffold.of(context).openEndDrawer(),
-              ),
+          ),
+          Builder(
+            builder: (context) => IconButton(
+              icon: const Icon(Icons.settings),
+              tooltip: 'Settings',
+              onPressed: () => Scaffold.of(context).openEndDrawer(),
             ),
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: const [
+            Tab(text: 'Calendar'),
+            Tab(text: 'Year'),
+            Tab(text: 'From a server'),
+            Tab(text: 'Timeline'),
           ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Calendar'),
-              Tab(text: 'From a server'),
-              Tab(text: 'Timeline'),
+        ),
+      ),
+      endDrawer: Drawer(
+        child: SafeArea(
+          child: ListView(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text(
+                  'Settings',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              SwitchListTile(
+                title: const Text('Show sample events'),
+                value: _showEvents,
+                onChanged: (value) => setState(() => _showEvents = value),
+              ),
+              SwitchListTile(
+                title: const Text('Disable Sundays'),
+                value: _disableSundays,
+                onChanged: (value) => setState(() {
+                  _disableSundays = value;
+                }),
+              ),
+              SwitchListTile(
+                title: const Text('Pick a range'),
+                value: _pickRange,
+                onChanged: (value) => setState(() {
+                  _pickRange = value;
+                  _controller.clearSelection();
+                }),
+              ),
+              const Divider(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Text(
+                  'Subscribe to feed',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              for (final entry in _feedLinks().entries)
+                ListTile(
+                  leading: const Icon(Icons.rss_feed),
+                  title: Text(entry.key),
+                  onTap: () => launchUrl(
+                    entry.value,
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
             ],
           ),
         ),
-        endDrawer: Drawer(
-          child: SafeArea(
-            child: ListView(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text(
-                    'Settings',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                SwitchListTile(
-                  title: const Text('Show sample events'),
-                  value: _showEvents,
-                  onChanged: (value) => setState(() => _showEvents = value),
-                ),
-                SwitchListTile(
-                  title: const Text('Disable Sundays'),
-                  value: _disableSundays,
-                  onChanged: (value) => setState(() {
-                    _disableSundays = value;
-                  }),
-                ),
-                SwitchListTile(
-                  title: const Text('Pick a range'),
-                  value: _pickRange,
-                  onChanged: (value) => setState(() {
-                    _pickRange = value;
-                    _controller.clearSelection();
-                  }),
-                ),
-                const Divider(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  child: Text(
-                    'Subscribe to feed',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ),
-                for (final entry in _feedLinks().entries)
-                  ListTile(
-                    leading: const Icon(Icons.rss_feed),
-                    title: Text(entry.key),
-                    onTap: () => launchUrl(
-                      entry.value,
-                      mode: LaunchMode.externalApplication,
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        physics: const NeverScrollableScrollPhysics(),
+        children: [
+          Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: SegmentedButton<_CalendarView>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: _CalendarView.month,
+                      label: Text('Month'),
                     ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        body: TabBarView(
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: SegmentedButton<_CalendarView>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(
-                          value: _CalendarView.month, label: Text('Month')),
-                      ButtonSegment(
-                          value: _CalendarView.week, label: Text('Week')),
-                      ButtonSegment(
-                          value: _CalendarView.hourly, label: Text('Hourly')),
-                    ],
-                    selected: {_view},
-                    onSelectionChanged: (selected) =>
-                        setState(() => _view = selected.single),
-                  ),
+                    ButtonSegment(
+                      value: _CalendarView.week,
+                      label: Text('Week'),
+                    ),
+                    ButtonSegment(
+                      value: _CalendarView.hourly,
+                      label: Text('Hourly'),
+                    ),
+                  ],
+                  selected: {_view},
+                  onSelectionChanged: (selected) =>
+                      setState(() => _view = selected.single),
                 ),
-                // The hourly schedule has its own scroll view.
-                Expanded(
-                    child: _view == _CalendarView.hourly
-                        ? _buildWeek()
-                        : _buildCalendar()),
-              ],
-            ),
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: const ServerDemoPage(),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: MarkdayTimeline(
+              // The hourly schedule has its own scroll view.
+              Expanded(
+                child: _view == _CalendarView.hourly
+                    ? _buildWeek()
+                    : _buildCalendar(),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1040),
+              child: MarkdayYear(
                 events: _visibleEvents,
-                onEventTap: (event, day) {
-                  final formatted =
-                      MaterialLocalizations.of(context).formatMediumDate(day);
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text('${event.title} · $formatted'),
-                      ),
-                    );
+                padding: const EdgeInsets.all(16),
+                onMonthSelected: (month) {
+                  setState(() => _view = _CalendarView.month);
+                  _controller.showMonth(month);
+                  _tabController.animateTo(0);
                 },
               ),
             ),
-          ],
-        ),
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: const ServerDemoPage(),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: MarkdayTimeline(
+              events: _visibleEvents,
+              onEventTap: (event, day) {
+                final formatted =
+                    MaterialLocalizations.of(context).formatMediumDate(day);
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(content: Text('${event.title} · $formatted')),
+                  );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

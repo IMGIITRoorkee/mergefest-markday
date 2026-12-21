@@ -287,6 +287,20 @@ MarkdayTimeline(
 - Named groups are ordered by their earliest upcoming event (or `groupOrder` if given), and events with `group == null` appear in a bottom `Other` row.
 - Supports diagonal scrolling with pinned group labels and date headers, two-finger pinch and Ctrl/Cmd + scroll wheel zoom, light/dark themes, and RTL layouts.
 
+To show all twelve months of a year at once with dots on days that have events, use `MarkdayYear`:
+
+```dart
+MarkdayYear(
+  events: events,
+  onMonthSelected: (month) {
+    controller.showMonth(month);
+  },
+)
+```
+
+- Marks single-day, multi-day and recurring events, highlights today, and switches years from the header.
+- `onMonthSelected` receives the first day of the tapped month (`DateTime(year, month)`), so you can jump straight to that month in a `MarkdayCalendar`.
+
 Requires Flutter 3.24 or newer.
 
 ## Contributing
