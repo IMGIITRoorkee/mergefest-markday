@@ -159,4 +159,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(changes, isEmpty);
   });
+
+  testWidgets('switching format is not reported', (tester) async {
+    final toggled = MarkdayController(
+      initialMonth: DateTime(2027, 1),
+      initialSelectedDay: DateTime(2027, 1, 1),
+    );
+    addTearDown(toggled.dispose);
+    Widget withFormat(MarkdayFormat format) => wrap(MarkdayCalendar(
+          controller: toggled,
+          format: format,
+          firstDayOfWeek: DateTime.monday,
+          onMonthChanged: changes.add,
+        ));
+
+    await tester.pumpWidget(withFormat(MarkdayFormat.month));
+    await tester.pumpAndSettle();
+    // The week of Jan 1 starts on Dec 28, but that's not a change.
+    await tester.pumpWidget(withFormat(MarkdayFormat.week));
+    await tester.pumpAndSettle();
+    expect(toggled.weekStart, DateTime(2026, 12, 28));
+    await tester.pumpWidget(withFormat(MarkdayFormat.month));
+    await tester.pumpAndSettle();
+    expect(changes, isEmpty);
+
+    // A real change afterwards is still reported.
+    toggled.nextMonth();
+    await tester.pumpAndSettle();
+    expect(changes, [DateTime(2027, 2)]);
+  });
 }

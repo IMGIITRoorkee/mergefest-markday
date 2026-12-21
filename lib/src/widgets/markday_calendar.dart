@@ -149,7 +149,10 @@ class MarkdayCalendar extends StatefulWidget {
   /// Called with the first day of the month on screen whenever it changes:
   /// by a swipe, the arrows, the keyboard, or [MarkdayController]. In
   /// [MarkdayFormat.week] that's the month of the first day of the visible
-  /// week, so moving within a week doesn't call it.
+  /// week, so moving within a week doesn't call it. It can also stay silent
+  /// when [MarkdayController.nextMonth] or Page Down moves to a week that
+  /// starts in the same month, so in week format read
+  /// [MarkdayController.weekStart] rather than [MarkdayController.month].
   ///
   /// Not called when the calendar first appears, so read the month it opens
   /// on from [MarkdayController.month] or [initialMonth]. To load a month's
@@ -215,6 +218,10 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   /// The month last reported to [MarkdayCalendar.onMonthChanged], so it's
   /// called once per change and not for the month the calendar opens on.
   late DateTime _reportedMonth;
+
+  /// Set while the format changes, so the month that change shows isn't
+  /// reported, the same as when the calendar first appears.
+  bool _formatChanging = false;
 
   /// More than zero while the calendar moves the pages itself, so that the
   /// scroll ending is not taken as a swipe.
@@ -416,6 +423,14 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   @override
   void didUpdateWidget(covariant MarkdayCalendar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.format != widget.format) {
+      _formatChanging = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _formatChanging = false;
+        _reportedMonth = _shownMonth;
+      });
+    }
     if (oldWidget.controller != widget.controller) {
       final oldController = oldWidget.controller ?? _internalController!;
       oldController.removeListener(_handleControllerChanged);
@@ -539,6 +554,10 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
   void _reportMonthChange() {
     final month = _shownMonth;
     if (month == _reportedMonth) return;
+    if (_formatChanging) {
+      _reportedMonth = month;
+      return;
+    }
     _reportedMonth = month;
     widget.onMonthChanged?.call(month);
   }
