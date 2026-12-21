@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:markday/markday.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -7,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'add_event_dialog.dart';
 import 'event_search_delegate.dart';
 import 'ics_download.dart';
+import 'ics_fetch.dart';
 import 'sample_events.dart';
 import 'server_demo.dart';
 
@@ -57,6 +61,10 @@ class _ExamplePageState extends State<ExamplePage>
     with SingleTickerProviderStateMixin {
   final _sampleEvents = sampleEvents(DateTime.now());
   var _addedEvents = <MarkdayEvent>[];
+  var _importedEvents = <MarkdayEvent>[];
+  final _icsUrlController = TextEditingController();
+  var _isImportingIcs = false;
+  var _icsStatus = '';
   MarkdayEvent? _lastAdded;
   late final MarkdayController _controller;
   late final TabController _tabController;
@@ -67,8 +75,11 @@ class _ExamplePageState extends State<ExamplePage>
   bool _pickRange = false;
 
   /// The sample events, or none when they're hidden in the settings drawer.
-  List<MarkdayEvent> get _visibleEvents =>
-      [if (_showEvents) ..._sampleEvents, ..._addedEvents];
+  List<MarkdayEvent> get _visibleEvents => [
+        if (_showEvents) ..._sampleEvents,
+        ..._addedEvents,
+        ..._importedEvents,
+      ];
 
   @override
   void initState() {
@@ -81,6 +92,7 @@ class _ExamplePageState extends State<ExamplePage>
 
   @override
   void dispose() {
+    _icsUrlController.dispose();
     _tabController.dispose();
     _controller
       ..removeListener(_onControllerChanged)
@@ -153,6 +165,106 @@ class _ExamplePageState extends State<ExamplePage>
   void _exportIcs() {
     final ics = eventsToIcs(_visibleEvents);
     downloadIcsFile('placement-events.ics', ics);
+  }
+
+  Future<void> _importIcsUrl() async {
+    final text = _icsUrlController.text.trim();
+    if (text.isEmpty) {
+      setState(() => _icsStatus = 'Enter an iCalendar URL.');
+      return;
+    }
+
+    Uri url;
+    try {
+      url = Uri.parse(text);
+    } on FormatException {
+      setState(() => _icsStatus = 'Enter a valid iCalendar URL.');
+      return;
+    }
+    if (!url.hasScheme ||
+        (url.scheme != 'http' && url.scheme != 'https') ||
+        url.host.isEmpty) {
+      setState(
+        () => _icsStatus = 'Enter a valid http:// or https:// iCalendar URL.',
+      );
+      return;
+    }
+
+    setState(() {
+      _isImportingIcs = true;
+      _icsStatus = 'Fetching calendar...';
+    });
+    try {
+      final content = await fetchIcsUrl(url);
+      if (!mounted) return;
+      _applyIcsContent(content);
+      _icsUrlController.clear();
+    } catch (error) {
+      if (!mounted) return;
+      _icsUrlController.clear();
+      setState(() {
+        _icsStatus = error is FormatException
+            ? error.message
+            : 'Could not fetch the calendar.';
+      });
+    } finally {
+      if (mounted) setState(() => _isImportingIcs = false);
+    }
+  }
+
+  Future<void> _importIcsFile() async {
+    setState(() {
+      _isImportingIcs = true;
+      _icsStatus = 'Selecting calendar file...';
+    });
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['ics', 'ical'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) {
+        if (mounted) setState(() => _icsStatus = 'No calendar file selected.');
+        return;
+      }
+      final file = result.files.single;
+      final bytes = file.bytes;
+      if (bytes == null) {
+        if (mounted) {
+          setState(() => _icsStatus = 'Could not read the selected file.');
+        }
+        return;
+      }
+      final content = utf8.decode(bytes, allowMalformed: false);
+      if (!mounted) return;
+      _applyIcsContent(content);
+    } on FormatException catch (error) {
+      if (!mounted) return;
+      setState(() => _icsStatus = error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _icsStatus = 'Could not read the calendar file.');
+    } finally {
+      if (mounted) setState(() => _isImportingIcs = false);
+    }
+  }
+
+  void _applyIcsContent(String content) {
+    try {
+      final parsed = parseIcs(content);
+      setState(() {
+        _importedEvents = parsed.events;
+        if (parsed.diagnostics.isEmpty) {
+          _icsStatus =
+              'Imported ${parsed.events.length} calendar ${parsed.events.length == 1 ? 'event' : 'events'}.';
+        } else {
+          _icsStatus =
+              'Imported ${parsed.events.length} events with ${parsed.diagnostics.length} unsupported or invalid item${parsed.diagnostics.length == 1 ? '' : 's'}.';
+        }
+      });
+    } on IcsParseException catch (error) {
+      setState(() => _icsStatus = error.message);
+    }
   }
 
   Map<String, Uri> _feedLinks() {
@@ -244,6 +356,60 @@ class _ExamplePageState extends State<ExamplePage>
                   _controller.clearSelection();
                 }),
               ),
+              const Divider(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Text(
+                  'Import external calendar',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: TextField(
+                  controller: _icsUrlController,
+                  obscureText: false,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'iCalendar URL',
+                    hintText: 'https://.../calendar.ics',
+                    border: OutlineInputBorder(),
+                  ),
+                  onSubmitted: (_) => _importIcsUrl(),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.tonal(
+                        onPressed: _isImportingIcs ? null : _importIcsUrl,
+                        child: const Text('Import URL'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _isImportingIcs ? null : _importIcsFile,
+                        child: const Text('Import file'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_isImportingIcs)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: LinearProgressIndicator(),
+                ),
+              if (_icsStatus.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Text(_icsStatus),
+                ),
               const Divider(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
