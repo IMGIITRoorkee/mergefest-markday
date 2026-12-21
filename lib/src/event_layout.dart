@@ -38,6 +38,53 @@ class WeekBarSegment {
   final int line;
   final bool continuesFromPrevious;
   final bool continuesToNext;
+
+  /// How many columns of this segment fall before [today] in [week].
+  ///
+  /// Compares calendar days with [dayNumber], ignoring time of day and daylight
+  /// saving. Assumes [week] has 7 ascending days matching columns 0..6.
+  int pastColumnCount(List<DateTime> week, DateTime today) {
+    if (week.length != 7 || startCol < 0 || endCol >= week.length) return 0;
+    final todayNumber = dayNumber(today);
+    var count = 0;
+    for (var col = startCol; col <= endCol; col++) {
+      if (dayNumber(week[col]) < todayNumber) {
+        count++;
+      } else {
+        break;
+      }
+    }
+    return count;
+  }
+
+  /// Splits this segment at [splitCol] into a past part (`startCol..splitCol - 1`)
+  /// and an active part (`splitCol..endCol`) joined seamlessly at the cut.
+  (WeekBarSegment, WeekBarSegment) splitAt(int splitCol) {
+    assert(
+      splitCol > startCol && splitCol <= endCol,
+      'splitCol ($splitCol) must be within ($startCol, $endCol]',
+    );
+    return (
+      WeekBarSegment(
+        event: event,
+        occurrenceStart: occurrenceStart,
+        startCol: startCol,
+        endCol: splitCol - 1,
+        line: line,
+        continuesFromPrevious: continuesFromPrevious,
+        continuesToNext: true,
+      ),
+      WeekBarSegment(
+        event: event,
+        occurrenceStart: occurrenceStart,
+        startCol: splitCol,
+        endCol: endCol,
+        line: line,
+        continuesFromPrevious: true,
+        continuesToNext: continuesToNext,
+      ),
+    );
+  }
 }
 
 class WeekBarLayout {
