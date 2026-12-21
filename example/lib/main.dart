@@ -59,6 +59,7 @@ class _ExamplePageState extends State<ExamplePage>
   var _addedEvents = <MarkdayEvent>[];
   MarkdayEvent? _lastAdded;
   late final MarkdayController _controller;
+  final _continuous = MarkdayController(initialSelectedDay: DateTime.now());
   late final TabController _tabController;
 
   bool _disableSundays = false;
@@ -76,12 +77,13 @@ class _ExamplePageState extends State<ExamplePage>
     // Start with today selected, so its events show on the first frame.
     _controller = MarkdayController(initialSelectedDay: DateTime.now())
       ..addListener(_onControllerChanged);
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
   }
 
   @override
   void dispose() {
     _tabController.dispose();
+    _continuous.dispose();
     _controller
       ..removeListener(_onControllerChanged)
       ..dispose();
@@ -205,8 +207,11 @@ class _ExamplePageState extends State<ExamplePage>
         ],
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           tabs: const [
             Tab(text: 'Calendar'),
+            Tab(text: 'Continuous'),
             Tab(text: 'Year'),
             Tab(text: 'From a server'),
             Tab(text: 'Timeline'),
@@ -301,6 +306,24 @@ class _ExamplePageState extends State<ExamplePage>
                     : _buildCalendar(),
               ),
             ],
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+                child: MarkdayContinuousCalendar(
+                  controller: _continuous,
+                  firstMonth: DateTime(DateTime.now().year - 1),
+                  lastMonth: DateTime(DateTime.now().year + 1, 12),
+                  events: _visibleEvents,
+                  isDayEnabled: (day) =>
+                      !_disableSundays || day.weekday != DateTime.sunday,
+                  onDaySelected: _showDay,
+                ),
+              ),
+            ),
           ),
           Align(
             alignment: Alignment.topCenter,

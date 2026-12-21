@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- `MarkdayContinuousCalendar` scrolls through consecutive weeks across months.
 - Add optional `group` field to `MarkdayEvent` and `MarkdayTimeline` to display events on a horizontal date axis with one pinned row per group, two-dimensional scrolling, pinch/wheel zoom, and RTL support.
 - First version: a month calendar with event markers.
 - Export events to iCalendar (`.ics`) via `eventsToIcs`.
