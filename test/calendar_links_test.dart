@@ -153,4 +153,101 @@ void main() {
       expect(uri.queryParameters.containsKey('body'), isFalse);
     });
   });
+
+  group('an event with an end', () {
+    final drive = MarkdayEvent(
+      title: 'Hiring drive',
+      date: DateTime.utc(2026, 12, 21, 9),
+      end: DateTime.utc(2026, 12, 23, 17),
+    );
+
+    test('ends at its end in both links', () {
+      expect(googleCalendarLink(drive).queryParameters['dates'],
+          '20261221T090000Z/20261223T170000Z');
+      expect(outlookCalendarLink(drive).queryParameters['enddt'],
+          '2026-12-23T17:00:00Z');
+    });
+
+    test('ends after the duration when one is given', () {
+      const duration = Duration(minutes: 90);
+      expect(
+          googleCalendarLink(drive, duration: duration)
+              .queryParameters['dates'],
+          '20261221T090000Z/20261221T103000Z');
+      expect(
+          outlookCalendarLink(drive, duration: duration)
+              .queryParameters['enddt'],
+          '2026-12-21T10:30:00Z');
+    });
+
+    test('lasts an hour when the end is not after the start', () {
+      final start = DateTime.utc(2026, 12, 21, 9);
+      for (final end in [start, DateTime.utc(2026, 12, 20)]) {
+        final event = MarkdayEvent(title: 'Talk', date: start, end: end);
+        expect(googleCalendarLink(event).queryParameters['dates'],
+            '20261221T090000Z/20261221T100000Z');
+        expect(outlookCalendarLink(event).queryParameters['enddt'],
+            '2026-12-21T10:00:00Z');
+      }
+    });
+  });
+
+  group('calendarFeedLinks', () {
+    test('builds webcal, Google Calendar, and Outlook subscription links', () {
+      final feed = Uri.parse('https://example.com/placements/feed.ics');
+      final links = calendarFeedLinks(feed, name: 'Placements');
+
+      expect(
+          links.webcal.toString(), 'webcal://example.com/placements/feed.ics');
+
+      expect(links.google.scheme, 'https');
+      expect(links.google.host, 'calendar.google.com');
+      expect(links.google.path, '/calendar/r');
+      expect(links.google.queryParameters, {
+        'cid': 'webcal://example.com/placements/feed.ics',
+      });
+
+      expect(links.outlook.scheme, 'https');
+      expect(links.outlook.host, 'outlook.live.com');
+      expect(links.outlook.path, '/calendar/0/addfromweb');
+      expect(links.outlook.queryParameters, {
+        'url': 'https://example.com/placements/feed.ics',
+        'name': 'Placements',
+      });
+    });
+
+    test('encodes addresses with spaces and query strings', () {
+      final feed = Uri.parse(
+        'https://example.com/my feed.ics?dept=cse&year=2026',
+      );
+      final links = calendarFeedLinks(feed, name: 'Placement Feed');
+
+      expect(
+        links.webcal.toString(),
+        'webcal://example.com/my%20feed.ics?dept=cse&year=2026',
+      );
+      expect(
+        links.google.queryParameters['cid'],
+        'webcal://example.com/my%20feed.ics?dept=cse&year=2026',
+      );
+      expect(
+        links.outlook.queryParameters['url'],
+        'https://example.com/my%20feed.ics?dept=cse&year=2026',
+      );
+      expect(links.outlook.queryParameters['name'], 'Placement Feed');
+      expect(links.outlook.query, isNot(contains('+')));
+    });
+
+    test('normalizes webcal input to https for Outlook and omits empty name',
+        () {
+      final feed = Uri.parse('webcal://example.com/feed.ics');
+      final links = calendarFeedLinks(feed, name: '');
+
+      expect(links.webcal.toString(), 'webcal://example.com/feed.ics');
+      expect(
+        links.outlook.queryParameters,
+        {'url': 'https://example.com/feed.ics'},
+      );
+    });
+  });
 }

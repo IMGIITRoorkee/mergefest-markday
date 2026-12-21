@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../color_contrast.dart';
 import '../event_layout.dart';
 import '../material.dart';
 
@@ -17,6 +18,7 @@ class WeekBarsOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final surface = Theme.of(context).colorScheme.surface;
     final fallbackColor = Theme.of(context).colorScheme.primary;
     final overflowColor = Theme.of(context).colorScheme.onSurfaceVariant;
     final visibleLines = min(layout.lineCount, maxBarLines);
@@ -37,6 +39,7 @@ class WeekBarsOverlay extends StatelessWidget {
                   segment: segment,
                   cellWidth: cellWidth,
                   fallbackColor: fallbackColor,
+                  surface: surface,
                 ),
             if (hasOverflow)
               for (var col = 0; col < 7; col++)
@@ -68,6 +71,7 @@ class WeekBarsOverlay extends StatelessWidget {
     required WeekBarSegment segment,
     required double cellWidth,
     required Color fallbackColor,
+    required Color surface,
   }) {
     final startInset = segment.continuesFromPrevious ? 0.0 : 2.0;
     final endInset = segment.continuesToNext ? 0.0 : 2.0;
@@ -81,7 +85,8 @@ class WeekBarsOverlay extends StatelessWidget {
       height: barHeight,
       child: EventBar(
         segment: segment,
-        color: segment.event.color ?? fallbackColor,
+        color:
+            ensureVisibleColor(segment.event.color ?? fallbackColor, surface),
       ),
     );
   }
@@ -101,8 +106,10 @@ class EventBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark =
         ThemeData.estimateBrightnessForColor(color) == Brightness.dark;
-    final textColor =
+    final candidateText =
         isDark ? const Color(0xFFFAFAFA) : const Color(0xFF1A1A1A);
+    final textColor =
+        ensureVisibleColor(candidateText, color, minContrast: 4.5);
     const radius = Radius.circular(4);
 
     return Container(

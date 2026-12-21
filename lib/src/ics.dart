@@ -1,10 +1,15 @@
 import 'dart:convert';
 
+import 'date_utils.dart';
 import 'markday_event.dart';
+import 'markday_recurrence.dart';
+import 'recurrence.dart';
+import 'week_layout.dart' show occurrenceEnd;
 
 /// Serializes [events] into an RFC 5545 compliant iCalendar (`.ics`) string.
 ///
-/// Recurring events currently export only their first date.
+/// Local series use floating times. UTC series and one-off events use UTC.
+/// An event with a [MarkdayEvent.end] after its start gets a `DTEND`.
 String eventsToIcs(
   List<MarkdayEvent> events, {
   DateTime? now,
@@ -20,12 +25,19 @@ String eventsToIcs(
   ];
 
   for (final event in events) {
-    final startUtc = event.date.toUtc();
-
     lines.add('BEGIN:VEVENT');
     lines.add(_foldLine('UID:${_buildUid(event)}'));
     lines.add('DTSTAMP:${_formatUtc(stamp)}');
-    lines.add('DTSTART:${_formatUtc(startUtc)}');
+    final rule = event.recurrence;
+    final end = event.end;
+    if (rule == null) {
+      lines.add('DTSTART:${_formatUtc(event.date)}');
+      if (end != null && end.isAfter(event.date)) {
+        lines.add('DTEND:${_formatUtc(end)}');
+      }
+    } else {
+      lines.addAll(_seriesLines(event, rule));
+    }
     lines.add(_foldLine('SUMMARY:${_escapeText(event.title)}'));
 
     final description = event.description;
@@ -38,6 +50,47 @@ String eventsToIcs(
 
   lines.add('END:VCALENDAR');
   return '${lines.join('\r\n')}\r\n';
+}
+
+Iterable<String> _seriesLines(
+  MarkdayEvent event,
+  MarkdayRecurrence rule,
+) sync* {
+  final start = event.date;
+  final first = firstRuleDate(start, rule);
+  yield 'DTSTART:${_formatDateTime(first ?? start, start)}';
+  final end = occurrenceEnd(event, first ?? start);
+  if (end != null) {
+    final seriesEnd = start.isUtc ? end.toUtc() : end.toLocal();
+    yield 'DTEND:${_formatDateTime(seriesEnd, seriesEnd)}';
+  }
+  if (first != null) {
+    final extraStart = !isSameDay(first, start);
+    const names = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+    final weekdays = rule.weekdays.toList()..sort();
+    final monthDays = rule.monthDays.toList()..sort();
+    final parts = [
+      'FREQ=${rule.frequency.name.toUpperCase()}',
+      if (rule.interval != 1) 'INTERVAL=${rule.interval}',
+      if (weekdays.isNotEmpty)
+        'BYDAY=${weekdays.map((day) => names[day - 1]).join(',')}',
+      if (monthDays.isNotEmpty) 'BYMONTHDAY=${monthDays.join(',')}',
+      if (rule.count case final count?)
+        'COUNT=${extraStart ? count - 1 : count}',
+      if (rule.until case final until?)
+        'UNTIL=${_formatDateTime(until, start)}',
+    ];
+    yield _foldLine('RRULE:${parts.join(';')}');
+    // The original date consumes one occurrence even when it is skipped.
+    if (extraStart) yield 'RDATE:${_formatDateTime(start, start)}';
+  }
+  if (rule.skipDates.isNotEmpty) {
+    final dates = {
+      for (final day in rule.skipDates) _formatDateTime(day, start),
+    }.toList()
+      ..sort();
+    yield _foldLine('EXDATE:${dates.join(',')}');
+  }
 }
 
 String _buildUid(MarkdayEvent event) {
@@ -61,15 +114,21 @@ int _fnv1a32(String input, int offsetBasis) {
   return hash.toUnsigned(32);
 }
 
-String _formatUtc(DateTime utc) {
-  final d = utc.toUtc();
+String _formatUtc(DateTime date) {
+  final utc = date.toUtc();
+  return _formatDateTime(utc, utc);
+}
+
+// Keep calendar fields separate so constructing a local DateTime in a DST
+// gap cannot shift the series' intended time.
+String _formatDateTime(DateTime d, DateTime time) {
   final year = d.year.toString().padLeft(4, '0');
   final month = d.month.toString().padLeft(2, '0');
   final day = d.day.toString().padLeft(2, '0');
-  final hour = d.hour.toString().padLeft(2, '0');
-  final minute = d.minute.toString().padLeft(2, '0');
-  final second = d.second.toString().padLeft(2, '0');
-  return '$year$month${day}T$hour$minute${second}Z';
+  final hour = time.hour.toString().padLeft(2, '0');
+  final minute = time.minute.toString().padLeft(2, '0');
+  final second = time.second.toString().padLeft(2, '0');
+  return '$year$month${day}T$hour$minute$second${time.isUtc ? 'Z' : ''}';
 }
 
 String _escapeText(String value) {
