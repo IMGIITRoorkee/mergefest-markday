@@ -239,7 +239,7 @@ TimelineGroupRow layoutGroupOccurrences({
   final rawBars = <TimelineBar>[];
 
   for (final item in raw) {
-    final end = item.event.end;
+    final end = item.event.isDeadline ? null : item.event.end;
     var span = 1;
     if (end != null) {
       final startNum = dayNumber(item.event.date);

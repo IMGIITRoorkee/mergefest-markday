@@ -28,3 +28,4 @@
 - `MarkdayFormat.week` shows one week and lets the arrows and swipes move by a week.
 - `eventsToIcs` preserves recurring events, their duration and skipped dates in a single iCalendar event.
 - `ensureVisibleColor` and `colorContrastRatio` keep event colours visible on any background.
+- Add `isDeadline` to `MarkdayEvent`, `MarkdayDeadlineLabels`, `deadlineCountdown`, diamond calendar markers, `"Due <time>"` row formatting, agenda countdown and closed styling, and zero-duration `.ics` (`CATEGORIES:DEADLINE`), Google Calendar, and Outlook exports.

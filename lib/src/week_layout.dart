@@ -31,6 +31,7 @@ const double moreBlockWidth = 18;
 /// This is the one place that decides. All-day events can join the strip by
 /// returning true here as well.
 bool showsInAllDayStrip(MarkdayEvent event) {
+  if (event.isDeadline) return false;
   final end = event.end;
   if (end == null || !end.isAfter(event.date)) return false;
   final length = Duration(days: dayNumber(end) - dayNumber(event.date)) +
@@ -45,6 +46,7 @@ bool showsInAllDayStrip(MarkdayEvent event) {
 /// It's as many days and as late on the clock after [start] as
 /// [MarkdayEvent.end] is after [MarkdayEvent.date].
 DateTime? occurrenceEnd(MarkdayEvent event, DateTime start) {
+  if (event.isDeadline) return null;
   final end = event.end;
   if (end == null || !end.isAfter(event.date)) return null;
   return atTimeOf(
@@ -171,7 +173,7 @@ List<List<WeekSegment>> weekSegments(
   final lastDay = firstDay + 6;
 
   for (final event in events) {
-    final eventEnd = event.end;
+    final eventEnd = event.isDeadline ? null : event.end;
     final end =
         eventEnd != null && eventEnd.isAfter(event.date) ? eventEnd : null;
     final extraDays = eventSpanDays(event.date, end) - 1;

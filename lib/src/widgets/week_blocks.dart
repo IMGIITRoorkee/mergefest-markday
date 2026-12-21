@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 import '../color_contrast.dart';
+import '../deadline.dart';
 import '../material.dart';
 import '../week_layout.dart';
 
@@ -68,18 +69,44 @@ class WeekEventBlock extends StatelessWidget {
                       ? _padding
                       : 0,
                 ),
-                child: Text(
-                  segment.event.title,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: _fontSize,
-                    height: _lineHeight,
-                    fontWeight: FontWeight.w500,
-                    color: textColor,
-                  ),
-                ),
+                child: segment.event.isDeadline &&
+                        constraints.maxWidth >= _minTitleWidth + 12
+                    ? Row(
+                        children: [
+                          Icon(
+                            Icons.flag_rounded,
+                            size: _fontSize,
+                            color: textColor,
+                          ),
+                          const SizedBox(width: 2),
+                          Expanded(
+                            child: Text(
+                              segment.event.title,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: _fontSize,
+                                height: _lineHeight,
+                                fontWeight: FontWeight.w500,
+                                color: textColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Text(
+                        segment.event.title,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: _fontSize,
+                          height: _lineHeight,
+                          fontWeight: FontWeight.w500,
+                          color: textColor,
+                        ),
+                      ),
               );
             },
           ),
@@ -171,6 +198,7 @@ String segmentLabel(BuildContext context, WeekSegment segment) => eventLabel(
       segment.occurrenceStart,
       segment.occurrenceEnd,
       withDates: segment.continuesFromPrevious || segment.continuesToNext,
+      isDeadline: segment.event.isDeadline,
     );
 
 /// What a screen reader says for an event called [title] from [start] to
@@ -181,6 +209,8 @@ String eventLabel(
   DateTime start,
   DateTime? end, {
   required bool withDates,
+  bool isDeadline = false,
+  MarkdayDeadlineLabels deadlineLabels = const MarkdayDeadlineLabels(),
 }) {
   final localizations = MaterialLocalizations.of(context);
   String time(DateTime date) => localizations.formatTimeOfDay(
@@ -189,7 +219,9 @@ String eventLabel(
       );
 
   final String when;
-  if (end == null) {
+  if (isDeadline) {
+    when = deadlineLabels.dueLabel(time(start));
+  } else if (end == null) {
     when = time(start);
   } else if (withDates) {
     when = '${localizations.formatMediumDate(start)} ${time(start)} – '

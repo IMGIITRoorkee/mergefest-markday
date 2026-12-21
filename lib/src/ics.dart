@@ -10,6 +10,8 @@ import 'week_layout.dart' show occurrenceEnd;
 ///
 /// Local series use floating times. UTC series and one-off events use UTC.
 /// An event with a [MarkdayEvent.end] after its start gets a `DTEND`.
+/// Deadlines ([MarkdayEvent.isDeadline]) omit `DTEND` and add
+/// `CATEGORIES:DEADLINE`.
 String eventsToIcs(
   List<MarkdayEvent> events, {
   DateTime? now,
@@ -29,7 +31,7 @@ String eventsToIcs(
     lines.add(_foldLine('UID:${_buildUid(event)}'));
     lines.add('DTSTAMP:${_formatUtc(stamp)}');
     final rule = event.recurrence;
-    final end = event.end;
+    final end = event.isDeadline ? null : event.end;
     if (rule == null) {
       lines.add('DTSTART:${_formatUtc(event.date)}');
       if (end != null && end.isAfter(event.date)) {
@@ -39,6 +41,9 @@ String eventsToIcs(
       lines.addAll(_seriesLines(event, rule));
     }
     lines.add(_foldLine('SUMMARY:${_escapeText(event.title)}'));
+    if (event.isDeadline) {
+      lines.add('CATEGORIES:DEADLINE');
+    }
 
     final description = event.description;
     if (description != null && description.isNotEmpty) {

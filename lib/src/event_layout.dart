@@ -182,7 +182,8 @@ GridEvents buildGridEvents(
 
   for (var i = 0; i < events.length; i++) {
     final event = events[i];
-    final extraDays = eventSpanDays(event.date, event.end) - 1;
+    final extraDays =
+        event.isDeadline ? 0 : eventSpanDays(event.date, event.end) - 1;
     final queryFirst = extraDays > 0
         ? dayFromNumber(firstGridDay - extraDays)
         : gridDays.first;
@@ -238,7 +239,8 @@ GridEvents buildGridEvents(
 /// single-day event.
 bool eventCoversDay(MarkdayEvent event, DateTime day) {
   final targetDay = dayNumber(day);
-  final extraDays = eventSpanDays(event.date, event.end) - 1;
+  final extraDays =
+      event.isDeadline ? 0 : eventSpanDays(event.date, event.end) - 1;
   final queryFirst = extraDays > 0 ? dayFromNumber(targetDay - extraDays) : day;
   for (final occurrence in occurrencesBetween(event, queryFirst, day)) {
     final occStartDay = dayNumber(occurrence);

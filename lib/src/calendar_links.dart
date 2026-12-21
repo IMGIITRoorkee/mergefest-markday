@@ -7,7 +7,9 @@ const Duration defaultEventDuration = Duration(hours: 1);
 ///
 /// The event lasts for [duration] if it's given, otherwise until
 /// [MarkdayEvent.end]. With neither, or with an end that isn't after the
-/// start, it lasts [defaultEventDuration] (1 hour).
+/// start, it lasts [defaultEventDuration] (1 hour). Deadlines
+/// ([MarkdayEvent.isDeadline]) ignore [MarkdayEvent.end] and default to a
+/// zero-duration marker at [MarkdayEvent.date] unless [duration] is passed.
 /// Times are formatted in UTC so Google Calendar opens the event at the right
 /// instant regardless of the device's time zone.
 /// For a recurring event, uses [MarkdayEvent.date] (the first occurrence).
@@ -31,7 +33,9 @@ Uri googleCalendarLink(
 ///
 /// The event lasts for [duration] if it's given, otherwise until
 /// [MarkdayEvent.end]. With neither, or with an end that isn't after the
-/// start, it lasts [defaultEventDuration] (1 hour).
+/// start, it lasts [defaultEventDuration] (1 hour). Deadlines
+/// ([MarkdayEvent.isDeadline]) ignore [MarkdayEvent.end] and default to a
+/// zero-duration marker at [MarkdayEvent.date] unless [duration] is passed.
 /// Times are formatted in UTC so Outlook opens the event at the right
 /// instant regardless of the device's time zone.
 /// For a recurring event, uses [MarkdayEvent.date] (the first occurrence).
@@ -95,11 +99,13 @@ CalendarFeedLinks calendarFeedLinks(
 }
 
 DateTime _endFor(MarkdayEvent event, Duration? duration) {
+  if (duration != null) return event.date.toUtc().add(duration);
+  if (event.isDeadline) return event.date.toUtc();
   final end = event.end;
-  if (duration == null && end != null && end.isAfter(event.date)) {
+  if (end != null && end.isAfter(event.date)) {
     return end.toUtc();
   }
-  return event.date.toUtc().add(duration ?? defaultEventDuration);
+  return event.date.toUtc().add(defaultEventDuration);
 }
 
 /// Builds an HTTPS URI using percent-encoding (`%20` for spaces instead of `+`)
