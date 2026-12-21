@@ -8,7 +8,7 @@
 - `MarkdayDayEvents` lists the selected day's events.
 - `isDayEnabled` disables days that can't be selected.
 - Events can repeat daily, weekly or monthly with `MarkdayRecurrence`.
-- `MarkdayAgenda` lists upcoming events grouped by day.
+- `MarkdayAgenda` lists upcoming events grouped by day. A multi-day event that's still going on is listed under the first day, with its dates.
 - `MarkdayController` controls the visible month and selected day from code.
 - `highlightWeekends` colours Saturdays and Sundays, on by default.
 - `searchEvents` finds events by text, with the date of each occurrence.
