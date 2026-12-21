@@ -709,6 +709,7 @@ void main() {
 
     expect(header.label, 'December 2026');
     expect(headerData.hasAction(SemanticsAction.tap), isTrue);
+    // ignore: deprecated_member_use
     expect(headerData.hasFlag(SemanticsFlag.isButton), isTrue);
 
     final december = tester.getSemantics(
@@ -724,12 +725,15 @@ void main() {
 
     expect(december.label, 'December 2026');
     expect(decemberData.hasAction(SemanticsAction.tap), isTrue);
+    // ignore: deprecated_member_use
     expect(decemberData.hasFlag(SemanticsFlag.isButton), isTrue);
+    // ignore: deprecated_member_use
     expect(decemberData.hasFlag(SemanticsFlag.isSelected), isTrue);
-    expect(
-      decemberData.hasFlag(SemanticsFlag.isInMutuallyExclusiveGroup),
-      isTrue,
+    // ignore: deprecated_member_use
+    final isInGroup = decemberData.hasFlag(
+      SemanticsFlag.isInMutuallyExclusiveGroup,
     );
+    expect(isInGroup, isTrue);
 
     final january = tester.getSemantics(
       find.byWidgetPredicate(
@@ -740,7 +744,9 @@ void main() {
 
     final januaryData = january.getSemanticsData();
 
+    // ignore: deprecated_member_use
     expect(januaryData.hasFlag(SemanticsFlag.isButton), isTrue);
+    // ignore: deprecated_member_use
     expect(januaryData.hasFlag(SemanticsFlag.isSelected), isFalse);
 
     semantics.dispose();
