@@ -1,5 +1,4 @@
 import '../material.dart';
-import 'package:intl/intl.dart';
 
 /// A dialog for choosing a month and year.
 class MonthYearPicker extends StatefulWidget {
@@ -206,7 +205,7 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final locale = Localizations.localeOf(context).toString();
+    final localizations = MaterialLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
 
     Widget slideTransition(Widget child, Animation<double> animation) {
@@ -231,6 +230,9 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
 
     final screenWidth = MediaQuery.sizeOf(context).width;
     final dialogWidth = (screenWidth - 56).clamp(0.0, 420.0).toDouble();
+    final headerDate = DateTime(_year, widget.initialMonth.month);
+    final headerEnabled = widget.isMonthEnabled(headerDate);
+    final headerLabel = localizations.formatMonthYear(headerDate);
 
     return AlertDialog(
       alignment: Alignment.center,
@@ -244,32 +246,38 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            InkWell(
-              onTap: () {
-                Navigator.of(context).pop(
-                  DateTime(_year, widget.initialMonth.month),
-                );
-              },
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.primary,
+            Semantics(
+              button: true,
+              enabled: headerEnabled,
+              label: headerLabel,
+              onTap: headerEnabled
+                  ? () => Navigator.of(context).pop(headerDate)
+                  : null,
+              child: ExcludeSemantics(
+                child: InkWell(
+                  onTap: headerEnabled
+                      ? () => Navigator.of(context).pop(headerDate)
+                      : null,
                   borderRadius: BorderRadius.circular(12),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  DateFormat.yMMMM(locale).format(
-                    DateTime(_year, widget.initialMonth.month),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.primary,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      headerLabel,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            color: colors.onPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
                   ),
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: colors.onPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
                 ),
               ),
             ),
@@ -370,32 +378,64 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
                             final enabled = widget.isMonthEnabled(date);
 
                             final isSelected =
-                                month == widget.initialMonth.month;
+                                month == widget.initialMonth.month &&
+                                    _year == widget.initialMonth.year;
+
+                            const monthLabels = [
+                              'Jan',
+                              'Feb',
+                              'Mar',
+                              'Apr',
+                              'May',
+                              'Jun',
+                              'Jul',
+                              'Aug',
+                              'Sep',
+                              'Oct',
+                              'Nov',
+                              'Dec',
+                            ];
+
+                            final monthLabel = monthLabels[index];
+                            final semanticLabel =
+                                localizations.formatMonthYear(date);
 
                             return Center(
-                              child: InkWell(
+                              child: Semantics(
+                                button: true,
+                                enabled: enabled,
+                                selected: isSelected,
+                                inMutuallyExclusiveGroup: true,
+                                label: semanticLabel,
                                 onTap: enabled
                                     ? () => Navigator.of(context).pop(date)
                                     : null,
-                                borderRadius: BorderRadius.circular(8),
-                                child: Container(
-                                  width: 64,
-                                  height: 48,
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? colors.primaryContainer
+                                child: ExcludeSemantics(
+                                  child: InkWell(
+                                    onTap: enabled
+                                        ? () => Navigator.of(context).pop(date)
                                         : null,
                                     borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    DateFormat.MMM(locale).format(date),
-                                    style: TextStyle(
-                                      color: !enabled
-                                          ? colors.onSurface.withAlpha(97)
-                                          : isSelected
-                                              ? colors.onPrimaryContainer
-                                              : colors.onSurface,
+                                    child: Container(
+                                      width: 64,
+                                      height: 48,
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? colors.primaryContainer
+                                            : null,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        monthLabel,
+                                        style: TextStyle(
+                                          color: !enabled
+                                              ? colors.onSurface.withAlpha(97)
+                                              : isSelected
+                                                  ? colors.onPrimaryContainer
+                                                  : colors.onSurface,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),

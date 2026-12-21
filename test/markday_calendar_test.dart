@@ -5,6 +5,8 @@ import 'package:markday/src/widgets/day_cell.dart';
 import 'package:markday/src/widgets/event_markers.dart';
 import 'package:markday/src/widgets/month_year_picker.dart';
 import 'package:markday/src/widgets/week_bars.dart';
+import 'package:flutter/semantics.dart';
+import 'dart:ui' show Tristate;
 
 Widget wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
 
@@ -40,6 +42,28 @@ void main() {
     }
 
     expect(find.text('2026'), findsOneWidget);
+  });
+
+  testWidgets(
+      'month picker works with en_IN locale without intl initialization',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en', 'IN'),
+        home: Scaffold(
+          body: Material(
+            child: MonthYearPicker(
+              initialMonth: DateTime(2026, 12),
+              isMonthEnabled: (_) => true,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('Dec'), findsOneWidget);
+    expect(find.text('Jan'), findsOneWidget);
   });
 
   testWidgets('opens year selection when the year heading is tapped',
@@ -548,6 +572,185 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('December 2030'), findsOneWidget);
+  });
+
+  testWidgets('header is disabled when displayed month exceeds lastMonth',
+      (tester) async {
+    DateTime? selectedMonth;
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selectedMonth = await showDialog<DateTime>(
+                context: context,
+                builder: (_) => MonthYearPicker(
+                  initialMonth: DateTime(2026, 12),
+                  isMonthEnabled: (month) => !month.isAfter(DateTime(2027, 3)),
+                ),
+              );
+            },
+            child: const Text('Open picker'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+
+    // Browse to 2027.
+    await tester.tap(find.byTooltip('Next year'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('December 2027'), findsOneWidget);
+
+    // The December 2027 header must be disabled.
+    final headerText = find.text('December 2027');
+
+    final header = tester.widget<Semantics>(
+      find
+          .ancestor(
+            of: headerText,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics && widget.properties.button == true,
+            ),
+          )
+          .first,
+    );
+
+    expect(header.properties.button, isTrue);
+    expect(header.properties.enabled, isFalse);
+
+    // Tapping the disabled header must not close the picker.
+    await tester.tap(find.text('December 2027'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('December 2027'), findsOneWidget);
+    expect(selectedMonth, isNull);
+  });
+
+  testWidgets('selected month is highlighted only in its original year',
+      (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 12),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    final primaryContainer =
+        Theme.of(tester.element(find.byType(MonthYearPicker)))
+            .colorScheme
+            .primaryContainer;
+
+    // December 2026 should initially be highlighted.
+    var decemberCell = find
+        .ancestor(
+          of: find.text('Dec'),
+          matching: find.byType(Container),
+        )
+        .first;
+
+    var decoration =
+        tester.widget<Container>(decemberCell).decoration! as BoxDecoration;
+
+    expect(decoration.color, primaryContainer);
+
+    // Browse to 2027.
+    await tester.tap(find.byTooltip('Next year'));
+    await tester.pumpAndSettle();
+
+    // December 2027 must not be highlighted.
+    decemberCell = find
+        .ancestor(
+          of: find.text('Dec'),
+          matching: find.byType(Container),
+        )
+        .first;
+
+    decoration =
+        tester.widget<Container>(decemberCell).decoration! as BoxDecoration;
+
+    expect(decoration.color, isNull);
+  });
+
+  testWidgets('month picker exposes accessible semantics for title and months',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 12),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    final header = tester.getSemantics(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'December 2026' &&
+            widget.properties.button == true &&
+            widget.properties.selected == null,
+      ),
+    );
+
+    final headerData = header.getSemanticsData();
+
+    expect(header.label, 'December 2026');
+    expect(headerData.hasAction(SemanticsAction.tap), isTrue);
+    expect(headerData.flagsCollection.isButton, isTrue);
+
+    final december = tester.getSemantics(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'December 2026' &&
+            widget.properties.selected == true,
+      ),
+    );
+
+    final decemberData = december.getSemanticsData();
+
+    expect(december.label, 'December 2026');
+    expect(decemberData.hasAction(SemanticsAction.tap), isTrue);
+    expect(decemberData.flagsCollection.isButton, isTrue);
+    expect(
+      decemberData.flagsCollection.isSelected,
+      Tristate.isTrue,
+    );
+    expect(
+      decemberData.flagsCollection.isInMutuallyExclusiveGroup,
+      isTrue,
+    );
+
+    final january = tester.getSemantics(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics && widget.properties.label == 'January 2026',
+      ),
+    );
+
+    final januaryData = january.getSemanticsData();
+
+    expect(januaryData.flagsCollection.isButton, isTrue);
+    expect(
+      januaryData.flagsCollection.isSelected,
+      Tristate.isFalse,
+    );
+
+    semantics.dispose();
   });
 
   testWidgets('tapping header in month view returns displayed month and year',
