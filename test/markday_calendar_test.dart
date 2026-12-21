@@ -6,7 +6,6 @@ import 'package:markday/src/widgets/event_markers.dart';
 import 'package:markday/src/widgets/month_year_picker.dart';
 import 'package:markday/src/widgets/week_bars.dart';
 import 'package:flutter/semantics.dart';
-import 'dart:ui' show Tristate;
 
 Widget wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
 
@@ -710,7 +709,7 @@ void main() {
 
     expect(header.label, 'December 2026');
     expect(headerData.hasAction(SemanticsAction.tap), isTrue);
-    expect(headerData.flagsCollection.isButton, isTrue);
+    expect(headerData.hasFlag(SemanticsFlag.isButton), isTrue);
 
     final december = tester.getSemantics(
       find.byWidgetPredicate(
@@ -725,13 +724,10 @@ void main() {
 
     expect(december.label, 'December 2026');
     expect(decemberData.hasAction(SemanticsAction.tap), isTrue);
-    expect(decemberData.flagsCollection.isButton, isTrue);
+    expect(decemberData.hasFlag(SemanticsFlag.isButton), isTrue);
+    expect(decemberData.hasFlag(SemanticsFlag.isSelected), isTrue);
     expect(
-      decemberData.flagsCollection.isSelected,
-      Tristate.isTrue,
-    );
-    expect(
-      decemberData.flagsCollection.isInMutuallyExclusiveGroup,
+      decemberData.hasFlag(SemanticsFlag.isInMutuallyExclusiveGroup),
       isTrue,
     );
 
@@ -744,11 +740,8 @@ void main() {
 
     final januaryData = january.getSemanticsData();
 
-    expect(januaryData.flagsCollection.isButton, isTrue);
-    expect(
-      januaryData.flagsCollection.isSelected,
-      Tristate.isFalse,
-    );
+    expect(januaryData.hasFlag(SemanticsFlag.isButton), isTrue);
+    expect(januaryData.hasFlag(SemanticsFlag.isSelected), isFalse);
 
     semantics.dispose();
   });
