@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.1.0 (unreleased)
+- Add optional `url` to `MarkdayEvent` and `onUrlTap` callbacks to `MarkdayDayEvents` and `MarkdayAgenda` to open event links.
 
 - `MarkdayContinuousCalendar` scrolls through consecutive weeks across months. `MarkdayController.selectVisibleDay` selects a day without moving the current month or week.
 - Add optional `group` field to `MarkdayEvent` and `MarkdayTimeline` to display events on a horizontal date axis with one pinned row per group, two-dimensional scrolling, pinch/wheel zoom, and RTL support.

@@ -50,7 +50,7 @@ class MarkdayDayEvents extends StatelessWidget {
           Padding(padding: const EdgeInsets.only(top: 8), child: emptyState),
         for (final event in sorted)
           eventBuilder?.call(context, event) ??
-              _EventTile(event: event, onUrlTap: onUrlTap),
+              _EventTile(event: event, day: day, onUrlTap: onUrlTap),
       ],
     );
   }
@@ -62,7 +62,6 @@ class _EventTile extends StatelessWidget {
     required this.day,
     this.onUrlTap,
   });
-
   final MarkdayEvent event;
   final DateTime day;
   final void Function(Uri url)? onUrlTap;
@@ -94,12 +93,12 @@ class _EventTile extends StatelessWidget {
       onTap: event.url != null && onUrlTap != null
           ? () => onUrlTap!(event.url!)
           : null,
-      trailing: event.url == null
-          ? null
-          : const Tooltip(
+      trailing: event.url != null && onUrlTap != null
+          ? const Tooltip(
               message: 'Event link',
               child: Icon(Icons.link),
-            ),
+            )
+          : null,
       leading: CircleAvatar(
         radius: 6,
         backgroundColor: ensureVisibleColor(

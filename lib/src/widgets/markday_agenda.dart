@@ -64,7 +64,7 @@ class MarkdayAgenda extends StatefulWidget {
 
   /// Called when the user taps an event with a URL.
   ///
-  /// The app decides how to open the URL.
+  /// The app decides how to open the URL. Ignored when [eventBuilder] is set.
   final void Function(Uri url)? onUrlTap;
 
   /// Shown when there are no upcoming events from [startDate] onward.

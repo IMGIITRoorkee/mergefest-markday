@@ -136,6 +136,24 @@ void main() {
     expect(tappedUrl, url);
   });
 
+  testWidgets('hides the link icon when onUrlTap is not provided',
+      (tester) async {
+    await tester.pumpWidget(
+      wrap(MarkdayDayEvents(
+        day: day,
+        events: [
+          MarkdayEvent(
+            title: 'Linked assessment',
+            date: DateTime(2026, 12, 10, 9),
+            url: Uri.parse('https://example.com/assessment'),
+          ),
+        ],
+      )),
+    );
+
+    expect(find.text('Linked assessment'), findsOneWidget);
+    expect(find.byTooltip('Event link'), findsNothing);
+  });
   testWidgets('shows the default empty state', (tester) async {
     await tester.pumpWidget(
       wrap(MarkdayDayEvents(day: day, events: const [])),

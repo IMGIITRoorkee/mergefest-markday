@@ -118,7 +118,30 @@ MarkdayAgenda(
   events: events,
 )
 ```
+Events can have an optional `url`. Pass `onUrlTap` to `MarkdayDayEvents` or
+`MarkdayAgenda` to decide how your app opens it. For example, using
+[url_launcher](https://pub.dev/packages/url_launcher):
 
+```dart
+import 'package:url_launcher/url_launcher.dart';
+
+MarkdayEvent(
+  title: 'Online assessment',
+  date: DateTime(2026, 12, 18, 18),
+  url: Uri.parse('https://example.com/assessment'),
+);
+
+MarkdayDayEvents(
+  day: selectedDay,
+  events: selectedEvents,
+  onUrlTap: (url) async {
+    await launchUrl(url);
+  },
+);
+```
+
+Add `url_launcher` to your app's dependencies. The link icon is shown only
+when both an event URL and `onUrlTap` are provided.
 For a week with the hours down the side, use `MarkdayWeekView`:
 
 ```dart
