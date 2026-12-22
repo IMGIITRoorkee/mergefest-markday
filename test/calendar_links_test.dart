@@ -77,32 +77,32 @@ void main() {
     });
   });
 
-    test('includes the event URL in details', () {
-      final event = MarkdayEvent(
-        title: 'Online assessment',
-        date: DateTime.utc(2026, 12, 18, 12),
-        description: 'Complete the assessment',
-        url: Uri.parse('https://example.com/assessment'),
-      );
+  test('includes the event URL in details', () {
+    final event = MarkdayEvent(
+      title: 'Online assessment',
+      date: DateTime.utc(2026, 12, 18, 12),
+      description: 'Complete the assessment',
+      url: Uri.parse('https://example.com/assessment'),
+    );
 
-      expect(
-        googleCalendarLink(event).queryParameters['details'],
-        'Complete the assessment\nhttps://example.com/assessment',
-      );
-    });
+    expect(
+      googleCalendarLink(event).queryParameters['details'],
+      'Complete the assessment\nhttps://example.com/assessment',
+    );
+  });
 
-    test('includes URL in details when description is absent', () {
-      final event = MarkdayEvent(
-        title: 'Online assessment',
-        date: DateTime.utc(2026, 12, 18, 12),
-        url: Uri.parse('https://example.com/assessment'),
-      );
+  test('includes URL in details when description is absent', () {
+    final event = MarkdayEvent(
+      title: 'Online assessment',
+      date: DateTime.utc(2026, 12, 18, 12),
+      url: Uri.parse('https://example.com/assessment'),
+    );
 
-      expect(
-        googleCalendarLink(event).queryParameters['details'],
-        'https://example.com/assessment',
-      );
-    });
+    expect(
+      googleCalendarLink(event).queryParameters['details'],
+      'https://example.com/assessment',
+    );
+  });
 
   group('outlookCalendarLink', () {
     test('builds a UTC deeplink with the default 1-hour duration', () {

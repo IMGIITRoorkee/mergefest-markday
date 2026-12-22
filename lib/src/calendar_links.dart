@@ -53,7 +53,6 @@ Uri outlookCalendarLink(
   });
 }
 
-
 String? _eventDetails(MarkdayEvent event) {
   final description = event.description;
   final url = event.url;
@@ -103,8 +102,6 @@ CalendarFeedLinks calendarFeedLinks(
       if (name != null && name.isNotEmpty) 'name': name,
     }),
   );
-}
-
 }
 
 DateTime _endFor(MarkdayEvent event, Duration? duration) {
