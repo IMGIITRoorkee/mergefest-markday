@@ -292,6 +292,23 @@ void main() {
       expect(find.text('Hiring drive'), findsOneWidget);
     });
 
+    testWidgets('overlapping repeats give the first day one row',
+        (tester) async {
+      final camp = MarkdayEvent(
+        title: 'Daily camp',
+        date: DateTime(2026, 12, 21, 9),
+        end: DateTime(2026, 12, 22, 17),
+        recurrence: MarkdayRecurrence(frequency: MarkdayFrequency.daily),
+      );
+      await tester.pumpWidget(wrap(MarkdayAgenda(
+        events: [camp],
+        startDate: DateTime(2026, 12, 22),
+        endDate: DateTime(2026, 12, 22),
+      )));
+      expect(find.text('Daily camp'), findsOneWidget);
+      expect(find.text('9:00 AM'), findsOneWidget);
+    });
+
     testWidgets('a repeating event that is on is listed under the first day',
         (tester) async {
       final camp = MarkdayEvent(
@@ -310,6 +327,8 @@ void main() {
       expect(find.text('Sunday, December 13, 2026'), findsOneWidget);
       expect(find.text('Saturday, December 19, 2026'), findsOneWidget);
       expect(find.text('Weekend camp'), findsNWidgets(2));
+      expect(find.text('Dec 12 – Dec 13'), findsOneWidget);
+      expect(find.text('9:00 AM'), findsOneWidget);
     });
   });
 }

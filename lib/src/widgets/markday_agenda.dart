@@ -476,7 +476,9 @@ Map<DateTime, List<MarkdayEvent>> _groupUpcomingEvents(
       final day = dateOnly(occurrence);
       if (end != null && day.isAfter(end)) continue;
       if (!day.isBefore(start)) {
-        grouped.putIfAbsent(day, () => []).add(event);
+        final list = grouped.putIfAbsent(day, () => []);
+        // A previous occurrence may already cover the first day.
+        if (day != start || !list.contains(event)) list.add(event);
         continue;
       }
       final lastDay = DateTime(day.year, day.month, day.day + extraDays);

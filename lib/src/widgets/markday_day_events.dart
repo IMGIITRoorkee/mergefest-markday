@@ -2,6 +2,7 @@ import '../color_contrast.dart';
 import '../date_utils.dart';
 import '../markday_event.dart';
 import '../material.dart';
+import '../recurrence.dart';
 
 /// The list of one day's events, by time of day.
 class MarkdayDayEvents extends StatelessWidget {
@@ -57,13 +58,17 @@ class _EventTile extends StatelessWidget {
   /// The event's dates, like "Dec 21 – Dec 23", if it started before [day]
   /// and is still on; otherwise null.
   String? _dates(MaterialLocalizations localizations) {
-    if (event.recurrence != null || event.end == null) return null;
-    if (!dateOnly(event.date).isBefore(dateOnly(day))) return null;
-    final last = dayFromNumber(lastCoveredDayNumber(event.date, event.end));
-    final lastDay = DateTime(last.year, last.month, last.day);
-    if (lastDay.isBefore(dateOnly(day))) return null;
-    return '${localizations.formatShortMonthDay(event.date)} – '
-        '${localizations.formatShortMonthDay(lastDay)}';
+    final extraDays = eventSpanDays(event.date, event.end) - 1;
+    if (extraDays == 0) return null;
+
+    // Only starts in this window can cover the displayed day. Prefer the
+    // newest occurrence if two overlap, keeping the time on its start day.
+    final first = dayFromNumber(dayNumber(day) - extraDays);
+    final start = occurrencesBetween(event, first, day).lastOrNull;
+    if (start == null || isSameDay(start, day)) return null;
+    final last = dayFromNumber(dayNumber(start) + extraDays);
+    return '${localizations.formatShortMonthDay(start)} – '
+        '${localizations.formatShortMonthDay(last)}';
   }
 
   @override
