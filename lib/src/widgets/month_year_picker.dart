@@ -165,7 +165,12 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
         final isSelected = year == _year;
 
         return Center(
-          child: InkWell(
+          child: Semantics(
+            button: true,
+            enabled: enabled,
+            selected: isSelected,
+            inMutuallyExclusiveGroup: true,
+            label: '$year',
             onTap: enabled
                 ? () {
                     setState(() {
@@ -176,24 +181,39 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
                     });
                   }
                 : null,
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              width: 64,
-              height: 48,
-              decoration: BoxDecoration(
-                color: isSelected ? colors.primaryContainer : null,
+            child: ExcludeSemantics(
+              child: InkWell(
+                onTap: enabled
+                    ? () {
+                        setState(() {
+                          _year = year;
+                          _yearRangeAnchor = year;
+                          _showingYears = false;
+                          _slideDirection = 1;
+                        });
+                      }
+                    : null,
                 borderRadius: BorderRadius.circular(8),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                '$year',
-                style: TextStyle(
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: enabled
-                      ? (isSelected
-                          ? colors.onPrimaryContainer
-                          : colors.onSurface)
-                      : colors.onSurface.withAlpha(97),
+                child: Container(
+                  width: 64,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: isSelected ? colors.primaryContainer : null,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '$year',
+                    style: TextStyle(
+                      fontWeight:
+                          isSelected ? FontWeight.bold : FontWeight.normal,
+                      color: enabled
+                          ? (isSelected
+                              ? colors.onPrimaryContainer
+                              : colors.onSurface)
+                          : colors.onSurface.withAlpha(97),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -273,7 +293,9 @@ class _MonthYearPickerState extends State<MonthYearPicker> {
                     child: Text(
                       headerLabel,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            color: colors.onPrimary,
+                            color: headerEnabled
+                                ? colors.onPrimary
+                                : colors.onPrimary.withAlpha(97),
                             fontWeight: FontWeight.w600,
                           ),
                     ),

@@ -43,18 +43,23 @@ class MonthHeader extends StatelessWidget {
           onPressed: onPrevious,
         ),
         Expanded(
-          child: InkWell(
-            onTap: onMonthTap,
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: 8,
-              ),
-              child: Text(
-                title,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium,
+          child: Semantics(
+            button: true,
+            enabled: onMonthTap != null,
+            hint: 'Choose month and year',
+            child: InkWell(
+              onTap: onMonthTap,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 8,
+                ),
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
             ),
           ),

@@ -5,11 +5,82 @@ import 'package:markday/src/widgets/day_cell.dart';
 import 'package:markday/src/widgets/event_markers.dart';
 import 'package:markday/src/widgets/month_year_picker.dart';
 import 'package:markday/src/widgets/week_bars.dart';
+import 'package:markday/src/widgets/month_header.dart';
 import 'package:flutter/semantics.dart';
 
 Widget wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 void main() {
+  testWidgets('month header exposes accessible button semantics and hint',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthHeader(
+            month: DateTime(2026, 12),
+            onPrevious: () {},
+            onNext: () {},
+            onMonthTap: () {},
+            onToday: () {},
+          ),
+        ),
+      ),
+    );
+
+    final header = tester.getSemantics(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.hint == 'Choose month and year',
+      ),
+    );
+
+    final headerData = header.getSemanticsData();
+
+    expect(header.label, 'December 2026');
+    expect(header.hint, 'Choose month and year');
+    // ignore: deprecated_member_use
+    expect(headerData.hasFlag(SemanticsFlag.isButton), isTrue);
+    // ignore: deprecated_member_use
+    expect(headerData.hasFlag(SemanticsFlag.isEnabled), isTrue);
+    expect(headerData.hasAction(SemanticsAction.tap), isTrue);
+
+    // Rebuild with the month button disabled.
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthHeader(
+            month: DateTime(2026, 12),
+            onPrevious: () {},
+            onNext: () {},
+            onMonthTap: null,
+            onToday: () {},
+          ),
+        ),
+      ),
+    );
+
+    final disabledHeader = tester.getSemantics(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.hint == 'Choose month and year',
+      ),
+    );
+
+    final disabledHeaderData = disabledHeader.getSemanticsData();
+
+    // ignore: deprecated_member_use
+    expect(disabledHeaderData.hasFlag(SemanticsFlag.isButton), isTrue);
+    // ignore: deprecated_member_use
+    expect(disabledHeaderData.hasFlag(SemanticsFlag.isEnabled), isFalse);
+    expect(disabledHeaderData.hasAction(SemanticsAction.tap), isFalse);
+
+    semantics.dispose();
+  });
+
   testWidgets('month/year picker displays all 12 months initially',
       (tester) async {
     await tester.pumpWidget(
@@ -622,12 +693,21 @@ void main() {
 
     expect(header.properties.button, isTrue);
     expect(header.properties.enabled, isFalse);
+    final headerTextWidget = tester.widget<Text>(headerText);
+    final expectedDisabledColor = Theme.of(tester.element(headerText))
+        .colorScheme
+        .onPrimary
+        .withAlpha(97);
 
-    // Tapping the disabled header must not close the picker.
-    await tester.tap(find.text('December 2027'));
+    expect(headerTextWidget.style?.color, expectedDisabledColor);
+
+    // Tapping the disabled header must not open year selection
+    // or close the picker.
+    await tester.tap(headerText);
     await tester.pumpAndSettle();
 
     expect(find.text('December 2027'), findsOneWidget);
+    expect(find.text('2025 – 2036'), findsNothing);
     expect(selectedMonth, isNull);
   });
 
@@ -748,6 +828,75 @@ void main() {
     expect(januaryData.hasFlag(SemanticsFlag.isButton), isTrue);
     // ignore: deprecated_member_use
     expect(januaryData.hasFlag(SemanticsFlag.isSelected), isFalse);
+
+    semantics.dispose();
+  });
+
+  testWidgets('year picker exposes accessible semantics for year cells',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 12),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    // Open the year grid.
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+
+    // Check the selected year.
+    final selectedYear = tester.getSemantics(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == '2026' &&
+            widget.properties.selected == true,
+      ),
+    );
+
+    final selectedYearData = selectedYear.getSemanticsData();
+
+    expect(selectedYear.label, '2026');
+    // ignore: deprecated_member_use
+    expect(selectedYearData.hasFlag(SemanticsFlag.isButton), isTrue);
+    // ignore: deprecated_member_use
+    expect(selectedYearData.hasFlag(SemanticsFlag.isEnabled), isTrue);
+    // ignore: deprecated_member_use
+    expect(selectedYearData.hasFlag(SemanticsFlag.isSelected), isTrue);
+    // ignore: deprecated_member_use
+    final isInGroup = selectedYearData.hasFlag(
+      SemanticsFlag.isInMutuallyExclusiveGroup,
+    );
+    expect(isInGroup, isTrue);
+
+    // Check another enabled year.
+    final otherYear = tester.getSemantics(
+      find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.label == '2027',
+      ),
+    );
+
+    final otherYearData = otherYear.getSemanticsData();
+
+    // ignore: deprecated_member_use
+    expect(otherYearData.hasFlag(SemanticsFlag.isButton), isTrue);
+    // ignore: deprecated_member_use
+    expect(otherYearData.hasFlag(SemanticsFlag.isEnabled), isTrue);
+    // ignore: deprecated_member_use
+    expect(otherYearData.hasFlag(SemanticsFlag.isSelected), isFalse);
+
+    // Select 2027.
+    await tester.tap(find.text('2027'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('December 2027'), findsOneWidget);
 
     semantics.dispose();
   });
