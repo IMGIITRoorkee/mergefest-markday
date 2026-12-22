@@ -7,6 +7,7 @@ class MonthHeader extends StatelessWidget {
     this.weekStart,
     required this.onPrevious,
     required this.onNext,
+    this.onMonthTap,
     required this.onToday,
   });
 
@@ -16,6 +17,7 @@ class MonthHeader extends StatelessWidget {
   /// A null callback disables its button.
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
+  final VoidCallback? onMonthTap;
   final VoidCallback? onToday;
 
   @override
@@ -41,10 +43,25 @@ class MonthHeader extends StatelessWidget {
           onPressed: onPrevious,
         ),
         Expanded(
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
+          child: Semantics(
+            button: true,
+            enabled: onMonthTap != null,
+            hint: 'Choose month and year',
+            child: InkWell(
+              onTap: onMonthTap,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 8,
+                ),
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ),
           ),
         ),
         IconButton(
