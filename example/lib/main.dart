@@ -525,13 +525,17 @@ class _ExamplePageState extends State<ExamplePage>
   Widget _buildEventTile(
     BuildContext context,
     MarkdayEvent event, {
-    DateTime? day,
+    required DateTime day,
   }) {
-    final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
-    final linkEvent = day == null || event.recurrence == null
-        ? event
-        : _occurrenceOn(event, day);
+    final localizations = MaterialLocalizations.of(context);
+    final linkEvent =
+        event.recurrence == null ? event : _occurrenceOn(event, day);
+    final start = linkEvent.date;
+    final end = linkEvent.end;
+    final time = end != null && !DateUtils.isSameDay(day, start)
+        ? '${localizations.formatShortMonthDay(start)} – '
+            '${localizations.formatShortMonthDay(end.subtract(const Duration(microseconds: 1)))}'
+        : localizations.formatTimeOfDay(TimeOfDay.fromDateTime(start));
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
@@ -567,19 +571,22 @@ class _ExamplePageState extends State<ExamplePage>
 
   /// [event] as it happens on [day], with the same time and length.
   MarkdayEvent _occurrenceOn(MarkdayEvent event, DateTime day) {
-    final start = (event.date.isUtc ? DateTime.utc : DateTime.new)(
-      day.year,
-      day.month,
-      day.day,
-      event.date.hour,
-      event.date.minute,
-      event.date.second,
-    );
     final end = event.end;
+    // Resolve an ongoing occurrence before building its calendar links.
+    final span = end == null
+        ? 0
+        : DateTime.utc(end.year, end.month, end.day)
+            .difference(
+                DateTime.utc(event.date.year, event.date.month, event.date.day))
+            .inDays;
+    final first = DateTime(day.year, day.month, day.day - span);
+    final start =
+        occurrencesBetween(event, first, day).lastOrNull ?? event.date;
     return MarkdayEvent(
       title: event.title,
       date: start,
-      end: end == null ? null : start.add(end.difference(event.date)),
+      end: end?.copyWith(
+          year: start.year, month: start.month, day: start.day + span),
       color: event.color,
       description: event.description,
     );

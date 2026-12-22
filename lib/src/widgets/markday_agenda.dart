@@ -20,6 +20,9 @@ import 'markday_day_events.dart';
 /// Recurring events are expanded from [startDate] (today by default) through
 /// [endDate] (90 days from [startDate] by default).
 ///
+/// An event that started before [startDate] but is still going on is listed
+/// under [startDate], with its dates in place of its time.
+///
 /// Give it the same [controller] as a [MarkdayCalendar] to link the two:
 /// selecting a day, or the first day of a range, scrolls the agenda to it, or
 /// to the next day that has events. Scrolling the agenda shows the month or
@@ -458,16 +461,30 @@ Map<DateTime, List<MarkdayEvent>> _groupUpcomingEvents(
   final grouped = <DateTime, List<MarkdayEvent>>{};
 
   for (final event in events) {
-    if (event.recurrence == null) {
-      final day = dateOnly(event.date);
-      if (!day.isBefore(start) && (end == null || !day.isAfter(end))) {
-        grouped.putIfAbsent(day, () => []).add(event);
-      }
-      continue;
-    }
+    // A multi-day event that started before [start] but is still going on is
+    // listed under [start].
+    final extraDays = eventSpanDays(event.date, event.end) - 1;
+    final occurrences = event.recurrence == null
+        ? [event.date]
+        : occurrencesBetween(
+            event,
+            DateTime(start.year, start.month, start.day - extraDays),
+            recurringEnd,
+          );
 
-    for (final occurrence in occurrencesBetween(event, start, recurringEnd)) {
-      grouped.putIfAbsent(dateOnly(occurrence), () => []).add(event);
+    for (final occurrence in occurrences) {
+      final day = dateOnly(occurrence);
+      if (end != null && day.isAfter(end)) continue;
+      if (!day.isBefore(start)) {
+        final list = grouped.putIfAbsent(day, () => []);
+        // A previous occurrence may already cover the first day.
+        if (day != start || !list.contains(event)) list.add(event);
+        continue;
+      }
+      final lastDay = DateTime(day.year, day.month, day.day + extraDays);
+      if (lastDay.isBefore(start)) continue;
+      final startList = grouped.putIfAbsent(start, () => []);
+      if (!startList.contains(event)) startList.add(event);
     }
   }
   return grouped;
