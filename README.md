@@ -81,12 +81,15 @@ receiver's time zone (a floating time). No named time zone travels with the
 file. Explicit UTC series stay in UTC, so their local display can change with
 daylight saving. Calendar apps may handle floating times and DST gaps differently.
 
-Each series uses one `VEVENT`. Skipped dates become `EXDATE` and still count
+Each series has a main `VEVENT`. Skipped dates become `EXDATE` and still count
 towards `COUNT`. If the first date falls outside the pattern, it becomes an
 `RDATE` and the rule starts on the first matching date with one fewer occurrence
 when counted. If none can occur, only the original start and exclusions remain.
-`MarkdayRecurrence.fromRRule` reads the rule itself. Apply `RDATE` and `EXDATE`
-separately to recover the full set of dates.
+
+Each moved session gets a separate `VEVENT` with the same `UID` as the series.
+`RECURRENCE-ID` identifies the original start. `DTSTART` and, when present,
+`DTEND` give the new times. `MarkdayRecurrence.fromRRule` reads the rule itself.
+Apply `RDATE`, `EXDATE` and these overrides separately to recover the schedule.
 
 If `end` is after the start, `DTEND` uses the same time format as `DTSTART`.
 When the rule starts on a later date, the end keeps its clock time and day offset
@@ -164,8 +167,9 @@ MarkdayEvent(
 
 ### Move one occurrence
 
-Key `rescheduled` by the original start, including its time. Here the Dec 28
-interview moves to Jan 2 at 2 PM. Jan 4 stays at 9 AM.
+Key `rescheduled` by the exact original date and time. Use a local key for a
+local series and a UTC key for a UTC series. Mismatched keys are ignored.
+Here the Dec 28 interview moves to Jan 2 at 2 PM. Jan 4 stays at 9 AM.
 
 ```dart
 final original = DateTime(2026, 12, 28, 9);

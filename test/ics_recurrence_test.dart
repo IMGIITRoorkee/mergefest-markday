@@ -49,6 +49,117 @@ void _checkRoundTrip(MarkdayEvent event, DateTime end) {
 }
 
 void main() {
+  test('a move across New Year overrides just the original session', () {
+    final event = MarkdayEvent(
+      title: 'Mock interview',
+      description: 'Room 2',
+      date: DateTime(2026, 12, 21, 9),
+      end: DateTime(2026, 12, 21, 10),
+      recurrence: MarkdayRecurrence(
+        frequency: MarkdayFrequency.weekly,
+        count: 3,
+        rescheduled: {DateTime(2026, 12, 28, 9): DateTime(2027, 1, 2, 14)},
+      ),
+    );
+    final lines = _lines(event);
+    final uid = lines.firstWhere((line) => line.startsWith('UID:'));
+    final stamp = lines.firstWhere((line) => line.startsWith('DTSTAMP:'));
+    expect(lines.where((line) => line == 'BEGIN:VEVENT'), hasLength(2));
+    expect(
+        lines,
+        containsAllInOrder([
+          'DTSTART:20261221T090000',
+          'DTEND:20261221T100000',
+          'RRULE:FREQ=WEEKLY;COUNT=3',
+          'END:VEVENT',
+        ]));
+    final override = lines.sublist(
+        lines.lastIndexOf('BEGIN:VEVENT') + 1, lines.lastIndexOf('END:VEVENT'));
+    expect(
+        override,
+        unorderedEquals([
+          uid,
+          stamp,
+          'RECURRENCE-ID:20261228T090000',
+          'DTSTART:20270102T140000',
+          'DTEND:20270102T150000',
+          'SUMMARY:Mock interview',
+          'DESCRIPTION:Room 2',
+        ]));
+    expect(lines.where((line) => line.startsWith('EXDATE:')), isEmpty);
+  });
+
+  test('a UTC replacement keeps the local source and the overnight duration',
+      () {
+    final start = DateTime(2026, 12, 21, 9);
+    final moved = DateTime.utc(2027, 1, 2, 23, 30);
+    final event = MarkdayEvent(
+      title: 'Mock interview',
+      date: start,
+      end: DateTime(2026, 12, 21, 10),
+      recurrence: MarkdayRecurrence(
+        frequency: MarkdayFrequency.weekly,
+        rescheduled: {start: moved},
+      ),
+    );
+    final item = occurrenceDetailsBetween(event, moved, moved).single;
+    expect(item.end, DateTime.utc(2027, 1, 3, 0, 30));
+    expect(
+        _lines(event),
+        containsAll([
+          'RECURRENCE-ID:20261221T090000',
+          'DTSTART:20270102T233000Z',
+          'DTEND:20270103T003000Z',
+        ]));
+  });
+
+  test('UTC moves keep separate original starts at the same new time', () {
+    final start = DateTime.utc(2026, 12, 21, 9);
+    final moved = DateTime.utc(2027, 1, 2, 14);
+    final rule = MarkdayRecurrence(
+      frequency: MarkdayFrequency.weekly,
+      until: DateTime.utc(2026, 12, 28),
+      rescheduled: {start: moved, DateTime.utc(2026, 12, 28, 9): moved},
+    );
+    final lines = _lines(_event(start, rule));
+    expect(lines.where((line) => line == 'BEGIN:VEVENT'), hasLength(3));
+    expect(
+        lines,
+        containsAll([
+          'RECURRENCE-ID:20261221T090000Z',
+          'RECURRENCE-ID:20261228T090000Z',
+        ]));
+    expect(lines.where((line) => line == 'DTSTART:20270102T140000Z'),
+        hasLength(2));
+    expect(lines.where((line) => line.startsWith('DTEND:')), isEmpty);
+    final restored = _lines(_event(start, rule.copyWith(rescheduled: {})));
+    expect(restored.where((line) => line == 'BEGIN:VEVENT'), hasLength(1));
+    expect(restored, isNot(contains('DTSTART:20270102T140000Z')));
+  });
+
+  test('ignored moves produce no exceptions and skips stay excluded', () {
+    final start = DateTime(2026, 12, 21, 9);
+    final skipped = DateTime(2026, 12, 28, 9);
+    final moved = DateTime(2027, 1, 2, 14);
+    final event = _event(
+        start,
+        MarkdayRecurrence(
+          frequency: MarkdayFrequency.weekly,
+          count: 2,
+          skipDates: {skipped},
+          rescheduled: {
+            start.toUtc(): moved,
+            DateTime(2026, 12, 21, 10): moved,
+            skipped: moved,
+            DateTime(2027, 1, 4, 9): moved,
+          },
+        ));
+    final lines = _lines(event);
+    expect(lines, contains('EXDATE:20261228T090000'));
+    expect(lines.where((line) => line == 'BEGIN:VEVENT'), hasLength(1));
+    expect(occurrencesBetween(event, start, moved), [start]);
+  });
+
   test('shifting past the March clock change keeps the 04:00 end', () {
     // Los Angeles springs forward on March 14. Only five hours elapse
     // overnight there, but the Monday occurrence still ends at 04:00.

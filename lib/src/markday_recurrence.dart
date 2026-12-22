@@ -82,7 +82,8 @@ class MarkdayRecurrence {
   /// Days on which the event doesn't happen; the time is ignored.
   final Set<DateTime> skipDates;
 
-  /// Replacement starts keyed by the exact original start, including its time.
+  /// Replacement starts keyed by the exact original start. The date, time
+  /// and UTC or local setting must all match, or the key is ignored.
   ///
   /// [count], [until] and [skipDates] apply to the original schedule. A key
   /// that doesn't match a scheduled, unskipped start has no effect. A new

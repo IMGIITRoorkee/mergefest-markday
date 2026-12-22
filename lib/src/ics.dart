@@ -9,6 +9,8 @@ import 'recurrence.dart';
 ///
 /// Local series use floating times. UTC series and one-off events use UTC.
 /// An event with a [MarkdayEvent.end] after its start gets a `DTEND`.
+/// Each moved occurrence shares its series' `UID` and identifies the
+/// original start with `RECURRENCE-ID`.
 String eventsToIcs(
   List<MarkdayEvent> events, {
   DateTime? now,
@@ -24,9 +26,19 @@ String eventsToIcs(
   ];
 
   for (final event in events) {
-    lines.add('BEGIN:VEVENT');
-    lines.add(_foldLine('UID:${_buildUid(event)}'));
-    lines.add('DTSTAMP:${_formatUtc(stamp)}');
+    final header = [
+      'BEGIN:VEVENT',
+      _foldLine('UID:${_buildUid(event)}'),
+      'DTSTAMP:${_formatUtc(stamp)}',
+    ];
+    final description = event.description;
+    final footer = [
+      _foldLine('SUMMARY:${_escapeText(event.title)}'),
+      if (description != null && description.isNotEmpty)
+        _foldLine('DESCRIPTION:${_escapeText(description)}'),
+      'END:VEVENT',
+    ];
+    lines.addAll(header);
     final rule = event.recurrence;
     final end = event.end;
     if (rule == null) {
@@ -37,14 +49,22 @@ String eventsToIcs(
     } else {
       lines.addAll(_seriesLines(event, rule));
     }
-    lines.add(_foldLine('SUMMARY:${_escapeText(event.title)}'));
+    lines.addAll(footer);
 
-    final description = event.description;
-    if (description != null && description.isNotEmpty) {
-      lines.add(_foldLine('DESCRIPTION:${_escapeText(description)}'));
+    if (rule == null) continue;
+    for (final move in rule.rescheduled.entries) {
+      final original = move.key;
+      final start = move.value;
+      if (original == start || !isScheduledStart(event, original)) continue;
+      final movedEnd = occurrenceEnd(event, start);
+      lines.addAll([
+        ...header,
+        'RECURRENCE-ID:${_formatDateTime(original, original)}',
+        'DTSTART:${_formatDateTime(start, start)}',
+        if (movedEnd != null) 'DTEND:${_formatEnd(movedEnd, start)}',
+        ...footer,
+      ]);
     }
-
-    lines.add('END:VEVENT');
   }
 
   lines.add('END:VCALENDAR');
@@ -59,10 +79,7 @@ Iterable<String> _seriesLines(
   final first = firstRuleDate(start, rule);
   yield 'DTSTART:${_formatDateTime(first ?? start, start)}';
   final end = scheduledEnd(event, first ?? start);
-  if (end != null) {
-    final seriesEnd = start.isUtc ? end.toUtc() : end.toLocal();
-    yield 'DTEND:${_formatDateTime(seriesEnd, seriesEnd)}';
-  }
+  if (end != null) yield 'DTEND:${_formatEnd(end, start)}';
   if (first != null) {
     final extraStart = !isSameDay(first, start);
     const names = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -111,6 +128,11 @@ int _fnv1a32(String input, int offsetBasis) {
     hash = (hash * 0x010003).toUnsigned(32);
   }
   return hash.toUnsigned(32);
+}
+
+String _formatEnd(DateTime end, DateTime start) {
+  final date = start.isUtc ? end.toUtc() : end.toLocal();
+  return _formatDateTime(date, date);
 }
 
 String _formatUtc(DateTime date) {

@@ -57,7 +57,7 @@ Iterable<MarkdayOccurrence> occurrenceDetailsBetween(
     final day = dayNumber(entry.value);
     if (day < first || day > last) continue;
     final source = entry.key;
-    if (_scheduledStarts(event, source, source).contains(source)) {
+    if (isScheduledStart(event, source)) {
       incoming.add(MarkdayOccurrence(event, source, entry.value));
     }
   }
@@ -109,12 +109,15 @@ DateTime? occurrenceEnd(MarkdayEvent event, DateTime start) {
     return end;
   }
   final shift = timeOfDay(start) - timeOfDay(event.date);
-  if (shift == Duration.zero) return end;
-  final time = timeOfDay(end) + shift;
-  return (end.isUtc ? DateTime.utc : DateTime.new)(
-    end.year,
-    end.month,
-    end.day,
+  if (shift == Duration.zero && start.isUtc == event.date.isUtc) return end;
+  // Measure the original length on the series clock, then apply it on the
+  // replacement's clock, even when the move switches between local and UTC.
+  final seriesEnd = event.date.isUtc ? end.toUtc() : end.toLocal();
+  final time = timeOfDay(seriesEnd) + shift;
+  return (start.isUtc ? DateTime.utc : DateTime.new)(
+    seriesEnd.year,
+    seriesEnd.month,
+    seriesEnd.day,
     0,
     0,
     0,
@@ -122,6 +125,10 @@ DateTime? occurrenceEnd(MarkdayEvent event, DateTime start) {
     time.inMicroseconds,
   );
 }
+
+/// Whether [start] exists before moves, after applying limits and skips.
+bool isScheduledStart(MarkdayEvent event, DateTime start) =>
+    _scheduledStarts(event, start, start).contains(start);
 
 Iterable<DateTime> _scheduledStarts(
   MarkdayEvent event,
