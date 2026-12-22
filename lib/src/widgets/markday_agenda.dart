@@ -20,6 +20,9 @@ import 'markday_day_events.dart';
 /// Recurring events are expanded from [startDate] (today by default) through
 /// [endDate] (90 days from [startDate] by default).
 ///
+/// An event that started before [startDate] but is still going on is listed
+/// under [startDate], with its dates in place of its time.
+///
 /// Give it the same [controller] as a [MarkdayCalendar] to link the two:
 /// selecting a day, or the first day of a range, scrolls the agenda to it, or
 /// to the next day that has events. Scrolling the agenda shows the month or
@@ -465,8 +468,20 @@ Map<DateTime, List<MarkdayOccurrence>> _groupUpcomingEvents(
 
   for (final event in events) {
     final last = event.recurrence == null ? end ?? event.date : recurringEnd;
-    for (final item in occurrenceDetailsBetween(event, start, last)) {
-      grouped.putIfAbsent(dateOnly(item.start), () => []).add(item);
+    // Keep the latest ongoing repeat unless a session starts on the first
+    // day. Separate sessions moved onto that day each get their own row.
+    MarkdayOccurrence? ongoing;
+    for (final item in overlappingOccurrences(event, start, last)) {
+      final day = dateOnly(item.start);
+      if (day.isBefore(start)) {
+        ongoing = item;
+        continue;
+      }
+      if (day == start) ongoing = null;
+      grouped.putIfAbsent(day, () => []).add(item);
+    }
+    if (ongoing != null) {
+      grouped.putIfAbsent(start, () => []).add(ongoing);
     }
   }
   return grouped;

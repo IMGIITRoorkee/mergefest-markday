@@ -128,6 +128,40 @@ void main() {
     expect(selected, isEmpty);
   });
 
+  testWidgets('a moved overnight session shows its actual dates in both lists',
+      (tester) async {
+    final late = DateTime(2026, 12, 31, 23, 30);
+    final day = DateTime(2027);
+    final event = interview(weekly.copyWith(rescheduled: {original: late}));
+
+    await tester.pumpWidget(wrap(MarkdayAgenda(
+      events: [event],
+      startDate: day,
+      endDate: day,
+    )));
+    expect(find.text('Dec 31 – Jan 1'), findsOneWidget);
+
+    await tester.pumpWidget(wrap(MarkdayDayEvents(day: day, events: [event])));
+    expect(find.text('Dec 31 – Jan 1'), findsOneWidget);
+  });
+
+  testWidgets('two moves onto the first day keep both rows and times',
+      (tester) async {
+    final event = interview(weekly.copyWith(rescheduled: {
+      first: moved,
+      original: DateTime(2027, 1, 2, 11),
+    }));
+    for (final list in [
+      MarkdayAgenda(events: [event], startDate: moved, endDate: moved),
+      MarkdayDayEvents(day: moved, events: [event, event]),
+    ]) {
+      await tester.pumpWidget(wrap(list));
+      expect(find.text('Interview'), findsNWidgets(2));
+      expect(tester.getTopLeft(find.text('11:00 AM')).dy,
+          lessThan(tester.getTopLeft(find.text('2:00 PM')).dy));
+    }
+  });
+
   testWidgets('agenda sorts and displays the new time, retaining the series',
       (tester) async {
     final event = interview(weekly);

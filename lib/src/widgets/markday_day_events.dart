@@ -25,13 +25,24 @@ class MarkdayDayEvents extends StatelessWidget {
   /// Shown when [events] is empty.
   final Widget emptyState;
 
+  // A selection can contain the same series more than once. Match each row
+  // to a distinct start, preferring the newest when repeats overlap.
+  List<MarkdayOccurrence> _occurrences() {
+    final remaining = <MarkdayEvent, List<MarkdayOccurrence>>{};
+    return events.map((event) {
+      if (event.recurrence != null) {
+        final matches = remaining.putIfAbsent(
+            event, () => overlappingOccurrences(event, day, day).toList());
+        if (matches.isNotEmpty) return matches.removeLast();
+      }
+      return MarkdayOccurrence(event, event.date, event.date);
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) => DayOccurrenceList(
         day: day,
-        occurrences: [
-          for (final event in events)
-            MarkdayOccurrence(event, event.date, event.date),
-        ],
+        occurrences: _occurrences(),
         emptyState: emptyState,
         itemBuilder: eventBuilder == null
             ? null
@@ -70,22 +81,37 @@ class DayOccurrenceList extends StatelessWidget {
         if (sorted.isEmpty)
           Padding(padding: const EdgeInsets.only(top: 8), child: emptyState),
         for (final item in sorted)
-          itemBuilder?.call(context, item) ?? _EventTile(item: item),
+          itemBuilder?.call(context, item) ?? _EventTile(item: item, day: day),
       ],
     );
   }
 }
 
 class _EventTile extends StatelessWidget {
-  const _EventTile({required this.item});
+  const _EventTile({required this.item, required this.day});
 
   final MarkdayOccurrence item;
+  final DateTime day;
+
+  /// The event's dates, like "Dec 21 – Dec 23", if it started before [day]
+  /// and is still on; otherwise null.
+  String? _dates(MaterialLocalizations localizations) {
+    final start = item.start;
+    final shown = dayNumber(day);
+    if (dayNumber(start) >= shown) return null;
+    final lastDay = lastCoveredDayNumber(start, item.end);
+    if (lastDay < shown) return null;
+    final last = dayFromNumber(lastDay);
+    return '${localizations.formatShortMonthDay(start)} – '
+        '${localizations.formatShortMonthDay(last)}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final event = item.event;
-    final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(item.start));
+    final localizations = MaterialLocalizations.of(context);
+    final time = _dates(localizations) ??
+        localizations.formatTimeOfDay(TimeOfDay.fromDateTime(item.start));
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
