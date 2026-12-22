@@ -33,15 +33,20 @@ void main() {
     await tester.pump();
     expect(beforeFocus.hasFocus, isTrue);
 
-    // Tab 1: Previous month, Tab 2: Next month (Today is disabled on current month), Tab 3: Calendar grid
+    // Tab 1: Previous month
+    // Tab 2: Month/year picker
+    // Tab 3: Next month
+    // Tab 4: Calendar grid
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
+
     expect(beforeFocus.hasFocus, isFalse);
     expect(afterFocus.hasFocus, isFalse);
 
-    // Tab 4: Immediately exits the entire calendar grid
+    // Tab 5: Immediately exits the entire calendar grid
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     expect(afterFocus.hasFocus, isTrue);
@@ -66,7 +71,11 @@ void main() {
       ),
     );
 
-    // On current month Today button is disabled, so Tab 3 enters the grid
+    // Tab 1: Previous month
+    // Tab 2: Month/year picker
+    // Tab 3: Next month
+    // Tab 4: Calendar grid (Today is disabled)
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -83,6 +92,7 @@ void main() {
     expect(selected, DateTime(now.year, now.month, pickedDay));
 
     // Tab out and back in -> focused day matches selectedDay
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -108,7 +118,12 @@ void main() {
       ),
     );
 
-    // Tab into grid (Dec 1, 2025)
+    // Tab 1: Previous month
+    // Tab 2: Month/year picker
+    // Tab 3: Today
+    // Tab 4: Next month
+    // Tab 5: Calendar grid
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -161,6 +176,12 @@ void main() {
       ),
     );
 
+    // Tab 1: Previous month
+    // Tab 2: Month/year picker
+    // Tab 3: Today
+    // Tab 4: Next month
+    // Tab 5: Calendar grid
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -193,6 +214,12 @@ void main() {
     );
     await tester.pump();
 
+    // Tab 1: Previous month
+    // Tab 2: Month/year picker
+    // Tab 3: Today
+    // Tab 4: Next month
+    // Tab 5: Calendar grid
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -235,7 +262,12 @@ void main() {
       ),
     );
 
-    // Tab into grid (Nov 1, 2026)
+    // Tab 1: Previous month
+    // Tab 2: Month/year picker
+    // Tab 3: Today
+    // Tab 4: Next month
+    // Tab 5: Calendar grid
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);

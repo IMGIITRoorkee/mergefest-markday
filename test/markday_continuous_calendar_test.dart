@@ -13,6 +13,9 @@ void main() {
   Finder cell(DateTime date) => find
       .byWidgetPredicate((widget) => widget is DayCell && widget.day == date);
 
+  double offsetInList(WidgetTester tester, Finder day) =>
+      tester.getTopLeft(day).dy - tester.getTopLeft(find.byType(ListView)).dy;
+
   Widget calendar(MarkdayController controller,
       {DateTime? first, double width = 390}) {
     return MaterialApp(
@@ -60,19 +63,19 @@ void main() {
     final controller = MarkdayController(initialSelectedDay: selected);
     addTearDown(controller.dispose);
     await tester.pumpWidget(calendar(controller));
-    final top = tester.getTopLeft(cell(december)).dy;
+    final top = offsetInList(tester, cell(december));
     final months = <DateTime>[];
     controller.addListener(() => months.add(controller.month));
 
     controller.showMonth(january);
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(cell(january)).dy, top);
+    expect(offsetInList(tester, cell(january)), top);
     expect(controller.selectedDay, selected);
     expect(months, [january]);
 
     controller.showMonth(DateTime(2027, 4));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(cell(DateTime(2027, 3))).dy, top);
+    expect(offsetInList(tester, cell(DateTime(2027, 3))), top);
     expect(months, [january, DateTime(2027, 3)]);
   });
 
@@ -84,10 +87,10 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -120));
     await tester.pumpAndSettle();
     final date = cell(DateTime(2026, 12, 17));
-    final y = tester.getTopLeft(date).dy;
+    final offset = offsetInList(tester, date);
     await tester.pumpWidget(calendar(controller, width: 320));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(date).dy, y);
+    expect(offsetInList(tester, date), offset);
     await tester.tap(date);
     await tester.pumpAndSettle();
     expect(controller.selectedDay, DateTime(2026, 12, 17));

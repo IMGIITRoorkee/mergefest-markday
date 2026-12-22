@@ -283,6 +283,9 @@ class MarkdayController extends ChangeNotifier {
   }
 
   /// Selects a day already on screen without moving the visible month or week.
+  ///
+  /// Unlike [selectDay], this keeps the current focus even when [day] is
+  /// in a different month. It clears any range and ignores out-of-bounds days.
   void selectVisibleDay(DateTime day) => _selectDay(dateOnly(day), _focus);
 
   void _selectDay(DateTime targetDay, DateTime focus) {

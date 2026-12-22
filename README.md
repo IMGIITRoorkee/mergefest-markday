@@ -210,7 +210,11 @@ MarkdayCalendar(
 
 ### Scroll through consecutive months
 
-Give `MarkdayContinuousCalendar` a bounded height and its own controller.
+Give `MarkdayContinuousCalendar` a bounded height and a **dedicated controller**.
+Do not share it with a `MarkdayCalendar`. The continuous view sets the controller
+to month format, applies its own month limits and clears those limits when
+detached. Sharing would also change the other calendar's settings.
+
 The list builds weeks as you scroll. A week crossing two months appears once,
 under the month of its last in-range day. This is also the month shown in the
 header when that week reaches the top.
@@ -230,7 +234,8 @@ Expanded(
 
 `controller.showMonth(DateTime(2027, 1))` brings the week containing January 1
 to the top. Scrolling leaves the selected day alone. Tapping a day selects it
-without moving the list. See the **Continuous** tab in the example app.
+without moving the list. Use `controller.selectVisibleDay(day)` to do the same
+from code. See the **Continuous** tab in the example app.
 
 ### Load events by month
 

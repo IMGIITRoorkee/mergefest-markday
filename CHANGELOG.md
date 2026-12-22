@@ -2,7 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
-- `MarkdayContinuousCalendar` scrolls through consecutive weeks across months.
+- `MarkdayContinuousCalendar` scrolls through consecutive weeks across months. `MarkdayController.selectVisibleDay` selects a day without moving the current month or week.
 - Add optional `group` field to `MarkdayEvent` and `MarkdayTimeline` to display events on a horizontal date axis with one pinned row per group, two-dimensional scrolling, pinch/wheel zoom, and RTL support.
 - First version: a month calendar with event markers.
 - Export events to iCalendar (`.ics`) via `eventsToIcs`.
@@ -23,6 +23,7 @@
 - `dimPastDays` fades the number and event dots of days before today.
 - `MarkdayAgenda` takes a `controller`: shared with a `MarkdayCalendar`, selecting a day, or the first day of a range, scrolls the agenda to it and scrolling the agenda shows its month in the calendar.
 - Swipe, or drag with a mouse, to move between months, which now slide in and out.
+- `onMonthChanged` is called with the first day of the new month whenever the month on screen changes (in week format, the month of the week's first day), but not when the calendar first appears.
 - `MarkdayWeekView` shows a week with hours, with overlapping events side by side, and events of 24 hours or more in a strip above the hours. It takes the same `firstDayOfWeek` as `MarkdayCalendar`.
 - `initialSelectedDay` starts the calendar with a day selected, without calling `onDaySelected`.
 - `eventsToIcs`, `googleCalendarLink` and `outlookCalendarLink` use an event's `end`. The links' `duration` is now optional, and wins over `end` when given.

@@ -10,6 +10,7 @@ import '../markday_event.dart';
 import '../material.dart';
 import 'month_grid.dart';
 import 'month_header.dart';
+import 'month_year_picker.dart';
 
 enum MarkdayFormat { month, week }
 
@@ -37,6 +38,7 @@ class MarkdayCalendar extends StatefulWidget {
     this.highlightWeekends = true,
     this.selectionMode = MarkdaySelectionMode.single,
     this.onRangeSelected,
+    this.onMonthChanged,
     this.eventLoader,
     this.loadErrorBuilder,
     this.firstDayOfWeek = DateTime.monday,
@@ -146,6 +148,20 @@ class MarkdayCalendar extends StatefulWidget {
   /// [MarkdayController.selectRange] or [MarkdayController.clearSelection].
   final void Function(DateTime start, DateTime? end)? onRangeSelected;
 
+  /// Called with the first day of the month on screen whenever it changes:
+  /// by a swipe, the arrows, the keyboard, or [MarkdayController]. In
+  /// [MarkdayFormat.week] that's the month of the first day of the visible
+  /// week, so moving within a week doesn't call it. It can also stay silent
+  /// when [MarkdayController.nextMonth] or Page Down moves to a week that
+  /// starts in the same month, so in week format read
+  /// [MarkdayController.weekStart] rather than [MarkdayController.month].
+  ///
+  /// Not called when the calendar first appears, so read the month it opens
+  /// on from [MarkdayController.month] or [initialMonth]. To load a month's
+  /// events, use [eventLoader] instead, which also covers the leading and
+  /// trailing days of the grid.
+  final ValueChanged<DateTime>? onMonthChanged;
+
   /// Loads the events of each month as the user moves to it, for apps that
   /// get their events from a server.
   ///
@@ -205,6 +221,14 @@ class _MarkdayCalendarState extends State<MarkdayCalendar>
   /// The page that the controller most recently requested.
   late DateTime _pageStart;
 
+  /// The month last reported to [MarkdayCalendar.onMonthChanged], so it's
+  /// called once per change and not for the month the calendar opens on.
+  late DateTime _reportedMonth;
+
+  /// Set while the format changes, so the month that change shows isn't
+  /// reported, the same as when the calendar first appears.
+  bool _formatChanging = false;
+
   /// More than zero while the calendar moves the pages itself, so that the
   /// scroll ending is not taken as a swipe.
   int _movingPages = 0;
@@ -224,6 +248,10 @@ class _MarkdayCalendarState extends State<MarkdayCalendar>
 
   DateTime get _visibleStart =>
       _effectiveController.weekStart ?? _effectiveController.month;
+
+  /// The month on screen: in week format, the month of the week's first day,
+  /// so selecting or focusing another day in the same week doesn't count.
+  DateTime get _shownMonth => firstOfMonth(_visibleStart);
 
   int _pageOf(DateTime date) => _weekly
       ? (dayNumber(date) - dayNumber(_firstPage)) ~/ 7
@@ -393,6 +421,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar>
     }
     _configureController();
     _resetPages();
+    _reportedMonth = _shownMonth;
     _effectiveController.addListener(_handleControllerChanged);
     _scheduleClearDisabledSelection();
   }
@@ -400,6 +429,14 @@ class _MarkdayCalendarState extends State<MarkdayCalendar>
   @override
   void didUpdateWidget(covariant MarkdayCalendar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.format != widget.format) {
+      _formatChanging = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _formatChanging = false;
+        _reportedMonth = _shownMonth;
+      });
+    }
     if (oldWidget.controller != widget.controller) {
       final oldController = oldWidget.controller ?? _internalController!;
       oldController.removeListener(_handleControllerChanged);
@@ -422,6 +459,11 @@ class _MarkdayCalendarState extends State<MarkdayCalendar>
       }
 
       _effectiveController.addListener(_handleControllerChanged);
+      // A new controller can show another month. Tell the app after this
+      // frame, since its callback may call setState.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reportMonthChange();
+      });
     }
 
     // The events or the first day of the week may have changed.
@@ -512,6 +554,18 @@ class _MarkdayCalendarState extends State<MarkdayCalendar>
     });
     _showControllerPage();
     _scheduleClearDisabledSelection();
+    _reportMonthChange();
+  }
+
+  void _reportMonthChange() {
+    final month = _shownMonth;
+    if (month == _reportedMonth) return;
+    if (_formatChanging) {
+      _reportedMonth = month;
+      return;
+    }
+    _reportedMonth = month;
+    widget.onMonthChanged?.call(month);
   }
 
   DateTime get _currentFocusDay {
@@ -572,6 +626,20 @@ class _MarkdayCalendarState extends State<MarkdayCalendar>
     }
     _effectiveController.selectDay(day);
     widget.onDaySelected?.call(day, events);
+  }
+
+  Future<void> _showMonthPicker() async {
+    final selectedMonth = await showDialog<DateTime>(
+      context: context,
+      builder: (context) => MonthYearPicker(
+        initialMonth: _effectiveController.month,
+        isMonthEnabled: _effectiveController.canShowMonth,
+      ),
+    );
+
+    if (selectedMonth != null && mounted) {
+      _effectiveController.showMonth(selectedMonth);
+    }
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
@@ -708,6 +776,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar>
             weekStart: start,
             onPrevious: previous,
             onNext: next,
+            onMonthTap: _showMonthPicker,
             onToday:
                 canGoToToday ? () => controller.showDay(currentTime()) : null,
           ),

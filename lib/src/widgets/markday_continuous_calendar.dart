@@ -30,6 +30,9 @@ class MarkdayContinuousCalendar extends StatefulWidget {
         assert(firstDayOfWeek >= DateTime.monday &&
             firstDayOfWeek <= DateTime.sunday);
 
+  /// Use a dedicated controller. Do not share it with a `MarkdayCalendar`.
+  /// This view sets month format and applies [firstMonth] and [lastMonth].
+  /// It clears the limits when detached from this controller.
   final MarkdayController controller;
   final DateTime firstMonth;
   final DateTime lastMonth;
