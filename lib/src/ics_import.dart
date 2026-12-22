@@ -180,7 +180,7 @@ IcsParseResult parseIcs(String source) {
 MarkdayEvent? _parseBaseEvent(
   _IcsEvent raw, {
   required List<_IcsEvent>? exceptions,
-  required Set<String> declaredTimezones,
+  required Map<String, _IcsTimezone> declaredTimezones,
   required List<IcsParseDiagnostic> diagnostics,
 }) {
   final startProperty = raw.property('DTSTART');
@@ -283,23 +283,352 @@ List<String> _unfold(String source) {
   return result;
 }
 
-Set<String> _declaredTimezones(List<String> lines) {
-  final ids = <String>{};
-  var inTimezone = false;
+Map<String, _IcsTimezone> _declaredTimezones(List<String> lines) {
+  final timezones = <String, _IcsTimezone>{};
+
+  String? currentTimezone;
+  _IcsTimezoneObservanceBuilder? currentObservance;
+  final observances = <_IcsTimezoneObservance>[];
+
   for (final line in lines) {
     final structure = line.toUpperCase();
+
     if (structure == 'BEGIN:VTIMEZONE') {
-      inTimezone = true;
-    } else if (structure == 'END:VTIMEZONE') {
-      inTimezone = false;
-    } else if (inTimezone) {
-      final property = _IcsProperty.parse(line);
-      if (property?.name == 'TZID') {
-        ids.add(property!.value);
+      currentTimezone = null;
+      observances.clear();
+      currentObservance = null;
+      continue;
+    }
+
+    if (structure == 'END:VTIMEZONE') {
+      if (currentTimezone != null && observances.isNotEmpty) {
+        timezones[currentTimezone] = _IcsTimezone(
+          List.unmodifiable(observances),
+        );
       }
+      currentTimezone = null;
+      currentObservance = null;
+      continue;
+    }
+
+    if (structure == 'BEGIN:STANDARD' || structure == 'BEGIN:DAYLIGHT') {
+      currentObservance = _IcsTimezoneObservanceBuilder(
+        isDaylight: structure == 'BEGIN:DAYLIGHT',
+      );
+      continue;
+    }
+
+    if (structure == 'END:STANDARD' || structure == 'END:DAYLIGHT') {
+      final builder = currentObservance;
+      if (builder != null) {
+        final observance = builder.build();
+        if (observance != null) observances.add(observance);
+      }
+      currentObservance = null;
+      continue;
+    }
+
+    final property = _IcsProperty.parse(line);
+    if (property == null) continue;
+
+    if (currentObservance != null) {
+      switch (property.name) {
+        case 'DTSTART':
+          currentObservance.start = _parseFloatingDateTime(property.value);
+          break;
+        case 'TZOFFSETFROM':
+          currentObservance.offsetFrom = _parseUtcOffset(property.value);
+          break;
+        case 'TZOFFSETTO':
+          currentObservance.offsetTo = _parseUtcOffset(property.value);
+          break;
+        case 'RRULE':
+          currentObservance.rule = property.value;
+          break;
+        case 'RDATE':
+          currentObservance.dates.addAll(
+            property.value.split(',').map(_parseFloatingDateTime),
+          );
+          break;
+      }
+    } else if (property.name == 'TZID') {
+      currentTimezone = property.value.trim();
     }
   }
-  return ids;
+
+  return timezones;
+}
+
+Duration? _parseUtcOffset(String value) {
+  final match = RegExp(r'^([+-])(\d{2})(\d{2})(\d{2})?$').firstMatch(value);
+
+  if (match == null) return null;
+
+  final sign = match.group(1) == '-' ? -1 : 1;
+  final hours = int.parse(match.group(2)!);
+  final minutes = int.parse(match.group(3)!);
+  final seconds = int.parse(match.group(4) ?? '0');
+
+  if (hours > 23 || minutes > 59 || seconds > 59) return null;
+
+  return Duration(
+    seconds: sign * (hours * 3600 + minutes * 60 + seconds),
+  );
+}
+
+DateTime _parseFloatingDateTime(String value) {
+  final match = RegExp(
+    r'^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})$',
+  ).firstMatch(value);
+
+  if (match == null) {
+    throw FormatException('Invalid timezone transition date-time', value);
+  }
+
+  int field(int group) => int.parse(match[group]!);
+
+  final date = DateTime(
+    field(1),
+    field(2),
+    field(3),
+    field(4),
+    field(5),
+    field(6),
+  );
+
+  if (date.year != field(1) ||
+      date.month != field(2) ||
+      date.day != field(3) ||
+      date.hour != field(4) ||
+      date.minute != field(5) ||
+      date.second != field(6)) {
+    throw FormatException('Invalid timezone transition date-time', value);
+  }
+
+  return date;
+}
+
+class _IcsTimezoneTransition {
+  const _IcsTimezoneTransition(this.instant, this.offsetTo);
+
+  final DateTime instant;
+  final Duration offsetTo;
+}
+
+/// Returns null when the embedded timezone definition is incomplete
+/// or contains a transition rule that we cannot safely interpret.
+Duration? _offsetForEmbeddedTimezone(
+  _IcsTimezone timezone,
+  DateTime wallTime,
+) {
+  if (timezone.observances.isEmpty) return null;
+
+  final transitions = <_IcsTimezoneTransition>[];
+
+  for (final observance in timezone.observances) {
+    // A fixed-offset timezone does not need recurring transitions.
+    if (observance.offsetFrom == observance.offsetTo &&
+        observance.rule == null &&
+        observance.dates.isEmpty) {
+      continue;
+    }
+
+    // A changing offset without a recurrence rule or explicit dates
+    // is not enough to describe future daylight-saving transitions.
+    if (observance.rule == null &&
+        observance.offsetFrom != observance.offsetTo) {
+      return null;
+    }
+
+    final dates = <DateTime>[
+      observance.start,
+      ...observance.dates,
+    ];
+
+    if (observance.rule != null) {
+      final generated = _yearlyTransitionDates(
+        observance.start,
+        observance.rule!,
+        wallTime.year,
+      );
+      if (generated == null) return null;
+      dates.addAll(generated);
+    }
+
+    for (final date in dates) {
+      final utc = DateTime.utc(
+        date.year,
+        date.month,
+        date.day,
+        date.hour,
+        date.minute,
+        date.second,
+      ).subtract(observance.offsetFrom);
+
+      transitions.add(
+        _IcsTimezoneTransition(utc, observance.offsetTo),
+      );
+    }
+  }
+
+  if (transitions.isEmpty) {
+    // All observances describe the same fixed offset.
+    final offsets =
+        timezone.observances.map((observance) => observance.offsetTo).toSet();
+
+    return offsets.length == 1 ? offsets.first : null;
+  }
+
+  transitions.sort(
+    (a, b) => a.instant.compareTo(b.instant),
+  );
+
+  final wallAsUtc = DateTime.utc(
+    wallTime.year,
+    wallTime.month,
+    wallTime.day,
+    wallTime.hour,
+    wallTime.minute,
+    wallTime.second,
+  );
+
+  _IcsTimezoneTransition? latest;
+
+  for (final transition in transitions) {
+    if (!transition.instant.isAfter(wallAsUtc)) {
+      latest = transition;
+    } else {
+      break;
+    }
+  }
+
+  if (latest != null) return latest.offsetTo;
+
+  // Before the first known transition, use its starting offset.
+  return timezone.observances
+      .reduce((a, b) => a.start.isBefore(b.start) ? a : b)
+      .offsetFrom;
+}
+
+/// Generates yearly transition dates for common VTIMEZONE RRULE patterns.
+/// Returns null for unsupported or invalid rules.
+List<DateTime>? _yearlyTransitionDates(
+  DateTime start,
+  String rule,
+  int targetYear,
+) {
+  final parts = <String, String>{};
+
+  for (final part in rule.toUpperCase().split(';')) {
+    final pair = part.split('=');
+    if (pair.length != 2 ||
+        pair[0].isEmpty ||
+        pair[1].isEmpty ||
+        parts.containsKey(pair[0])) {
+      return null;
+    }
+    parts[pair[0]] = pair[1];
+  }
+
+  if (parts['FREQ'] != 'YEARLY') return null;
+
+  const allowed = {
+    'FREQ',
+    'INTERVAL',
+    'BYMONTH',
+    'BYDAY',
+    'BYMONTHDAY',
+    'UNTIL',
+  };
+
+  if (parts.keys.any((key) => !allowed.contains(key))) return null;
+
+  final interval = int.tryParse(parts['INTERVAL'] ?? '1');
+  if (interval == null || interval < 1) return null;
+
+  final month = int.tryParse(parts['BYMONTH'] ?? '${start.month}');
+  if (month == null || month < 1 || month > 12) return null;
+
+  final monthDayValue = parts['BYMONTHDAY'];
+  final byDayValue = parts['BYDAY'];
+
+  if (monthDayValue != null && byDayValue != null) return null;
+
+  final until = parts['UNTIL'];
+  if (until != null && !RegExp(r'^\d{8}(?:T\d{6}Z?)?$').hasMatch(until)) {
+    return null;
+  }
+
+  final results = <DateTime>[];
+
+  for (var year = start.year; year <= targetYear + 1; year++) {
+    if ((year - start.year) % interval != 0) continue;
+
+    var date = DateTime(year, month, start.day);
+
+    if (monthDayValue != null) {
+      final day = int.tryParse(monthDayValue);
+      if (day == null || day < 1 || day > 31) return null;
+      date = DateTime(year, month, day);
+      if (date.month != month) return null;
+    } else if (byDayValue != null) {
+      final match = RegExp(
+        r'^([+-]?[1-5])?(MO|TU|WE|TH|FR|SA|SU)$',
+      ).firstMatch(byDayValue);
+
+      if (match == null) return null;
+
+      const weekdays = {
+        'MO': DateTime.monday,
+        'TU': DateTime.tuesday,
+        'WE': DateTime.wednesday,
+        'TH': DateTime.thursday,
+        'FR': DateTime.friday,
+        'SA': DateTime.saturday,
+        'SU': DateTime.sunday,
+      };
+
+      final weekday = weekdays[match.group(2)]!;
+      final ordinal = int.tryParse(match.group(1) ?? '1')!;
+
+      if (ordinal > 0) {
+        final first = DateTime(year, month, 1);
+        final difference = (weekday - first.weekday + 7) % 7;
+        date = DateTime(year, month, 1 + difference + (ordinal - 1) * 7);
+      } else {
+        final lastDay = DateTime(year, month + 1, 0);
+        final difference = (lastDay.weekday - weekday + 7) % 7;
+        date = DateTime(year, month, lastDay.day - difference);
+        if (ordinal < -1) {
+          date = DateTime(year, month, date.day + (ordinal + 1) * 7);
+        }
+      }
+
+      if (date.month != month) continue;
+    }
+
+    final transition = DateTime(
+      year,
+      month,
+      date.day,
+      start.hour,
+      start.minute,
+      start.second,
+    );
+
+    if (transition.isBefore(start)) continue;
+
+    if (until != null) {
+      final untilDate = _parseFloatingDateTime(
+        until.length == 8 ? '${until}T000000' : until.replaceAll('Z', ''),
+      );
+      if (transition.isAfter(untilDate)) continue;
+    }
+
+    results.add(transition);
+  }
+
+  return results;
 }
 
 class _IcsEvent {
@@ -363,17 +692,69 @@ class _IcsDate {
   final bool isDate;
 }
 
+class _IcsTimezone {
+  const _IcsTimezone(this.observances);
+
+  final List<_IcsTimezoneObservance> observances;
+}
+
+class _IcsTimezoneObservanceBuilder {
+  _IcsTimezoneObservanceBuilder({required this.isDaylight});
+
+  final bool isDaylight;
+  DateTime? start;
+  Duration? offsetFrom;
+  Duration? offsetTo;
+  String? rule;
+  final dates = <DateTime>[];
+
+  _IcsTimezoneObservance? build() {
+    final startValue = start;
+    final fromValue = offsetFrom;
+    final toValue = offsetTo;
+
+    if (startValue == null || fromValue == null || toValue == null) {
+      return null;
+    }
+
+    return _IcsTimezoneObservance(
+      isDaylight: isDaylight,
+      start: startValue,
+      offsetFrom: fromValue,
+      offsetTo: toValue,
+      rule: rule,
+      dates: List.unmodifiable(dates),
+    );
+  }
+}
+
+class _IcsTimezoneObservance {
+  const _IcsTimezoneObservance({
+    required this.isDaylight,
+    required this.start,
+    required this.offsetFrom,
+    required this.offsetTo,
+    this.rule,
+    this.dates = const [],
+  });
+
+  final bool isDaylight;
+  final DateTime start;
+  final Duration offsetFrom;
+  final Duration offsetTo;
+  final String? rule;
+  final List<DateTime> dates;
+}
+
 _IcsDate _parseDate(
-  _IcsProperty property,
-  Set<String> declaredTimezones,
-) {
+    _IcsProperty property, Map<String, _IcsTimezone> declaredTimezones) {
   return _parseDateValue(property.value, property.params, declaredTimezones);
 }
 
 _IcsDate _parseDateValue(
   String value,
   Map<String, String> params,
-  Set<String> declaredTimezones,
+  Map<String, _IcsTimezone> declaredTimezones,
 ) {
   final isDate =
       params['VALUE'] == 'DATE' || (value.length == 8 && !value.contains('T'));
@@ -413,22 +794,69 @@ _IcsDate _parseDateValue(
 
   if (match.group(7) == 'Z') {
     final utc = DateTime.utc(year, month, day, hour, minute, second);
-    return _IcsDate(utc, false);
+    return _IcsDate(utc.toLocal(), false);
   }
 
   final tzid = params['TZID'];
   if (tzid != null) {
     final normalized = tzid.trim();
-    if (!declaredTimezones.contains(normalized)) {
-      try {
-        tz.getLocation(normalized);
-      } catch (_) {
-        throw IcsParseException(
-          'Unknown time zone "$normalized" for "$value".',
-        );
+
+    // First, try the timezone definition embedded in the calendar.
+    final embeddedTimezone = declaredTimezones[normalized];
+
+    if (embeddedTimezone != null) {
+      final offset = _offsetForEmbeddedTimezone(
+        embeddedTimezone,
+        DateTime(year, month, day, hour, minute, second),
+      );
+
+      if (offset != null) {
+        final utc = DateTime.utc(
+          year,
+          month,
+          day,
+          hour,
+          minute,
+          second,
+        ).subtract(offset);
+
+        return _IcsDate(utc.toLocal(), false);
       }
     }
+
+    // Fall back to recognized Windows IDs or IANA timezone IDs.
+    const windowsToIana = <String, String>{
+      'Eastern Standard Time': 'America/New_York',
+    };
+
+    final locationId = windowsToIana[normalized] ?? normalized;
+
+    try {
+      final location = tz.getLocation(locationId);
+      final zoned = tz.TZDateTime(
+        location,
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+      );
+
+      final local = DateTime.fromMillisecondsSinceEpoch(
+        zoned.millisecondsSinceEpoch,
+      );
+
+      return _IcsDate(local, false);
+    } catch (_) {
+      throw IcsParseException(
+        'Unknown time zone "$normalized" for "$value".',
+      );
+    }
   }
+
+  // Floating date-times have no timezone information.
+  // Preserve their original wall-clock time.
   return _IcsDate(
     DateTime(year, month, day, hour, minute, second),
     false,
@@ -438,7 +866,7 @@ _IcsDate _parseDateValue(
 DateTime? _parseEnd(
   _IcsEvent raw,
   DateTime start,
-  Set<String> declaredTimezones,
+  Map<String, _IcsTimezone> declaredTimezones,
 ) {
   final dtEnd = raw.property('DTEND');
   if (dtEnd != null) {

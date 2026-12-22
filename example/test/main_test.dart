@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/main.dart';
+import 'package:markday_example/main.dart';
 
 void main() {
   testWidgets('shows external calendar import controls', (tester) async {
