@@ -542,18 +542,18 @@ class _ExamplePageState extends State<ExamplePage>
             ),
           PopupMenuButton<Uri>(
             tooltip: 'Add to calendar',
-        icon: const Icon(Icons.event_available),
-        onSelected: (uri) =>
-            launchUrl(uri, mode: LaunchMode.externalApplication),
-        itemBuilder: (context) => [
-          PopupMenuItem(
-            value: googleCalendarLink(linkEvent),
-            child: const Text('Add to Google Calendar'),
-          ),
-          PopupMenuItem(
-            value: outlookCalendarLink(linkEvent),
-            child: const Text('Add to Outlook'),
-          ),
+            icon: const Icon(Icons.event_available),
+            onSelected: (uri) =>
+                launchUrl(uri, mode: LaunchMode.externalApplication),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: googleCalendarLink(linkEvent),
+                child: const Text('Add to Google Calendar'),
+              ),
+              PopupMenuItem(
+                value: outlookCalendarLink(linkEvent),
+                child: const Text('Add to Outlook'),
+              ),
             ],
           ),
         ],
