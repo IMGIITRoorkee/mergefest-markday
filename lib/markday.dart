@@ -13,6 +13,7 @@ export 'src/markday_recurrence.dart';
 export 'src/recurrence.dart' show occurrencesBetween;
 export 'src/widgets/markday_agenda.dart';
 export 'src/widgets/markday_calendar.dart';
+export 'src/widgets/markday_continuous_calendar.dart';
 export 'src/widgets/markday_day_events.dart';
 export 'src/widgets/markday_timeline.dart';
 export 'src/widgets/markday_week_view.dart';

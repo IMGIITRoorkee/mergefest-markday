@@ -208,6 +208,35 @@ MarkdayCalendar(
   opens the focused month. For example, collapse on 30 December 2026 and
   expand to return to December, or tap 2 January first to open January 2027.
 
+### Scroll through consecutive months
+
+Give `MarkdayContinuousCalendar` a bounded height and a **dedicated controller**.
+Do not share it with a `MarkdayCalendar`. The continuous view sets the controller
+to month format, applies its own month limits and clears those limits when
+detached. Sharing would also change the other calendar's settings.
+
+The list builds weeks as you scroll. A week crossing two months appears once,
+under the month of its last in-range day. This is also the month shown in the
+header when that week reaches the top.
+
+```dart
+final controller = MarkdayController(initialMonth: DateTime(2026, 12));
+
+Expanded(
+  child: MarkdayContinuousCalendar(
+    controller: controller,
+    firstMonth: DateTime(2026, 10),
+    lastMonth: DateTime(2027, 3),
+    events: events,
+  ),
+)
+```
+
+`controller.showMonth(DateTime(2027, 1))` brings the week containing January 1
+to the top. Scrolling leaves the selected day alone. Tapping a day selects it
+without moving the list. Use `controller.selectVisibleDay(day)` to do the same
+from code. See the **Continuous** tab in the example app.
+
 ### Load events by month
 
 If your events come from a server, give an `eventLoader` instead of loading them all first.

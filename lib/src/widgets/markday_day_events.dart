@@ -2,6 +2,7 @@ import '../color_contrast.dart';
 import '../date_utils.dart';
 import '../markday_event.dart';
 import '../material.dart';
+import '../recurrence.dart';
 
 /// The list of one day's events, by time of day.
 class MarkdayDayEvents extends StatelessWidget {
@@ -56,15 +57,37 @@ class MarkdayDayEvents extends StatelessWidget {
 }
 
 class _EventTile extends StatelessWidget {
-  const _EventTile({required this.event, this.onUrlTap});
+  const _EventTile({
+    required this.event,
+    required this.day,
+    this.onUrlTap,
+  });
 
   final MarkdayEvent event;
+  final DateTime day;
   final void Function(Uri url)? onUrlTap;
+
+  /// The event's dates, like "Dec 21 – Dec 23", if it started before [day]
+  /// and is still on; otherwise null.
+  String? _dates(MaterialLocalizations localizations) {
+    final extraDays = eventSpanDays(event.date, event.end) - 1;
+    if (extraDays == 0) return null;
+
+    // Only starts in this window can cover the displayed day. Prefer the
+    // newest occurrence if two overlap, keeping the time on their start day.
+    final first = dayFromNumber(dayNumber(day) - extraDays);
+    final start = occurrencesBetween(event, first, day).lastOrNull;
+    if (start == null || isSameDay(start, day)) return null;
+    final last = dayFromNumber(dayNumber(start) + extraDays);
+    return '${localizations.formatShortMonthDay(start)} – '
+        '${localizations.formatShortMonthDay(last)}';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
+    final localizations = MaterialLocalizations.of(context);
+    final time = _dates(localizations) ??
+        localizations.formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
