@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'add_event_dialog.dart';
 import 'event_search_delegate.dart';
 import 'ics_download.dart';
+import 'reschedule_demo.dart';
 import 'sample_events.dart';
 import 'server_demo.dart';
 
@@ -420,6 +421,14 @@ class _ExamplePageState extends State<ExamplePage>
                             FilledButton.tonal(
                               onPressed: _jumpToNextUpcomingEvent,
                               child: const Text('Next upcoming event'),
+                            ),
+                            OutlinedButton(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const RescheduleDemo(),
+                                ),
+                              ),
+                              child: const Text('Reschedule demo'),
                             ),
                             if (hasSelection)
                               OutlinedButton(

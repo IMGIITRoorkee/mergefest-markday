@@ -8,6 +8,7 @@ import '../event_loading.dart';
 import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
+import '../recurrence.dart';
 import 'month_grid.dart';
 import 'month_header.dart';
 import 'month_year_picker.dart';
@@ -34,6 +35,7 @@ class MarkdayCalendar extends StatefulWidget {
     this.lastMonth,
     this.controller,
     this.onDaySelected,
+    this.onOccurrencesSelected,
     this.isDayEnabled,
     this.highlightWeekends = true,
     this.selectionMode = MarkdaySelectionMode.single,
@@ -106,6 +108,11 @@ class MarkdayCalendar extends StatefulWidget {
   /// (such as [MarkdayController.selectDay] or [MarkdayController.clearSelection]),
   /// so programmatic updates do not trigger user tap callbacks or feedback loops.
   final void Function(DateTime day, List<MarkdayEvent> events)? onDaySelected;
+
+  /// Fires on the same selections as [onDaySelected], with one entry per
+  /// occurrence. Use its event and original start to move or restore it.
+  final void Function(DateTime day, List<MarkdayOccurrence> occurrences)?
+      onOccurrencesSelected;
 
   /// Decides whether [day] can be selected. Disabled days look faded, ignore
   /// taps and never call [onDaySelected], but still show their event dots.
@@ -391,10 +398,6 @@ class _MarkdayCalendarState extends State<MarkdayCalendar>
     });
   }
 
-  /// The events on [day], on the page beginning at [start].
-  List<MarkdayEvent> _eventsOn(DateTime day, DateTime start) =>
-      _gridEventsFor(start).events.allEventsByDay[dateOnly(day)] ?? const [];
-
   void _configureController() {
     _effectiveController.setMonthLimits(widget.firstMonth, widget.lastMonth);
     _effectiveController.setWeekFormat(
@@ -606,7 +609,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar>
 
   void _handleDayTap(
     DateTime day,
-    List<MarkdayEvent> events, {
+    DateTime pageStart, {
     bool fromKeyboard = false,
   }) {
     if (!_isEnabled(day)) return;
@@ -624,8 +627,12 @@ class _MarkdayCalendarState extends State<MarkdayCalendar>
       _handleRangeTap(day);
       return;
     }
+    final grid = _gridEventsFor(pageStart).events;
+    final key = dateOnly(day);
     _effectiveController.selectDay(day);
-    widget.onDaySelected?.call(day, events);
+    widget.onDaySelected?.call(day, grid.allEventsByDay[key] ?? const []);
+    widget.onOccurrencesSelected
+        ?.call(day, List.unmodifiable(grid.occurrencesByDay[key] ?? const []));
   }
 
   Future<void> _showMonthPicker() async {
@@ -703,7 +710,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar>
     if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.space) {
       _handleDayTap(
         current,
-        _eventsOn(current, _visibleStart),
+        _visibleStart,
         fromKeyboard: true,
       );
       return KeyEventResult.handled;
@@ -865,7 +872,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar>
         rangeEnd: isRange ? controller.rangeEnd : null,
         eventsOn: singleDayEventsOn,
         isDayEnabled: _isEnabled,
-        onDayTap: (day) => _handleDayTap(day, _eventsOn(day, start)),
+        onDayTap: (day) => _handleDayTap(day, start),
         highlightWeekends: widget.highlightWeekends,
         weekLayouts: grid.events.weekLayouts,
         firstDayOfWeek: widget.firstDayOfWeek,

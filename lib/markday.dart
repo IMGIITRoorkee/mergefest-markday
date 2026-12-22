@@ -10,7 +10,8 @@ export 'src/ics.dart';
 export 'src/markday_controller.dart';
 export 'src/markday_event.dart';
 export 'src/markday_recurrence.dart';
-export 'src/recurrence.dart' show occurrencesBetween;
+export 'src/recurrence.dart'
+    show MarkdayOccurrence, occurrenceDetailsBetween, occurrencesBetween;
 export 'src/widgets/markday_agenda.dart';
 export 'src/widgets/markday_calendar.dart';
 export 'src/widgets/markday_day_events.dart';

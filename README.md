@@ -162,7 +162,39 @@ MarkdayEvent(
 
 `onDaySelected` gives you the same event object for every occurrence, so `event.date` is the start of the series and `day` is the date of the occurrence.
 
+### Move one occurrence
+
+Key `rescheduled` by the original start, including its time. Here the Dec 28
+interview moves to Jan 2 at 2 PM. Jan 4 stays at 9 AM.
+
+```dart
+final original = DateTime(2026, 12, 28, 9);
+final rule = MarkdayRecurrence(
+  frequency: MarkdayFrequency.weekly,
+  count: 3,
+  rescheduled: {original: DateTime(2027, 1, 2, 14)},
+);
+final interviews = MarkdayEvent(
+  title: 'Mock interview',
+  date: DateTime(2026, 12, 21, 9),
+  recurrence: rule,
+);
+```
+
+Use the same key to move it again. Remove that key to restore it
+(`rule.copyWith(rescheduled: {})` clears all moves). The original schedule
+determines `count`, `until` and `skipDates`. A skipped or nonexistent start
+cannot be moved. A valid start can move past `until` or onto another session.
+
+`occurrenceDetailsBetween(interviews, DateTime(2027), DateTime(2027, 1, 31))`
+returns both January sessions. Each `MarkdayOccurrence` has the original
+`event`, its `originalStart` and the actual `start` and `end`. Use
+`MarkdayCalendar.onOccurrencesSelected` or `MarkdayAgenda.occurrenceBuilder`
+to tell sessions apart even when they land at the same time.
+
 `MarkdayRecurrence.fromRRule('FREQ=WEEKLY;BYDAY=TU,TH;COUNT=10', start: date)` reads the same rules from iCalendar's RRULE format.
+
+### Control the calendar
 
 To read or change the visible month and selected day from code, pass a `MarkdayController`:
 

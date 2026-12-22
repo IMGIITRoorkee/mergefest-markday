@@ -2,6 +2,7 @@ import '../color_contrast.dart';
 import '../date_utils.dart';
 import '../markday_event.dart';
 import '../material.dart';
+import '../recurrence.dart';
 
 /// The list of one day's events, by time of day.
 class MarkdayDayEvents extends StatelessWidget {
@@ -25,11 +26,39 @@ class MarkdayDayEvents extends StatelessWidget {
   final Widget emptyState;
 
   @override
+  Widget build(BuildContext context) => DayOccurrenceList(
+        day: day,
+        occurrences: [
+          for (final event in events)
+            MarkdayOccurrence(event, event.date, event.date),
+        ],
+        emptyState: emptyState,
+        itemBuilder: eventBuilder == null
+            ? null
+            : (context, item) => eventBuilder!(context, item.event),
+      );
+}
+
+/// Shared by the day list and the agenda, which knows each actual start.
+class DayOccurrenceList extends StatelessWidget {
+  const DayOccurrenceList({
+    super.key,
+    required this.day,
+    required this.occurrences,
+    required this.itemBuilder,
+    this.emptyState = const SizedBox.shrink(),
+  });
+
+  final DateTime day;
+  final List<MarkdayOccurrence> occurrences;
+  final Widget Function(BuildContext, MarkdayOccurrence)? itemBuilder;
+  final Widget emptyState;
+
+  @override
   Widget build(BuildContext context) {
     final localizations = MaterialLocalizations.of(context);
-    // Not by the full date, as a recurring event keeps the date it started on.
-    final sorted = [...events]
-      ..sort((a, b) => compareTimeOfDay(a.date, b.date));
+    final sorted = [...occurrences]
+      ..sort((a, b) => compareTimeOfDay(a.start, b.start));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -40,22 +69,23 @@ class MarkdayDayEvents extends StatelessWidget {
         ),
         if (sorted.isEmpty)
           Padding(padding: const EdgeInsets.only(top: 8), child: emptyState),
-        for (final event in sorted)
-          eventBuilder?.call(context, event) ?? _EventTile(event: event),
+        for (final item in sorted)
+          itemBuilder?.call(context, item) ?? _EventTile(item: item),
       ],
     );
   }
 }
 
 class _EventTile extends StatelessWidget {
-  const _EventTile({required this.event});
+  const _EventTile({required this.item});
 
-  final MarkdayEvent event;
+  final MarkdayOccurrence item;
 
   @override
   Widget build(BuildContext context) {
+    final event = item.event;
     final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
+        .formatTimeOfDay(TimeOfDay.fromDateTime(item.start));
 
     return ListTile(
       contentPadding: EdgeInsets.zero,

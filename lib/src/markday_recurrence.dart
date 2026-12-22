@@ -18,9 +18,11 @@ class MarkdayRecurrence {
     this.until,
     this.count,
     Set<DateTime> skipDates = const {},
+    Map<DateTime, DateTime> rescheduled = const {},
   })  : weekdays = Set.unmodifiable(weekdays),
         monthDays = Set.unmodifiable(monthDays),
-        skipDates = Set.unmodifiable(skipDates) {
+        skipDates = Set.unmodifiable(skipDates),
+        rescheduled = Map.unmodifiable(rescheduled) {
     if (interval < 1) {
       throw ArgumentError.value(interval, 'interval', 'must be at least 1');
     }
@@ -80,6 +82,14 @@ class MarkdayRecurrence {
   /// Days on which the event doesn't happen; the time is ignored.
   final Set<DateTime> skipDates;
 
+  /// Replacement starts keyed by the exact original start, including its time.
+  ///
+  /// [count], [until] and [skipDates] apply to the original schedule. A key
+  /// that doesn't match a scheduled, unskipped start has no effect. A new
+  /// start can fall outside the series or coincide with another occurrence.
+  /// Remove the original key to restore that occurrence.
+  final Map<DateTime, DateTime> rescheduled;
+
   /// Giving [until] drops the current [count], and the other way round.
   MarkdayRecurrence copyWith({
     MarkdayFrequency? frequency,
@@ -89,6 +99,7 @@ class MarkdayRecurrence {
     DateTime? until,
     int? count,
     Set<DateTime>? skipDates,
+    Map<DateTime, DateTime>? rescheduled,
   }) {
     return MarkdayRecurrence(
       frequency: frequency ?? this.frequency,
@@ -98,6 +109,7 @@ class MarkdayRecurrence {
       until: until ?? (count == null ? this.until : null),
       count: count ?? (until == null ? this.count : null),
       skipDates: skipDates ?? this.skipDates,
+      rescheduled: rescheduled ?? this.rescheduled,
     );
   }
 }

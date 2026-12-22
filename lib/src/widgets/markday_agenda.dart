@@ -34,10 +34,11 @@ class MarkdayAgenda extends StatefulWidget {
     this.startDate,
     this.endDate,
     this.eventBuilder,
+    this.occurrenceBuilder,
     this.emptyState = const Text('No upcoming events.'),
     this.padding,
     this.controller,
-  });
+  }) : assert(eventBuilder == null || occurrenceBuilder == null);
 
   final List<MarkdayEvent> events;
 
@@ -57,6 +58,11 @@ class MarkdayAgenda extends StatefulWidget {
   /// occurrence.
   final Widget Function(BuildContext context, MarkdayEvent event, DateTime day)?
       eventBuilder;
+
+  /// Use instead of [eventBuilder] when a row needs the actual start time
+  /// or the original identity of a rescheduled occurrence.
+  final Widget Function(BuildContext context, MarkdayOccurrence occurrence)?
+      occurrenceBuilder;
 
   /// Shown when there are no upcoming events from [startDate] onward.
   final Widget emptyState;
@@ -298,15 +304,15 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
 
   Widget _dayEvents(
     DateTime day,
-    Map<DateTime, List<MarkdayEvent>> grouped,
+    Map<DateTime, List<MarkdayOccurrence>> grouped,
   ) {
     final eventBuilder = widget.eventBuilder;
-    return MarkdayDayEvents(
+    return DayOccurrenceList(
       day: day,
-      events: grouped[day]!,
-      eventBuilder: eventBuilder == null
-          ? null
-          : (context, event) => eventBuilder(context, event, day),
+      occurrences: grouped[day]!,
+      itemBuilder: eventBuilder == null
+          ? widget.occurrenceBuilder
+          : (context, item) => eventBuilder(context, item.event, day),
     );
   }
 
@@ -447,7 +453,7 @@ int _lowerBound(List<DateTime> days, DateTime day) {
   return low;
 }
 
-Map<DateTime, List<MarkdayEvent>> _groupUpcomingEvents(
+Map<DateTime, List<MarkdayOccurrence>> _groupUpcomingEvents(
   List<MarkdayEvent> events,
   DateTime start,
   DateTime? end,
@@ -455,19 +461,12 @@ Map<DateTime, List<MarkdayEvent>> _groupUpcomingEvents(
   if (end != null && end.isBefore(start)) return const {};
 
   final recurringEnd = end ?? DateTime(start.year, start.month, start.day + 90);
-  final grouped = <DateTime, List<MarkdayEvent>>{};
+  final grouped = <DateTime, List<MarkdayOccurrence>>{};
 
   for (final event in events) {
-    if (event.recurrence == null) {
-      final day = dateOnly(event.date);
-      if (!day.isBefore(start) && (end == null || !day.isAfter(end))) {
-        grouped.putIfAbsent(day, () => []).add(event);
-      }
-      continue;
-    }
-
-    for (final occurrence in occurrencesBetween(event, start, recurringEnd)) {
-      grouped.putIfAbsent(dateOnly(occurrence), () => []).add(event);
+    final last = event.recurrence == null ? end ?? event.date : recurringEnd;
+    for (final item in occurrenceDetailsBetween(event, start, last)) {
+      grouped.putIfAbsent(dateOnly(item.start), () => []).add(item);
     }
   }
   return grouped;
