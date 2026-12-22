@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 
 import '../date_utils.dart';
+import '../day_change.dart';
 import '../event_layout.dart';
 import '../event_loading.dart';
 import '../markday_controller.dart';
@@ -9,6 +10,7 @@ import '../markday_event.dart';
 import '../material.dart';
 import 'month_grid.dart';
 import 'month_header.dart';
+import 'month_year_picker.dart';
 
 enum MarkdayFormat { month, week }
 
@@ -183,9 +185,12 @@ class MarkdayCalendar extends StatefulWidget {
   /// [DateTime.sunday]. Defaults to Monday.
   final int firstDayOfWeek;
 
-  /// Fades the number and event dots of days before today. Off by default.
+  /// Fades the number, event dots, and multi-day bar segments of days before
+  /// today. Off by default.
   ///
-  /// Past days can still be tapped, and today and later days look the same.
+  /// Bars crossing today fade only up to yesterday while keeping their title
+  /// once on the unfaded part. Past days can still be tapped, and today and
+  /// later days look the same.
   final bool dimPastDays;
 
   /// Whether the calendar grid should request focus when first mounted.
@@ -195,7 +200,8 @@ class MarkdayCalendar extends StatefulWidget {
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
 }
 
-class _MarkdayCalendarState extends State<MarkdayCalendar> {
+class _MarkdayCalendarState extends State<MarkdayCalendar>
+    with RebuildOnNewDay {
   /// How many months the pages reach on a side that has no limit.
   static const _unlimitedMonths = 12000;
   static const _slideDuration = Duration(milliseconds: 300);
@@ -569,7 +575,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     final focused = _focusedDay;
     if (focused != null && firstOfMonth(focused) == month) return focused;
     final selected = _effectiveController.selectedDay;
-    final today = dateOnly(DateTime.now());
+    final today = dateOnly(currentTime());
     if (selected != null &&
         selected.year == month.year &&
         selected.month == month.month) {
@@ -620,6 +626,20 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
     }
     _effectiveController.selectDay(day);
     widget.onDaySelected?.call(day, events);
+  }
+
+  Future<void> _showMonthPicker() async {
+    final selectedMonth = await showDialog<DateTime>(
+      context: context,
+      builder: (context) => MonthYearPicker(
+        initialMonth: _effectiveController.month,
+        isMonthEnabled: _effectiveController.canShowMonth,
+      ),
+    );
+
+    if (selectedMonth != null && mounted) {
+      _effectiveController.showMonth(selectedMonth);
+    }
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
@@ -677,7 +697,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.home) {
-      _moveFocusTo(DateTime.now(), current);
+      _moveFocusTo(currentTime(), current);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.space) {
@@ -740,7 +760,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
           controller.canShowPreviousWeek ? controller.previousWeek : null;
       next = controller.canShowNextWeek ? controller.nextWeek : null;
     }
-    final today = DateTime.now();
+    final today = currentTime();
     final canGoToToday = controller.canShowMonth(today) &&
         (start == null
             ? controller.month != firstOfMonth(today)
@@ -756,8 +776,9 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
             weekStart: start,
             onPrevious: previous,
             onNext: next,
+            onMonthTap: _showMonthPicker,
             onToday:
-                canGoToToday ? () => controller.showDay(DateTime.now()) : null,
+                canGoToToday ? () => controller.showDay(currentTime()) : null,
           ),
           if (widget.eventLoader != null) _buildLoadState(context, controller),
           WeekdayLabels(
@@ -834,7 +855,7 @@ class _MarkdayCalendarState extends State<MarkdayCalendar> {
       child: MonthGrid(
         days: grid.days,
         month: firstOfMonth(_focusFor(start)),
-        today: DateTime.now(),
+        today: currentTime(),
         selectedDay: controller.selectedDay,
         // The page sliding beside this month can show the same day.
         focusedDay: _hasGridFocus && _showFocusRing && start == _visibleStart

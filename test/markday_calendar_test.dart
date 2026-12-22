@@ -3,11 +3,320 @@ import 'package:markday/markday.dart';
 import 'package:markday/src/material.dart';
 import 'package:markday/src/widgets/day_cell.dart';
 import 'package:markday/src/widgets/event_markers.dart';
+import 'package:markday/src/widgets/month_year_picker.dart';
 import 'package:markday/src/widgets/week_bars.dart';
+import 'package:markday/src/widgets/month_header.dart';
+import 'package:flutter/semantics.dart';
 
 Widget wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 void main() {
+  testWidgets('month header exposes accessible button semantics and hint',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthHeader(
+            month: DateTime(2026, 12),
+            onPrevious: () {},
+            onNext: () {},
+            onMonthTap: () {},
+            onToday: () {},
+          ),
+        ),
+      ),
+    );
+
+    final header = tester.getSemantics(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.hint == 'Choose month and year',
+      ),
+    );
+
+    final headerData = header.getSemanticsData();
+
+    expect(header.label, 'December 2026');
+    expect(header.hint, 'Choose month and year');
+    // ignore: deprecated_member_use
+    expect(headerData.hasFlag(SemanticsFlag.isButton), isTrue);
+    // ignore: deprecated_member_use
+    expect(headerData.hasFlag(SemanticsFlag.isEnabled), isTrue);
+    expect(headerData.hasAction(SemanticsAction.tap), isTrue);
+
+    // Rebuild with the month button disabled.
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthHeader(
+            month: DateTime(2026, 12),
+            onPrevious: () {},
+            onNext: () {},
+            onMonthTap: null,
+            onToday: () {},
+          ),
+        ),
+      ),
+    );
+
+    final disabledHeader = tester.getSemantics(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.hint == 'Choose month and year',
+      ),
+    );
+
+    final disabledHeaderData = disabledHeader.getSemanticsData();
+
+    // ignore: deprecated_member_use
+    expect(disabledHeaderData.hasFlag(SemanticsFlag.isButton), isTrue);
+    // ignore: deprecated_member_use
+    expect(disabledHeaderData.hasFlag(SemanticsFlag.isEnabled), isFalse);
+    expect(disabledHeaderData.hasAction(SemanticsAction.tap), isFalse);
+
+    semantics.dispose();
+  });
+
+  testWidgets('month/year picker displays all 12 months initially',
+      (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 12),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    for (final month in [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ]) {
+      expect(find.text(month), findsOneWidget);
+    }
+
+    expect(find.text('2026'), findsOneWidget);
+  });
+
+  testWidgets(
+      'month picker works with en_IN locale without intl initialization',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en', 'IN'),
+        home: Scaffold(
+          body: Material(
+            child: MonthYearPicker(
+              initialMonth: DateTime(2026, 12),
+              isMonthEnabled: (_) => true,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('Dec'), findsOneWidget);
+    expect(find.text('Jan'), findsOneWidget);
+  });
+
+  testWidgets('opens year selection when the year heading is tapped',
+      (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 12),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('2026'));
+    await tester.pump();
+
+    expect(find.text('2025 – 2036'), findsOneWidget);
+    expect(find.text('2026'), findsOneWidget);
+  });
+
+  testWidgets('selecting a year returns to month selection mode',
+      (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 12),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('2026'));
+    await tester.pump();
+
+    await tester.tap(find.text('2030'));
+    await tester.pump();
+
+    expect(find.text('2030'), findsOneWidget);
+    expect(find.text('Dec'), findsOneWidget);
+    expect(find.text('2025 – 2036'), findsNothing);
+  });
+
+  testWidgets('selecting a month closes the picker and returns that month',
+      (tester) async {
+    DateTime? selectedMonth;
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selectedMonth = await showDialog<DateTime>(
+                context: context,
+                builder: (_) => MonthYearPicker(
+                  initialMonth: DateTime(2026, 12),
+                  isMonthEnabled: (_) => true,
+                ),
+              );
+            },
+            child: const Text('Open picker'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Jan'));
+    await tester.pumpAndSettle();
+
+    expect(selectedMonth, DateTime(2026, 1));
+    expect(find.text('Dec'), findsNothing);
+  });
+
+  testWidgets('disabled months cannot be selected', (tester) async {
+    DateTime? selectedMonth;
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selectedMonth = await showDialog<DateTime>(
+                context: context,
+                builder: (_) => MonthYearPicker(
+                  initialMonth: DateTime(2026, 12),
+                  isMonthEnabled: (month) => month.month >= 3,
+                ),
+              );
+            },
+            child: const Text('Open picker'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Jan'));
+    await tester.pumpAndSettle();
+
+    expect(selectedMonth, isNull);
+    expect(find.text('Jan'), findsOneWidget);
+  });
+
+  testWidgets('year navigation moves between 12-year groups', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 12),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2025 – 2036'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Next 12 years'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2037 – 2048'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Previous 12 years'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2025 – 2036'), findsOneWidget);
+  });
+
+  testWidgets('year navigation supports the initial 1 to 8 year group',
+      (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(5, 6),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('5'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 – 8'), findsOneWidget);
+
+    for (var year = 1; year <= 8; year++) {
+      expect(find.text('$year'), findsOneWidget);
+    }
+
+    final previousButton = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byTooltip('Previous 12 years'),
+        matching: find.byType(IconButton),
+      ),
+    );
+
+    final nextButton = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byTooltip('Next 12 years'),
+        matching: find.byType(IconButton),
+      ),
+    );
+
+    expect(previousButton.onPressed, isNull);
+    expect(nextButton.onPressed, isNotNull);
+    await tester.tap(find.byTooltip('Next 12 years'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('9 – 20'), findsOneWidget);
+  });
+
   testWidgets('shows the initial month and moves between months',
       (tester) async {
     await tester.pumpWidget(
@@ -23,6 +332,716 @@ void main() {
     await tester.tap(find.byTooltip('Previous month'));
     await tester.pump();
     expect(find.text('November 2026'), findsOneWidget);
+  });
+
+  testWidgets('years without any enabled months cannot be selected',
+      (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 12),
+            isMonthEnabled: (month) => month.year == 2026,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+
+    // 2025 has no enabled months.
+    expect(find.text('2025'), findsOneWidget);
+
+    await tester.tap(find.text('2025'));
+    await tester.pumpAndSettle();
+
+    // The picker must remain in year selection mode.
+    expect(find.text('2025 – 2036'), findsOneWidget);
+  });
+
+  testWidgets('dismissing picker does not return a selected month',
+      (tester) async {
+    DateTime? selectedMonth;
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selectedMonth = await showDialog<DateTime>(
+                context: context,
+                builder: (_) => MonthYearPicker(
+                  initialMonth: DateTime(2026, 12),
+                  isMonthEnabled: (_) => true,
+                ),
+              );
+            },
+            child: const Text('Open picker'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+
+    // Tap outside the dialog.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    expect(selectedMonth, isNull);
+    expect(find.text('Open picker'), findsOneWidget);
+  });
+
+  testWidgets('returns the selected month after changing the year',
+      (tester) async {
+    DateTime? selectedMonth;
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selectedMonth = await showDialog<DateTime>(
+                context: context,
+                builder: (_) => MonthYearPicker(
+                  initialMonth: DateTime(2026, 12),
+                  isMonthEnabled: (_) => true,
+                ),
+              );
+            },
+            child: const Text('Open picker'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('2030'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Mar'));
+    await tester.pumpAndSettle();
+
+    expect(selectedMonth, DateTime(2030, 3));
+  });
+
+  testWidgets('year navigation respects the maximum year 9999', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(9999, 12),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('9999'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('9993 – 9999'), findsOneWidget);
+
+    final nextButton = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byTooltip('Next 12 years'),
+        matching: find.byType(IconButton),
+      ),
+    );
+
+    expect(nextButton.onPressed, isNull);
+
+    await tester.tap(find.byTooltip('Previous 12 years'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('9981 – 9992'), findsOneWidget);
+  });
+
+  testWidgets('year navigation respects the minimum year 1', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(1, 6),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 – 8'), findsOneWidget);
+
+    final previousButton = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byTooltip('Previous 12 years'),
+        matching: find.byType(IconButton),
+      ),
+    );
+
+    expect(previousButton.onPressed, isNull);
+  });
+
+  testWidgets('respects first and last month boundaries', (tester) async {
+    DateTime? selectedMonth;
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selectedMonth = await showDialog<DateTime>(
+                context: context,
+                builder: (_) => MonthYearPicker(
+                  initialMonth: DateTime(2026, 6),
+                  isMonthEnabled: (month) {
+                    final firstMonth = DateTime(2026, 3);
+                    final lastMonth = DateTime(2026, 8);
+
+                    return !month.isBefore(firstMonth) &&
+                        !month.isAfter(lastMonth);
+                  },
+                ),
+              );
+            },
+            child: const Text('Open picker'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+
+    // February is before the allowed range.
+    await tester.tap(find.text('Feb'));
+    await tester.pumpAndSettle();
+
+    expect(selectedMonth, isNull);
+    expect(find.text('Feb'), findsOneWidget);
+
+    // August is the final allowed month.
+    await tester.tap(find.text('Aug'));
+    await tester.pumpAndSettle();
+
+    expect(selectedMonth, DateTime(2026, 8));
+  });
+
+  testWidgets('system back dismisses picker without selecting a month',
+      (tester) async {
+    DateTime? selectedMonth;
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selectedMonth = await showDialog<DateTime>(
+                context: context,
+                builder: (_) => MonthYearPicker(
+                  initialMonth: DateTime(2026, 12),
+                  isMonthEnabled: (_) => true,
+                ),
+              );
+            },
+            child: const Text('Open picker'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(selectedMonth, isNull);
+    expect(find.text('Open picker'), findsOneWidget);
+  });
+
+  testWidgets('selecting a month from the calendar picker updates calendar',
+      (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        MarkdayCalendar(
+          initialMonth: DateTime(2026, 12),
+        ),
+      ),
+    );
+
+    expect(find.text('December 2026'), findsOneWidget);
+
+    // Open the picker from the calendar header.
+    await tester.tap(find.text('December 2026'));
+    await tester.pumpAndSettle();
+
+    // Select January.
+    await tester.tap(find.text('Jan'));
+    await tester.pumpAndSettle();
+
+    // The actual calendar should now display January 2026.
+    expect(find.text('January 2026'), findsOneWidget);
+    expect(find.text('December 2026'), findsNothing);
+  });
+
+  testWidgets('month mode year arrows navigate between years', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 6),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('2026'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Next year'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2027'), findsOneWidget);
+    expect(find.text('Jun'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Previous year'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2026'), findsOneWidget);
+  });
+
+  testWidgets('header displays the currently browsed month and year',
+      (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 12),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('December 2026'), findsOneWidget);
+
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('2030'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('December 2030'), findsOneWidget);
+  });
+
+  testWidgets('header is disabled when displayed month exceeds lastMonth',
+      (tester) async {
+    DateTime? selectedMonth;
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selectedMonth = await showDialog<DateTime>(
+                context: context,
+                builder: (_) => MonthYearPicker(
+                  initialMonth: DateTime(2026, 12),
+                  isMonthEnabled: (month) => !month.isAfter(DateTime(2027, 3)),
+                ),
+              );
+            },
+            child: const Text('Open picker'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+
+    // Browse to 2027.
+    await tester.tap(find.byTooltip('Next year'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('December 2027'), findsOneWidget);
+
+    // The December 2027 header must be disabled.
+    final headerText = find.text('December 2027');
+
+    final header = tester.widget<Semantics>(
+      find
+          .ancestor(
+            of: headerText,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics && widget.properties.button == true,
+            ),
+          )
+          .first,
+    );
+
+    expect(header.properties.button, isTrue);
+    expect(header.properties.enabled, isFalse);
+    final headerTextWidget = tester.widget<Text>(headerText);
+    final expectedDisabledColor = Theme.of(tester.element(headerText))
+        .colorScheme
+        .onPrimary
+        .withAlpha(97);
+
+    expect(headerTextWidget.style?.color, expectedDisabledColor);
+
+    // Tapping the disabled header must not open year selection
+    // or close the picker.
+    await tester.tap(headerText);
+    await tester.pumpAndSettle();
+
+    expect(find.text('December 2027'), findsOneWidget);
+    expect(find.text('2025 – 2036'), findsNothing);
+    expect(selectedMonth, isNull);
+  });
+
+  testWidgets('selected month is highlighted only in its original year',
+      (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 12),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    final primaryContainer =
+        Theme.of(tester.element(find.byType(MonthYearPicker)))
+            .colorScheme
+            .primaryContainer;
+
+    // December 2026 should initially be highlighted.
+    var decemberCell = find
+        .ancestor(
+          of: find.text('Dec'),
+          matching: find.byType(Container),
+        )
+        .first;
+
+    var decoration =
+        tester.widget<Container>(decemberCell).decoration! as BoxDecoration;
+
+    expect(decoration.color, primaryContainer);
+
+    // Browse to 2027.
+    await tester.tap(find.byTooltip('Next year'));
+    await tester.pumpAndSettle();
+
+    // December 2027 must not be highlighted.
+    decemberCell = find
+        .ancestor(
+          of: find.text('Dec'),
+          matching: find.byType(Container),
+        )
+        .first;
+
+    decoration =
+        tester.widget<Container>(decemberCell).decoration! as BoxDecoration;
+
+    expect(decoration.color, isNull);
+  });
+
+  testWidgets('month picker exposes accessible semantics for title and months',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 12),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    final header = tester.getSemantics(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'December 2026' &&
+            widget.properties.button == true &&
+            widget.properties.selected == null,
+      ),
+    );
+
+    final headerData = header.getSemanticsData();
+
+    expect(header.label, 'December 2026');
+    expect(headerData.hasAction(SemanticsAction.tap), isTrue);
+    // ignore: deprecated_member_use
+    expect(headerData.hasFlag(SemanticsFlag.isButton), isTrue);
+
+    final december = tester.getSemantics(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'December 2026' &&
+            widget.properties.selected == true,
+      ),
+    );
+
+    final decemberData = december.getSemanticsData();
+
+    expect(december.label, 'December 2026');
+    expect(decemberData.hasAction(SemanticsAction.tap), isTrue);
+    // ignore: deprecated_member_use
+    expect(decemberData.hasFlag(SemanticsFlag.isButton), isTrue);
+    // ignore: deprecated_member_use
+    expect(decemberData.hasFlag(SemanticsFlag.isSelected), isTrue);
+    // ignore: deprecated_member_use
+    final isInGroup = decemberData.hasFlag(
+      SemanticsFlag.isInMutuallyExclusiveGroup,
+    );
+    expect(isInGroup, isTrue);
+
+    final january = tester.getSemantics(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics && widget.properties.label == 'January 2026',
+      ),
+    );
+
+    final januaryData = january.getSemanticsData();
+
+    // ignore: deprecated_member_use
+    expect(januaryData.hasFlag(SemanticsFlag.isButton), isTrue);
+    // ignore: deprecated_member_use
+    expect(januaryData.hasFlag(SemanticsFlag.isSelected), isFalse);
+
+    semantics.dispose();
+  });
+
+  testWidgets('year picker exposes accessible semantics for year cells',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 12),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    // Open the year grid.
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+
+    // Check the selected year.
+    final selectedYear = tester.getSemantics(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == '2026' &&
+            widget.properties.selected == true,
+      ),
+    );
+
+    final selectedYearData = selectedYear.getSemanticsData();
+
+    expect(selectedYear.label, '2026');
+    // ignore: deprecated_member_use
+    expect(selectedYearData.hasFlag(SemanticsFlag.isButton), isTrue);
+    // ignore: deprecated_member_use
+    expect(selectedYearData.hasFlag(SemanticsFlag.isEnabled), isTrue);
+    // ignore: deprecated_member_use
+    expect(selectedYearData.hasFlag(SemanticsFlag.isSelected), isTrue);
+    // ignore: deprecated_member_use
+    final isInGroup = selectedYearData.hasFlag(
+      SemanticsFlag.isInMutuallyExclusiveGroup,
+    );
+    expect(isInGroup, isTrue);
+
+    // Check another enabled year.
+    final otherYear = tester.getSemantics(
+      find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.label == '2027',
+      ),
+    );
+
+    final otherYearData = otherYear.getSemanticsData();
+
+    // ignore: deprecated_member_use
+    expect(otherYearData.hasFlag(SemanticsFlag.isButton), isTrue);
+    // ignore: deprecated_member_use
+    expect(otherYearData.hasFlag(SemanticsFlag.isEnabled), isTrue);
+    // ignore: deprecated_member_use
+    expect(otherYearData.hasFlag(SemanticsFlag.isSelected), isFalse);
+
+    // Select 2027.
+    await tester.tap(find.text('2027'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('December 2027'), findsOneWidget);
+
+    semantics.dispose();
+  });
+
+  testWidgets('tapping header in month view returns displayed month and year',
+      (tester) async {
+    DateTime? selectedMonth;
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selectedMonth = await showDialog<DateTime>(
+                context: context,
+                builder: (_) => MonthYearPicker(
+                  initialMonth: DateTime(2026, 12),
+                  isMonthEnabled: (_) => true,
+                ),
+              );
+            },
+            child: const Text('Open picker'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('2030'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('December 2030'));
+    await tester.pumpAndSettle();
+
+    expect(selectedMonth, DateTime(2030, 12));
+    expect(find.text('Open picker'), findsOneWidget);
+  });
+
+  testWidgets('tapping header in year view returns displayed month and year',
+      (tester) async {
+    DateTime? selectedMonth;
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selectedMonth = await showDialog<DateTime>(
+                context: context,
+                builder: (_) => MonthYearPicker(
+                  initialMonth: DateTime(2026, 12),
+                  isMonthEnabled: (_) => true,
+                ),
+              );
+            },
+            child: const Text('Open picker'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('December 2026'));
+    await tester.pumpAndSettle();
+
+    expect(selectedMonth, DateTime(2026, 12));
+    expect(find.text('Open picker'), findsOneWidget);
+  });
+
+  testWidgets('year range navigation does not change the header year',
+      (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 12),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Next 12 years'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('2037 – 2048'), findsOneWidget);
+  });
+
+  testWidgets(
+      'reopening year selection highlights the most recently selected year',
+      (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        Material(
+          child: MonthYearPicker(
+            initialMonth: DateTime(2026, 12),
+            isMonthEnabled: (_) => true,
+          ),
+        ),
+      ),
+    );
+
+    // Open year selection.
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+
+    // Select 2032.
+    await tester.tap(find.text('2032'));
+    await tester.pumpAndSettle();
+
+    // Open year selection again.
+    await tester.tap(find.text('2032'));
+    await tester.pumpAndSettle();
+
+    // 2032 should be highlighted, not the original year 2026.
+    final selectedYear = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.text('2032'),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+
+    final decoration = selectedYear.decoration as BoxDecoration;
+
+    expect(
+        decoration.color,
+        Theme.of(tester.element(find.text('2032')))
+            .colorScheme
+            .primaryContainer);
   });
 
   testWidgets('puts a dot under each event, at most three per day',
