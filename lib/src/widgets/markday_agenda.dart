@@ -123,6 +123,10 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   /// range, the last time it looked.
   DateTime? _followedDay;
 
+  /// Set when there were no days to scroll to, or they went away during the
+  /// scroll, so the agenda goes to the followed day once there are some.
+  bool _followWhenFilled = false;
+
   static DateTime? _dayToFollow(MarkdayController? controller) =>
       controller?.selectedDay ?? controller?.rangeStart;
 
@@ -141,6 +145,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       _anchorDay = null;
       _scrollGeneration++;
       _scrollingToDay = false;
+      _followWhenFilled = false;
       _attach(widget.controller);
     }
   }
@@ -174,12 +179,17 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       return;
     }
     _followedDay = followed;
+    _followWhenFilled = false;
     if (followed != null) _scrollToFollowedDay();
   }
 
   void _scrollToFollowedDay() {
     final selected = _dayToFollow(widget.controller);
-    if (selected == null || _days.isEmpty || !mounted) return;
+    if (selected == null || !mounted) return;
+    if (_days.isEmpty) {
+      _followWhenFilled = true;
+      return;
+    }
 
     final index = _lowerBound(_days, dateOnly(selected));
     final afterLast = index >= _days.length;
@@ -335,6 +345,12 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
     _days = grouped.keys.toList()..sort();
 
     if (grouped.isEmpty) {
+      if (_scrollingToDay) {
+        // The steps left for later frames need the days that just went away.
+        _scrollGeneration++;
+        _scrollingToDay = false;
+        _followWhenFilled = true;
+      }
       return Center(child: widget.emptyState);
     }
 
@@ -345,6 +361,12 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
         separatorBuilder: (_, __) => const SizedBox(height: _gap),
         itemBuilder: (context, index) => _dayEvents(_days[index], grouped),
       );
+    }
+
+    if (_followWhenFilled) {
+      _followWhenFilled = false;
+      SchedulerBinding.instance
+          .addPostFrameCallback((_) => _scrollToFollowedDay());
     }
 
     _padding =
