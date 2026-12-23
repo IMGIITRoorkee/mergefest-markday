@@ -72,7 +72,13 @@ Iterable<MarkdayOccurrence> occurrenceDetailsBetween(
   // Only the moved starts need sorting, even for a long running series.
   var next = 0;
   for (final start in scheduled) {
-    if (moves.containsKey(start)) continue;
+    final isMoved = moves.keys.any(
+      (original) => event.date.isUtc
+          ? original.isAtSameMomentAs(start)
+          : original == start,
+    );
+    if (isMoved) continue;
+
     while (next < incoming.length && !incoming[next].start.isAfter(start)) {
       yield incoming[next++];
     }
@@ -100,6 +106,14 @@ Iterable<MarkdayOccurrence> overlappingOccurrences(
 
 /// The end of a regular session on [day], in the original end's time zone.
 DateTime? scheduledEnd(MarkdayEvent event, DateTime day) {
+  if (event.recurrence == null) {
+    final start = event.shownDate;
+    final end = event.shownEnd;
+    if (end == null || !end.isAfter(start)) return null;
+    final days = dayNumber(end) - dayNumber(start);
+    return atTimeOf(end, dayFromNumber(dayNumber(day) + days));
+  }
+
   final end = event.end;
   if (end == null || !end.isAfter(event.date)) return null;
   final days = dayNumber(end) - dayNumber(event.date);
@@ -130,8 +144,20 @@ DateTime? occurrenceEnd(MarkdayEvent event, DateTime start) {
 }
 
 /// Whether [start] exists before moves, after applying limits and skips.
-bool isScheduledStart(MarkdayEvent event, DateTime start) =>
-    _scheduledStarts(event, start, start).contains(start);
+bool isScheduledStart(MarkdayEvent event, DateTime start) {
+  final rule = event.recurrence;
+  if (rule == null) {
+    return event.shownDate == start;
+  }
+
+  if (event.date.isUtc) {
+    final day = dayNumber(start.toUtc());
+    return _seriesOccurrences(event, rule, day - 1, day + 1)
+        .any((occurrence) => occurrence.isAtSameMomentAs(start));
+  }
+
+  return _scheduledStarts(event, start, start).contains(start);
+}
 
 Iterable<DateTime> _scheduledStarts(
   MarkdayEvent event,
