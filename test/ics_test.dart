@@ -163,6 +163,24 @@ void main() {
       );
     });
 
+    test('exports an event URL as an ICS URL property', () {
+      final event = MarkdayEvent(
+        title: 'Online assessment',
+        date: DateTime.utc(2026, 12, 18, 18),
+        url: Uri.parse('https://example.com/assessment?id=42'),
+      );
+
+      final ics = eventsToIcs(
+        [event],
+        now: DateTime.utc(2026, 12, 15),
+      );
+
+      expect(
+        _unfold(ics).split('\r\n'),
+        contains('URL:https://example.com/assessment?id=42'),
+      );
+    });
+
     test('folds lines longer than 75 octets without splitting UTF-8 sequences',
         () {
       final longTitle = 'A' * 120;

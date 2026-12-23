@@ -53,6 +53,7 @@ void main() {
     final event = MarkdayEvent(
       title: 'Mock interview',
       description: 'Room 2',
+      url: Uri.parse('https://example.com/interview'),
       date: DateTime(2026, 12, 21, 9),
       end: DateTime(2026, 12, 21, 10),
       recurrence: MarkdayRecurrence(
@@ -71,6 +72,7 @@ void main() {
           'DTSTART:20261221T090000',
           'DTEND:20261221T100000',
           'RRULE:FREQ=WEEKLY;COUNT=3',
+          'URL:https://example.com/interview',
           'END:VEVENT',
         ]));
     final override = lines.sublist(
@@ -85,6 +87,7 @@ void main() {
           'DTEND:20270102T150000',
           'SUMMARY:Mock interview',
           'DESCRIPTION:Room 2',
+          'URL:https://example.com/interview',
         ]));
     expect(lines.where((line) => line.startsWith('EXDATE:')), isEmpty);
   });

@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.1.0 (unreleased)
+- Add optional `url` to `MarkdayEvent` and `onUrlTap` callbacks to `MarkdayDayEvents` and `MarkdayAgenda` to open event links.
 
 - Move or restore individual sessions with `MarkdayRecurrence.rescheduled` and identify them by their original start.
 - `MarkdayContinuousCalendar` scrolls through consecutive weeks across months. `MarkdayController.selectVisibleDay` selects a day without moving the current month or week.

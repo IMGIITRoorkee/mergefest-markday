@@ -11,6 +11,7 @@ class MarkdayDayEvents extends StatelessWidget {
     required this.day,
     required this.events,
     this.eventBuilder,
+    this.onUrlTap,
     this.emptyState = const Text('Nothing on this day.'),
   });
 
@@ -21,6 +22,12 @@ class MarkdayDayEvents extends StatelessWidget {
 
   /// Replaces the default row for each event.
   final Widget Function(BuildContext context, MarkdayEvent event)? eventBuilder;
+
+  /// Called when the user taps an event with a URL.
+  ///
+  /// The app decides how to open the URL. This package does not depend on
+  /// a URL-launching plugin.
+  final void Function(Uri url)? onUrlTap;
 
   /// Shown when [events] is empty.
   final Widget emptyState;
@@ -43,6 +50,7 @@ class MarkdayDayEvents extends StatelessWidget {
   Widget build(BuildContext context) => DayOccurrenceList(
         day: day,
         occurrences: _occurrences(),
+        onUrlTap: onUrlTap,
         emptyState: emptyState,
         itemBuilder: eventBuilder == null
             ? null
@@ -57,12 +65,14 @@ class DayOccurrenceList extends StatelessWidget {
     required this.day,
     required this.occurrences,
     required this.itemBuilder,
+    this.onUrlTap,
     this.emptyState = const SizedBox.shrink(),
   });
 
   final DateTime day;
   final List<MarkdayOccurrence> occurrences;
   final Widget Function(BuildContext, MarkdayOccurrence)? itemBuilder;
+  final void Function(Uri url)? onUrlTap;
   final Widget emptyState;
 
   @override
@@ -81,17 +91,19 @@ class DayOccurrenceList extends StatelessWidget {
         if (sorted.isEmpty)
           Padding(padding: const EdgeInsets.only(top: 8), child: emptyState),
         for (final item in sorted)
-          itemBuilder?.call(context, item) ?? _EventTile(item: item, day: day),
+          itemBuilder?.call(context, item) ??
+              _EventTile(item: item, day: day, onUrlTap: onUrlTap),
       ],
     );
   }
 }
 
 class _EventTile extends StatelessWidget {
-  const _EventTile({required this.item, required this.day});
+  const _EventTile({required this.item, required this.day, this.onUrlTap});
 
   final MarkdayOccurrence item;
   final DateTime day;
+  final void Function(Uri url)? onUrlTap;
 
   /// The event's dates, like "Dec 21 – Dec 23", if it started before [day]
   /// and is still on; otherwise null.
@@ -115,6 +127,15 @@ class _EventTile extends StatelessWidget {
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
+      onTap: event.url != null && onUrlTap != null
+          ? () => onUrlTap!(event.url!)
+          : null,
+      trailing: event.url != null && onUrlTap != null
+          ? const Tooltip(
+              message: 'Event link',
+              child: Icon(Icons.link),
+            )
+          : null,
       leading: CircleAvatar(
         radius: 6,
         backgroundColor: ensureVisibleColor(

@@ -36,6 +36,7 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
       date: day(1, 18),
       color: SampleEventType.assessment.color,
       description: '90 minutes, 3 coding questions',
+      url: Uri.parse('https://example.com'),
       group: 'Acme Corp',
     ),
     MarkdayEvent(

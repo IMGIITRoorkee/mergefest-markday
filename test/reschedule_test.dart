@@ -162,6 +162,34 @@ void main() {
     }
   });
 
+  testWidgets('a moved session keeps its link in the agenda and day list',
+      (tester) async {
+    final url = Uri.parse('https://example.com/interview');
+    final event = MarkdayEvent(
+      title: 'Interview',
+      date: first,
+      recurrence: weekly,
+      url: url,
+    );
+    final taps = <Uri>[];
+    for (final list in [
+      MarkdayAgenda(
+        events: [event],
+        startDate: moved,
+        endDate: moved,
+        onUrlTap: taps.add,
+      ),
+      MarkdayDayEvents(day: moved, events: [event], onUrlTap: taps.add),
+    ]) {
+      await tester.pumpWidget(wrap(list));
+      expect(find.text('2:00 PM'), findsOneWidget);
+      expect(find.byTooltip('Event link'), findsOneWidget);
+      await tester.tap(find.text('Interview'));
+      expect(taps, [url]);
+      taps.clear();
+    }
+  });
+
   testWidgets('agenda sorts and displays the new time, retaining the series',
       (tester) async {
     final event = interview(weekly);

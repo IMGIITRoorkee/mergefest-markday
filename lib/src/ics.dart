@@ -32,10 +32,12 @@ String eventsToIcs(
       'DTSTAMP:${_formatUtc(stamp)}',
     ];
     final description = event.description;
+    final url = event.url;
     final footer = [
       _foldLine('SUMMARY:${_escapeText(event.title)}'),
       if (description != null && description.isNotEmpty)
         _foldLine('DESCRIPTION:${_escapeText(description)}'),
+      if (url != null) _foldLine('URL:$url'),
       'END:VEVENT',
     ];
     lines.addAll(header);

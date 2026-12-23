@@ -548,6 +548,12 @@ class _ExamplePageState extends State<ExamplePage>
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
+      onTap: linkEvent.url == null
+          ? null
+          : () => launchUrl(
+                linkEvent.url!,
+                mode: LaunchMode.externalApplication,
+              ),
       leading: CircleAvatar(
         radius: 6,
         backgroundColor: ensureVisibleColor(
@@ -559,19 +565,32 @@ class _ExamplePageState extends State<ExamplePage>
       subtitle: Text(
         [time, if (event.description != null) event.description!].join(' · '),
       ),
-      trailing: PopupMenuButton<Uri>(
-        tooltip: 'Add to calendar',
-        icon: const Icon(Icons.event_available),
-        onSelected: (uri) =>
-            launchUrl(uri, mode: LaunchMode.externalApplication),
-        itemBuilder: (context) => [
-          PopupMenuItem(
-            value: googleCalendarLink(linkEvent),
-            child: const Text('Add to Google Calendar'),
-          ),
-          PopupMenuItem(
-            value: outlookCalendarLink(linkEvent),
-            child: const Text('Add to Outlook'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (event.url != null)
+            const Padding(
+              padding: EdgeInsets.only(right: 8),
+              child: Tooltip(
+                message: 'Event link',
+                child: Icon(Icons.link),
+              ),
+            ),
+          PopupMenuButton<Uri>(
+            tooltip: 'Add to calendar',
+            icon: const Icon(Icons.event_available),
+            onSelected: (uri) =>
+                launchUrl(uri, mode: LaunchMode.externalApplication),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: googleCalendarLink(linkEvent),
+                child: const Text('Add to Google Calendar'),
+              ),
+              PopupMenuItem(
+                value: outlookCalendarLink(linkEvent),
+                child: const Text('Add to Outlook'),
+              ),
+            ],
           ),
         ],
       ),
@@ -598,6 +617,7 @@ class _ExamplePageState extends State<ExamplePage>
           year: start.year, month: start.month, day: start.day + span),
       color: event.color,
       description: event.description,
+      url: event.url,
     );
   }
 }

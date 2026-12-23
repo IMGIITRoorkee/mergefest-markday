@@ -38,6 +38,7 @@ class MarkdayAgenda extends StatefulWidget {
     this.endDate,
     this.eventBuilder,
     this.occurrenceBuilder,
+    this.onUrlTap,
     this.emptyState = const Text('No upcoming events.'),
     this.padding,
     this.controller,
@@ -66,6 +67,12 @@ class MarkdayAgenda extends StatefulWidget {
   /// or the original identity of a rescheduled occurrence.
   final Widget Function(BuildContext context, MarkdayOccurrence occurrence)?
       occurrenceBuilder;
+
+  /// Called when the user taps an event with a URL.
+  ///
+  /// The app decides how to open the URL. Ignored when [eventBuilder] or
+  /// [occurrenceBuilder] is set.
+  final void Function(Uri url)? onUrlTap;
 
   /// Shown when there are no upcoming events from [startDate] onward.
   final Widget emptyState;
@@ -316,6 +323,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       itemBuilder: eventBuilder == null
           ? widget.occurrenceBuilder
           : (context, item) => eventBuilder(context, item.event, day),
+      onUrlTap: widget.onUrlTap,
     );
   }
 

@@ -17,13 +17,13 @@ Uri googleCalendarLink(
 }) {
   final start = event.date.toUtc();
   final end = _endFor(event, duration);
-  final description = event.description;
+  final details = _eventDetails(event);
 
   return _buildHttpsUri('calendar.google.com', '/calendar/render', {
     'action': 'TEMPLATE',
     'text': event.title,
     'dates': '${_formatGoogleUtc(start)}/${_formatGoogleUtc(end)}',
-    if (description != null && description.isNotEmpty) 'details': description,
+    if (details != null) 'details': details,
   });
 }
 
@@ -41,7 +41,7 @@ Uri outlookCalendarLink(
 }) {
   final start = event.date.toUtc();
   final end = _endFor(event, duration);
-  final description = event.description;
+  final details = _eventDetails(event);
 
   return _buildHttpsUri('outlook.live.com', '/calendar/0/deeplink/compose', {
     'path': '/calendar/action/compose',
@@ -49,8 +49,18 @@ Uri outlookCalendarLink(
     'subject': event.title,
     'startdt': _formatIsoUtc(start),
     'enddt': _formatIsoUtc(end),
-    if (description != null && description.isNotEmpty) 'body': description,
+    if (details != null) 'body': details,
   });
+}
+
+String? _eventDetails(MarkdayEvent event) {
+  final description = event.description;
+  final url = event.url;
+  if (url == null) {
+    return description == null || description.isEmpty ? null : description;
+  }
+  if (description == null || description.isEmpty) return url.toString();
+  return '$description\n${url.toString()}';
 }
 
 /// Links for subscribing a calendar app to a live `.ics` feed.
