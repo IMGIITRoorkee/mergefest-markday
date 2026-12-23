@@ -61,12 +61,8 @@ List<MarkdayEventMatch> searchEvents(
   for (final event in events) {
     final text = '${event.title}\n${event.description ?? ''}'.toLowerCase();
     if (!words.every((word) => word.hasMatch(text))) continue;
-    // Look back far enough to catch an occurrence that started earlier and
-    // still covers the first day.
-    final extraDays = eventSpanDays(event.shownDate, event.shownEnd) - 1;
-    final from = dayFromNumber(dayNumber(firstDay) - extraDays);
-    for (final date in occurrencesBetween(event, from, lastDay)) {
-      matches.add(MarkdayEventMatch(event: event, date: date));
+    for (final occurrence in overlappingOccurrences(event, firstDay, lastDay)) {
+      matches.add(MarkdayEventMatch(event: event, date: occurrence.start));
     }
   }
 

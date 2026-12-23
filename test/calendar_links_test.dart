@@ -77,6 +77,33 @@ void main() {
     });
   });
 
+  test('includes the event URL in details', () {
+    final event = MarkdayEvent(
+      title: 'Online assessment',
+      date: DateTime.utc(2026, 12, 18, 12),
+      description: 'Complete the assessment',
+      url: Uri.parse('https://example.com/assessment'),
+    );
+
+    expect(
+      googleCalendarLink(event).queryParameters['details'],
+      'Complete the assessment\nhttps://example.com/assessment',
+    );
+  });
+
+  test('includes URL in details when description is absent', () {
+    final event = MarkdayEvent(
+      title: 'Online assessment',
+      date: DateTime.utc(2026, 12, 18, 12),
+      url: Uri.parse('https://example.com/assessment'),
+    );
+
+    expect(
+      googleCalendarLink(event).queryParameters['details'],
+      'https://example.com/assessment',
+    );
+  });
+
   group('outlookCalendarLink', () {
     test('builds a UTC deeplink with the default 1-hour duration', () {
       final event = MarkdayEvent(
@@ -154,6 +181,35 @@ void main() {
     });
   });
 
+  group('outlookCalendarLink URL', () {
+    test('includes the event URL in body', () {
+      final event = MarkdayEvent(
+        title: 'Online assessment',
+        date: DateTime.utc(2026, 12, 20, 9),
+        description: 'Complete the assessment',
+        url: Uri.parse('https://example.com/assessment'),
+      );
+
+      expect(
+        outlookCalendarLink(event).queryParameters['body'],
+        'Complete the assessment\nhttps://example.com/assessment',
+      );
+    });
+
+    test('includes URL in body when description is absent', () {
+      final event = MarkdayEvent(
+        title: 'Online assessment',
+        date: DateTime.utc(2026, 12, 20, 9),
+        url: Uri.parse('https://example.com/assessment'),
+      );
+
+      expect(
+        outlookCalendarLink(event).queryParameters['body'],
+        'https://example.com/assessment',
+      );
+    });
+  });
+
   group('an event with an end', () {
     final drive = MarkdayEvent(
       title: 'Hiring drive',
@@ -189,6 +245,65 @@ void main() {
         expect(outlookCalendarLink(event).queryParameters['enddt'],
             '2026-12-21T10:00:00Z');
       }
+    });
+  });
+
+  group('calendarFeedLinks', () {
+    test('builds webcal, Google Calendar, and Outlook subscription links', () {
+      final feed = Uri.parse('https://example.com/placements/feed.ics');
+      final links = calendarFeedLinks(feed, name: 'Placements');
+
+      expect(
+          links.webcal.toString(), 'webcal://example.com/placements/feed.ics');
+
+      expect(links.google.scheme, 'https');
+      expect(links.google.host, 'calendar.google.com');
+      expect(links.google.path, '/calendar/r');
+      expect(links.google.queryParameters, {
+        'cid': 'webcal://example.com/placements/feed.ics',
+      });
+
+      expect(links.outlook.scheme, 'https');
+      expect(links.outlook.host, 'outlook.live.com');
+      expect(links.outlook.path, '/calendar/0/addfromweb');
+      expect(links.outlook.queryParameters, {
+        'url': 'https://example.com/placements/feed.ics',
+        'name': 'Placements',
+      });
+    });
+
+    test('encodes addresses with spaces and query strings', () {
+      final feed = Uri.parse(
+        'https://example.com/my feed.ics?dept=cse&year=2026',
+      );
+      final links = calendarFeedLinks(feed, name: 'Placement Feed');
+
+      expect(
+        links.webcal.toString(),
+        'webcal://example.com/my%20feed.ics?dept=cse&year=2026',
+      );
+      expect(
+        links.google.queryParameters['cid'],
+        'webcal://example.com/my%20feed.ics?dept=cse&year=2026',
+      );
+      expect(
+        links.outlook.queryParameters['url'],
+        'https://example.com/my%20feed.ics?dept=cse&year=2026',
+      );
+      expect(links.outlook.queryParameters['name'], 'Placement Feed');
+      expect(links.outlook.query, isNot(contains('+')));
+    });
+
+    test('normalizes webcal input to https for Outlook and omits empty name',
+        () {
+      final feed = Uri.parse('webcal://example.com/feed.ics');
+      final links = calendarFeedLinks(feed, name: '');
+
+      expect(links.webcal.toString(), 'webcal://example.com/feed.ics');
+      expect(
+        links.outlook.queryParameters,
+        {'url': 'https://example.com/feed.ics'},
+      );
     });
   });
 }

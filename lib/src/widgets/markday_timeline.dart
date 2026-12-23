@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../date_utils.dart';
+import '../day_change.dart';
 import '../markday_event.dart';
 import '../material.dart';
 import '../timeline_layout.dart';
@@ -49,7 +50,8 @@ class MarkdayTimeline extends StatefulWidget {
   State<MarkdayTimeline> createState() => _MarkdayTimelineState();
 }
 
-class _MarkdayTimelineState extends State<MarkdayTimeline> {
+class _MarkdayTimelineState extends State<MarkdayTimeline>
+    with RebuildOnNewDay {
   late final ScrollController _horizontalController;
   late final ScrollController _verticalController;
 
@@ -118,8 +120,17 @@ class _MarkdayTimelineState extends State<MarkdayTimeline> {
     if (mounted) setState(() {});
   }
 
+  /// Only today moves on. The range stays, as a new first day would shift
+  /// everything on screen by a day.
+  @override
+  void onNewDay() {
+    if (widget.today != null) return;
+    _today = dateOnly(currentTime());
+    _cachedLayoutDayWidth = null;
+  }
+
   void _recomputeRange() {
-    _today = dateOnly(widget.today ?? DateTime.now());
+    _today = dateOnly(widget.today ?? currentTime());
     var minDay = widget.firstDay != null
         ? dateOnly(widget.firstDay!)
         : DateTime(_today.year, _today.month - 3, _today.day);
