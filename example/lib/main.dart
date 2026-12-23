@@ -11,6 +11,7 @@ import 'add_event_dialog.dart';
 import 'event_search_delegate.dart';
 import 'ics_download.dart';
 import 'ics_fetch.dart';
+import 'reschedule_demo.dart';
 import 'sample_events.dart';
 import 'server_demo.dart';
 
@@ -67,6 +68,7 @@ class _ExamplePageState extends State<ExamplePage>
   var _icsStatus = '';
   MarkdayEvent? _lastAdded;
   late final MarkdayController _controller;
+  final _continuous = MarkdayController(initialSelectedDay: DateTime.now());
   late final TabController _tabController;
 
   bool _disableSundays = false;
@@ -87,13 +89,14 @@ class _ExamplePageState extends State<ExamplePage>
     // Start with today selected, so its events show on the first frame.
     _controller = MarkdayController(initialSelectedDay: DateTime.now())
       ..addListener(_onControllerChanged);
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
   }
 
   @override
   void dispose() {
     _icsUrlController.dispose();
     _tabController.dispose();
+    _continuous.dispose();
     _controller
       ..removeListener(_onControllerChanged)
       ..dispose();
@@ -317,8 +320,11 @@ class _ExamplePageState extends State<ExamplePage>
         ],
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           tabs: const [
             Tab(text: 'Calendar'),
+            Tab(text: 'Continuous'),
             Tab(text: 'Year'),
             Tab(text: 'From a server'),
             Tab(text: 'Timeline'),
@@ -471,6 +477,24 @@ class _ExamplePageState extends State<ExamplePage>
           Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+                child: MarkdayContinuousCalendar(
+                  controller: _continuous,
+                  firstMonth: DateTime(DateTime.now().year - 1),
+                  lastMonth: DateTime(DateTime.now().year + 1, 12),
+                  events: _visibleEvents,
+                  isDayEnabled: (day) =>
+                      !_disableSundays || day.weekday != DateTime.sunday,
+                  onDaySelected: _showDay,
+                ),
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1040),
               child: MarkdayYear(
                 events: _visibleEvents,
@@ -587,6 +611,14 @@ class _ExamplePageState extends State<ExamplePage>
                               onPressed: _jumpToNextUpcomingEvent,
                               child: const Text('Next upcoming event'),
                             ),
+                            OutlinedButton(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const RescheduleDemo(),
+                                ),
+                              ),
+                              child: const Text('Reschedule demo'),
+                            ),
                             if (hasSelection)
                               OutlinedButton(
                                 onPressed: _controller.clearSelection,
@@ -668,16 +700,26 @@ class _ExamplePageState extends State<ExamplePage>
   Widget _buildEventTile(
     BuildContext context,
     MarkdayEvent event, {
-    DateTime? day,
+    required DateTime day,
   }) {
-    final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
-    final linkEvent = day == null || event.recurrence == null
-        ? event
-        : _occurrenceOn(event, day);
+    final localizations = MaterialLocalizations.of(context);
+    final linkEvent =
+        event.recurrence == null ? event : _occurrenceOn(event, day);
+    final start = linkEvent.date;
+    final end = linkEvent.end;
+    final time = end != null && !DateUtils.isSameDay(day, start)
+        ? '${localizations.formatShortMonthDay(start)} – '
+            '${localizations.formatShortMonthDay(end.subtract(const Duration(microseconds: 1)))}'
+        : localizations.formatTimeOfDay(TimeOfDay.fromDateTime(start));
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
+      onTap: linkEvent.url == null
+          ? null
+          : () => launchUrl(
+                linkEvent.url!,
+                mode: LaunchMode.externalApplication,
+              ),
       leading: CircleAvatar(
         radius: 6,
         backgroundColor: ensureVisibleColor(
@@ -689,19 +731,32 @@ class _ExamplePageState extends State<ExamplePage>
       subtitle: Text(
         [time, if (event.description != null) event.description!].join(' · '),
       ),
-      trailing: PopupMenuButton<Uri>(
-        tooltip: 'Add to calendar',
-        icon: const Icon(Icons.event_available),
-        onSelected: (uri) =>
-            launchUrl(uri, mode: LaunchMode.externalApplication),
-        itemBuilder: (context) => [
-          PopupMenuItem(
-            value: googleCalendarLink(linkEvent),
-            child: const Text('Add to Google Calendar'),
-          ),
-          PopupMenuItem(
-            value: outlookCalendarLink(linkEvent),
-            child: const Text('Add to Outlook'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (event.url != null)
+            const Padding(
+              padding: EdgeInsets.only(right: 8),
+              child: Tooltip(
+                message: 'Event link',
+                child: Icon(Icons.link),
+              ),
+            ),
+          PopupMenuButton<Uri>(
+            tooltip: 'Add to calendar',
+            icon: const Icon(Icons.event_available),
+            onSelected: (uri) =>
+                launchUrl(uri, mode: LaunchMode.externalApplication),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: googleCalendarLink(linkEvent),
+                child: const Text('Add to Google Calendar'),
+              ),
+              PopupMenuItem(
+                value: outlookCalendarLink(linkEvent),
+                child: const Text('Add to Outlook'),
+              ),
+            ],
           ),
         ],
       ),
@@ -710,21 +765,25 @@ class _ExamplePageState extends State<ExamplePage>
 
   /// [event] as it happens on [day], with the same time and length.
   MarkdayEvent _occurrenceOn(MarkdayEvent event, DateTime day) {
-    final start = (event.date.isUtc ? DateTime.utc : DateTime.new)(
-      day.year,
-      day.month,
-      day.day,
-      event.date.hour,
-      event.date.minute,
-      event.date.second,
-    );
     final end = event.end;
+    // Resolve an ongoing occurrence before building its calendar links.
+    final span = end == null
+        ? 0
+        : DateTime.utc(end.year, end.month, end.day)
+            .difference(
+                DateTime.utc(event.date.year, event.date.month, event.date.day))
+            .inDays;
+    final first = DateTime(day.year, day.month, day.day - span);
+    final start =
+        occurrencesBetween(event, first, day).lastOrNull ?? event.date;
     return MarkdayEvent(
       title: event.title,
       date: start,
-      end: end == null ? null : start.add(end.difference(event.date)),
+      end: end?.copyWith(
+          year: start.year, month: start.month, day: start.day + span),
       color: event.color,
       description: event.description,
+      url: event.url,
     );
   }
 }

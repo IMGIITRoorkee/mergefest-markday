@@ -72,14 +72,10 @@ class _MarkdayYearState extends State<MarkdayYear> {
     final marked = <int, Color?>{};
 
     for (final event in widget.events) {
-      final extraDays = eventSpanDays(event.date, event.end) - 1;
-      final queryFirst =
-          extraDays > 0 ? dayFromNumber(firstDayNum - extraDays) : yearStart;
-
-      for (final occurrence in occurrencesBetween(event, queryFirst, yearEnd)) {
-        final occStart = dayNumber(occurrence);
-        final occEnd = occStart + extraDays;
-        if (occEnd < firstDayNum || occStart > lastDayNum) continue;
+      for (final occurrence
+          in overlappingOccurrences(event, yearStart, yearEnd)) {
+        final occStart = dayNumber(occurrence.start);
+        final occEnd = lastCoveredDayNumber(occurrence.start, occurrence.end);
 
         final from = max(firstDayNum, occStart);
         final to = min(lastDayNum, occEnd);

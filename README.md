@@ -81,12 +81,15 @@ receiver's time zone (a floating time). No named time zone travels with the
 file. Explicit UTC series stay in UTC, so their local display can change with
 daylight saving. Calendar apps may handle floating times and DST gaps differently.
 
-Each series uses one `VEVENT`. Skipped dates become `EXDATE` and still count
+Each series has a main `VEVENT`. Skipped dates become `EXDATE` and still count
 towards `COUNT`. If the first date falls outside the pattern, it becomes an
 `RDATE` and the rule starts on the first matching date with one fewer occurrence
 when counted. If none can occur, only the original start and exclusions remain.
-`MarkdayRecurrence.fromRRule` reads the rule itself. Apply `RDATE` and `EXDATE`
-separately to recover the full set of dates.
+
+Each moved session gets a separate `VEVENT` with the same `UID` as the series.
+`RECURRENCE-ID` identifies the original start. `DTSTART` and, when present,
+`DTEND` give the new times. `MarkdayRecurrence.fromRRule` reads the rule itself.
+Apply `RDATE`, `EXDATE` and these overrides separately to recover the schedule.
 
 If `end` is after the start, `DTEND` uses the same time format as `DTSTART`.
 When the rule starts on a later date, the end keeps its clock time and day offset
@@ -118,7 +121,30 @@ MarkdayAgenda(
   events: events,
 )
 ```
+Events can have an optional `url`. Pass `onUrlTap` to `MarkdayDayEvents` or
+`MarkdayAgenda` to decide how your app opens it. For example, using
+[url_launcher](https://pub.dev/packages/url_launcher):
 
+```dart
+import 'package:url_launcher/url_launcher.dart';
+
+MarkdayEvent(
+  title: 'Online assessment',
+  date: DateTime(2026, 12, 18, 18),
+  url: Uri.parse('https://example.com/assessment'),
+);
+
+MarkdayDayEvents(
+  day: selectedDay,
+  events: selectedEvents,
+  onUrlTap: (url) async {
+    await launchUrl(url);
+  },
+);
+```
+
+Add `url_launcher` to your app's dependencies. The link icon is shown only
+when both an event URL and `onUrlTap` are provided.
 For a week with the hours down the side, use `MarkdayWeekView`:
 
 ```dart
@@ -162,7 +188,40 @@ MarkdayEvent(
 
 `onDaySelected` gives you the same event object for every occurrence, so `event.date` is the start of the series and `day` is the date of the occurrence.
 
+### Move one occurrence
+
+Key `rescheduled` by the exact original date and time. Use a local key for a
+local series and a UTC key for a UTC series. Mismatched keys are ignored.
+Here the Dec 28 interview moves to Jan 2 at 2 PM. Jan 4 stays at 9 AM.
+
+```dart
+final original = DateTime(2026, 12, 28, 9);
+final rule = MarkdayRecurrence(
+  frequency: MarkdayFrequency.weekly,
+  count: 3,
+  rescheduled: {original: DateTime(2027, 1, 2, 14)},
+);
+final interviews = MarkdayEvent(
+  title: 'Mock interview',
+  date: DateTime(2026, 12, 21, 9),
+  recurrence: rule,
+);
+```
+
+Use the same key to move it again. Remove that key to restore it
+(`rule.copyWith(rescheduled: {})` clears all moves). The original schedule
+determines `count`, `until` and `skipDates`. A skipped or nonexistent start
+cannot be moved. A valid start can move past `until` or onto another session.
+
+`occurrenceDetailsBetween(interviews, DateTime(2027), DateTime(2027, 1, 31))`
+returns both January sessions. Each `MarkdayOccurrence` has the original
+`event`, its `originalStart` and the actual `start` and `end`. Use
+`MarkdayCalendar.onOccurrencesSelected` or `MarkdayAgenda.occurrenceBuilder`
+to tell sessions apart even when they land at the same time.
+
 `MarkdayRecurrence.fromRRule('FREQ=WEEKLY;BYDAY=TU,TH;COUNT=10', start: date)` reads the same rules from iCalendar's RRULE format.
+
+### Control the calendar
 
 To read or change the visible month and selected day from code, pass a `MarkdayController`:
 
@@ -207,6 +266,35 @@ MarkdayCalendar(
 - A week spanning two months shows both month names and years. Expanding
   opens the focused month. For example, collapse on 30 December 2026 and
   expand to return to December, or tap 2 January first to open January 2027.
+
+### Scroll through consecutive months
+
+Give `MarkdayContinuousCalendar` a bounded height and a **dedicated controller**.
+Do not share it with a `MarkdayCalendar`. The continuous view sets the controller
+to month format, applies its own month limits and clears those limits when
+detached. Sharing would also change the other calendar's settings.
+
+The list builds weeks as you scroll. A week crossing two months appears once,
+under the month of its last in-range day. This is also the month shown in the
+header when that week reaches the top.
+
+```dart
+final controller = MarkdayController(initialMonth: DateTime(2026, 12));
+
+Expanded(
+  child: MarkdayContinuousCalendar(
+    controller: controller,
+    firstMonth: DateTime(2026, 10),
+    lastMonth: DateTime(2027, 3),
+    events: events,
+  ),
+)
+```
+
+`controller.showMonth(DateTime(2027, 1))` brings the week containing January 1
+to the top. Scrolling leaves the selected day alone. Tapping a day selects it
+without moving the list. Use `controller.selectVisibleDay(day)` to do the same
+from code. See the **Continuous** tab in the example app.
 
 ### Load events by month
 

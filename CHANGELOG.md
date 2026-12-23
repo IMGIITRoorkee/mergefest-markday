@@ -1,14 +1,17 @@
 # Changelog
 
 ## 0.1.0 (unreleased)
+- Add optional `url` to `MarkdayEvent` and `onUrlTap` callbacks to `MarkdayDayEvents` and `MarkdayAgenda` to open event links.
 
+- Move or restore individual sessions with `MarkdayRecurrence.rescheduled` and identify them by their original start.
+- `MarkdayContinuousCalendar` scrolls through consecutive weeks across months. `MarkdayController.selectVisibleDay` selects a day without moving the current month or week.
 - Add optional `group` field to `MarkdayEvent` and `MarkdayTimeline` to display events on a horizontal date axis with one pinned row per group, two-dimensional scrolling, pinch/wheel zoom, and RTL support.
 - First version: a month calendar with event markers.
 - Export events to iCalendar (`.ics`) via `eventsToIcs`.
 - `MarkdayDayEvents` lists the selected day's events.
 - `isDayEnabled` disables days that can't be selected.
 - Events can repeat daily, weekly or monthly with `MarkdayRecurrence`.
-- `MarkdayAgenda` lists upcoming events grouped by day.
+- `MarkdayAgenda` lists upcoming events grouped by day. A multi-day event that's still going on is listed under the first day, with its dates.
 - `MarkdayController` controls the visible month and selected day from code.
 - `highlightWeekends` colours Saturdays and Sundays, on by default.
 - `searchEvents` finds events by text, with the date of each occurrence.
@@ -27,7 +30,7 @@
 - `initialSelectedDay` starts the calendar with a day selected, without calling `onDaySelected`.
 - `eventsToIcs`, `googleCalendarLink` and `outlookCalendarLink` use an event's `end`. The links' `duration` is now optional, and wins over `end` when given.
 - `MarkdayFormat.week` shows one week and lets the arrows and swipes move by a week.
-- `eventsToIcs` preserves recurring events, their duration and skipped dates in a single iCalendar event.
+- `eventsToIcs` preserves recurring events, their duration and skipped dates. Each moved session is exported as an override with the series UID and original start.
 - `ensureVisibleColor` and `colorContrastRatio` keep event colours visible on any background.
 - `dimPastDays` fades the past part of multi-day event bars (and their `+N` overflow counts on past days), splitting bars that cross today so the title appears once on the unfaded part.
 - `MarkdayCalendar`, `MarkdayAgenda` and `MarkdayTimeline` move on to the new day at midnight, without the app rebuilding them.

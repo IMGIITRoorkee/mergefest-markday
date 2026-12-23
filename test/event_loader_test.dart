@@ -239,6 +239,40 @@ void main() {
     expect(dots, findsOneWidget);
   });
 
+  testWidgets('events with different URLs are kept as distinct events',
+      (tester) async {
+    final server = FakeServer();
+    final controller = MarkdayController(initialMonth: DateTime(2026, 12));
+    final date = DateTime(2026, 12, 10, 9);
+
+    MarkdayEvent linked(Uri url) => MarkdayEvent(
+          title: 'Online assessment',
+          date: date,
+          url: url,
+        );
+
+    await tester.pumpWidget(wrap(MarkdayCalendar(
+      controller: controller,
+      eventLoader: server.load,
+    )));
+
+    server.requests.single.answer.complete([
+      linked(Uri.parse('https://example.com/one')),
+      linked(Uri.parse('https://example.com/one')),
+      linked(Uri.parse('https://example.com/two')),
+    ]);
+    await tester.pump();
+
+    expect(controller.loadedEvents, hasLength(2));
+    expect(
+      controller.loadedEvents.map((event) => event.url!.toString()),
+      [
+        'https://example.com/one',
+        'https://example.com/two',
+      ],
+    );
+  });
+
   testWidgets('repeating events are the same only if their rules match',
       (tester) async {
     final server = FakeServer();

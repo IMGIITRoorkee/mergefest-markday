@@ -4,10 +4,133 @@ import 'date_utils.dart';
 import 'markday_event.dart';
 import 'markday_recurrence.dart';
 
+/// One instance of [event], identified by its [originalStart] even after a move.
+class MarkdayOccurrence {
+  const MarkdayOccurrence(this.event, this.originalStart, this.start);
+
+  /// The original event supplied by the app.
+  final MarkdayEvent event;
+  final DateTime originalStart;
+
+  /// The start after applying any reschedule.
+  final DateTime start;
+
+  /// The end at the new start, keeping the event's length on the clock.
+  DateTime? get end => occurrenceEnd(event, start);
+}
+
 /// When [event] happens from [firstDay] to [lastDay], earliest first.
 ///
 /// Both days are included in full; their times are ignored.
 Iterable<DateTime> occurrencesBetween(
+  MarkdayEvent event,
+  DateTime firstDay,
+  DateTime lastDay,
+) {
+  if (event.recurrence?.rescheduled.isNotEmpty != true) {
+    return _scheduledStarts(event, firstDay, lastDay);
+  }
+  return occurrenceDetailsBetween(event, firstDay, lastDay).map((o) => o.start);
+}
+
+/// Like [occurrencesBetween], with the series and original start of each session.
+Iterable<MarkdayOccurrence> occurrenceDetailsBetween(
+  MarkdayEvent event,
+  DateTime firstDay,
+  DateTime lastDay,
+) sync* {
+  final moves = event.recurrence?.rescheduled ?? const {};
+  final scheduled = _scheduledStarts(event, firstDay, lastDay);
+  if (moves.isEmpty) {
+    for (final start in scheduled) {
+      yield MarkdayOccurrence(event, start, start);
+    }
+    return;
+  }
+
+  // Look up incoming moves by destination. Checking the original day against
+  // the unmodified rule avoids expanding the gap between the two dates.
+  final first = dayNumber(firstDay);
+  final last = dayNumber(lastDay);
+  final incoming = <MarkdayOccurrence>[];
+  for (final entry in moves.entries) {
+    final day = dayNumber(entry.value);
+    if (day < first || day > last) continue;
+    final source = entry.key;
+    if (isScheduledStart(event, source)) {
+      incoming.add(MarkdayOccurrence(event, source, entry.value));
+    }
+  }
+  incoming.sort((a, b) {
+    final order = a.start.compareTo(b.start);
+    return order != 0 ? order : a.originalStart.compareTo(b.originalStart);
+  });
+
+  // Only the moved starts need sorting, even for a long running series.
+  var next = 0;
+  for (final start in scheduled) {
+    if (moves.containsKey(start)) continue;
+    while (next < incoming.length && !incoming[next].start.isAfter(start)) {
+      yield incoming[next++];
+    }
+    yield MarkdayOccurrence(event, start, start);
+  }
+  yield* incoming.skip(next);
+}
+
+/// Includes sessions that began earlier and still cover [firstDay].
+Iterable<MarkdayOccurrence> overlappingOccurrences(
+  MarkdayEvent event,
+  DateTime firstDay,
+  DateTime lastDay,
+) {
+  final first = dayNumber(firstDay);
+  var lookback = eventSpanDays(event.date, event.end) - 1;
+  // Moving a session later in the day can push its end past midnight.
+  if (event.end != null && event.recurrence?.rescheduled.isNotEmpty == true) {
+    lookback++;
+  }
+  final from = dayFromNumber(first - lookback);
+  return occurrenceDetailsBetween(event, from, lastDay)
+      .where((o) => lastCoveredDayNumber(o.start, o.end) >= first);
+}
+
+/// The end of a regular session on [day], in the original end's time zone.
+DateTime? scheduledEnd(MarkdayEvent event, DateTime day) {
+  final end = event.end;
+  if (end == null || !end.isAfter(event.date)) return null;
+  final days = dayNumber(end) - dayNumber(event.date);
+  return atTimeOf(end, dayFromNumber(dayNumber(day) + days));
+}
+
+DateTime? occurrenceEnd(MarkdayEvent event, DateTime start) {
+  final end = scheduledEnd(event, start);
+  if (end == null || event.recurrence?.rescheduled.isNotEmpty != true) {
+    return end;
+  }
+  final shift = timeOfDay(start) - timeOfDay(event.date);
+  if (shift == Duration.zero && start.isUtc == event.date.isUtc) return end;
+  // Measure the original length on the series clock, then apply it on the
+  // replacement's clock, even when the move switches between local and UTC.
+  final seriesEnd = event.date.isUtc ? end.toUtc() : end.toLocal();
+  final time = timeOfDay(seriesEnd) + shift;
+  return (start.isUtc ? DateTime.utc : DateTime.new)(
+    seriesEnd.year,
+    seriesEnd.month,
+    seriesEnd.day,
+    0,
+    0,
+    0,
+    0,
+    time.inMicroseconds,
+  );
+}
+
+/// Whether [start] exists before moves, after applying limits and skips.
+bool isScheduledStart(MarkdayEvent event, DateTime start) =>
+    _scheduledStarts(event, start, start).contains(start);
+
+Iterable<DateTime> _scheduledStarts(
   MarkdayEvent event,
   DateTime firstDay,
   DateTime lastDay,

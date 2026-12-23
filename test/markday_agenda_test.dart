@@ -222,4 +222,113 @@ void main() {
     expect(find.text('Algorithms class test (2026-12-10)'), findsOneWidget);
     expect(find.text('Algorithms class test (2026-12-17)'), findsOneWidget);
   });
+
+  group('an event that has already started', () {
+    final drive = MarkdayEvent(
+      title: 'Hiring drive',
+      date: DateTime(2026, 12, 21, 9),
+      end: DateTime(2026, 12, 23, 17),
+    );
+
+    testWidgets('is listed under the first day, with its dates',
+        (tester) async {
+      await tester.pumpWidget(wrap(MarkdayAgenda(
+        events: [drive],
+        startDate: DateTime(2026, 12, 22),
+      )));
+
+      expect(find.text('Tuesday, December 22, 2026'), findsOneWidget);
+      expect(find.text('Hiring drive'), findsOneWidget);
+      expect(find.text('Dec 21 – Dec 23'), findsOneWidget);
+    });
+
+    testWidgets('shows on its last day', (tester) async {
+      await tester.pumpWidget(wrap(MarkdayAgenda(
+        events: [drive],
+        startDate: DateTime(2026, 12, 23, 18),
+      )));
+
+      expect(find.text('Wednesday, December 23, 2026'), findsOneWidget);
+      expect(find.text('Hiring drive'), findsOneWidget);
+    });
+
+    testWidgets('is gone once it has ended', (tester) async {
+      final talk = MarkdayEvent(
+        title: 'Night talk',
+        date: DateTime(2026, 12, 21, 20),
+        end: DateTime(2026, 12, 22),
+      );
+      await tester.pumpWidget(wrap(MarkdayAgenda(
+        events: [drive, talk],
+        startDate: DateTime(2026, 12, 24),
+        emptyState: const Text('Nothing coming up'),
+      )));
+
+      expect(find.text('Hiring drive'), findsNothing);
+      expect(find.text('Night talk'), findsNothing);
+      expect(find.text('Nothing coming up'), findsOneWidget);
+    });
+
+    testWidgets(
+        'stays under its start day, with its time, when that is in range',
+        (tester) async {
+      await tester.pumpWidget(wrap(MarkdayAgenda(
+        events: [drive],
+        startDate: DateTime(2026, 12, 20),
+      )));
+
+      expect(find.text('Monday, December 21, 2026'), findsOneWidget);
+      expect(find.text('Hiring drive'), findsOneWidget);
+      expect(find.text('9:00 AM'), findsOneWidget);
+    });
+
+    testWidgets('respects endDate', (tester) async {
+      await tester.pumpWidget(wrap(MarkdayAgenda(
+        events: [drive],
+        startDate: DateTime(2026, 12, 22),
+        endDate: DateTime(2026, 12, 22),
+      )));
+
+      expect(find.text('Hiring drive'), findsOneWidget);
+    });
+
+    testWidgets('overlapping repeats give the first day one row',
+        (tester) async {
+      final camp = MarkdayEvent(
+        title: 'Daily camp',
+        date: DateTime(2026, 12, 21, 9),
+        end: DateTime(2026, 12, 22, 17),
+        recurrence: MarkdayRecurrence(frequency: MarkdayFrequency.daily),
+      );
+      await tester.pumpWidget(wrap(MarkdayAgenda(
+        events: [camp],
+        startDate: DateTime(2026, 12, 22),
+        endDate: DateTime(2026, 12, 22),
+      )));
+      expect(find.text('Daily camp'), findsOneWidget);
+      expect(find.text('9:00 AM'), findsOneWidget);
+    });
+
+    testWidgets('a repeating event that is on is listed under the first day',
+        (tester) async {
+      final camp = MarkdayEvent(
+        title: 'Weekend camp',
+        date: DateTime(2026, 12, 5, 9),
+        end: DateTime(2026, 12, 6, 17),
+        recurrence: MarkdayRecurrence(frequency: MarkdayFrequency.weekly),
+      );
+      await tester.pumpWidget(wrap(MarkdayAgenda(
+        events: [camp],
+        startDate: DateTime(2026, 12, 13),
+        endDate: DateTime(2026, 12, 19),
+      )));
+
+      // The one from the 12th is still on; the next starts on the 19th.
+      expect(find.text('Sunday, December 13, 2026'), findsOneWidget);
+      expect(find.text('Saturday, December 19, 2026'), findsOneWidget);
+      expect(find.text('Weekend camp'), findsNWidgets(2));
+      expect(find.text('Dec 12 – Dec 13'), findsOneWidget);
+      expect(find.text('9:00 AM'), findsOneWidget);
+    });
+  });
 }

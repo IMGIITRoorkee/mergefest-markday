@@ -239,20 +239,7 @@ TimelineGroupRow layoutGroupOccurrences({
   final rawBars = <TimelineBar>[];
 
   for (final item in raw) {
-    final end = item.event.end;
-    var span = 1;
-    if (end != null) {
-      final startNum = dayNumber(item.event.date);
-      final isMidnight = end.hour == 0 &&
-          end.minute == 0 &&
-          end.second == 0 &&
-          end.millisecond == 0 &&
-          end.microsecond == 0;
-      final endNum = dayNumber(end) - (isMidnight ? 1 : 0);
-      if (endNum > startNum) {
-        span = endNum - startNum + 1;
-      }
-    }
+    final span = eventSpanDays(item.day, occurrenceEnd(item.event, item.day));
 
     final startOffset = item.offset;
     final endOffset = startOffset + span - 1;

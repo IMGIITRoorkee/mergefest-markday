@@ -2,6 +2,7 @@ import '../color_contrast.dart';
 import '../date_utils.dart';
 import '../markday_event.dart';
 import '../material.dart';
+import '../recurrence.dart';
 
 /// The list of one day's events, by time of day.
 class MarkdayDayEvents extends StatelessWidget {
@@ -10,6 +11,7 @@ class MarkdayDayEvents extends StatelessWidget {
     required this.day,
     required this.events,
     this.eventBuilder,
+    this.onUrlTap,
     this.emptyState = const Text('Nothing on this day.'),
   });
 
@@ -21,15 +23,63 @@ class MarkdayDayEvents extends StatelessWidget {
   /// Replaces the default row for each event.
   final Widget Function(BuildContext context, MarkdayEvent event)? eventBuilder;
 
+  /// Called when the user taps an event with a URL.
+  ///
+  /// The app decides how to open the URL. This package does not depend on
+  /// a URL-launching plugin.
+  final void Function(Uri url)? onUrlTap;
+
   /// Shown when [events] is empty.
+  final Widget emptyState;
+
+  // A selection can contain the same series more than once. Match each row
+  // to a distinct start, preferring the newest when repeats overlap.
+  List<MarkdayOccurrence> _occurrences() {
+    final remaining = <MarkdayEvent, List<MarkdayOccurrence>>{};
+    return events.map((event) {
+      if (event.recurrence != null) {
+        final matches = remaining.putIfAbsent(
+            event, () => overlappingOccurrences(event, day, day).toList());
+        if (matches.isNotEmpty) return matches.removeLast();
+      }
+      return MarkdayOccurrence(event, event.date, event.date);
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) => DayOccurrenceList(
+        day: day,
+        occurrences: _occurrences(),
+        onUrlTap: onUrlTap,
+        emptyState: emptyState,
+        itemBuilder: eventBuilder == null
+            ? null
+            : (context, item) => eventBuilder!(context, item.event),
+      );
+}
+
+/// Shared by the day list and the agenda, which knows each actual start.
+class DayOccurrenceList extends StatelessWidget {
+  const DayOccurrenceList({
+    super.key,
+    required this.day,
+    required this.occurrences,
+    required this.itemBuilder,
+    this.onUrlTap,
+    this.emptyState = const SizedBox.shrink(),
+  });
+
+  final DateTime day;
+  final List<MarkdayOccurrence> occurrences;
+  final Widget Function(BuildContext, MarkdayOccurrence)? itemBuilder;
+  final void Function(Uri url)? onUrlTap;
   final Widget emptyState;
 
   @override
   Widget build(BuildContext context) {
     final localizations = MaterialLocalizations.of(context);
-    // Not by the full date, as a recurring event keeps the date it started on.
-    final sorted = [...events]
-      ..sort((a, b) => compareTimeOfDay(a.date, b.date));
+    final sorted = [...occurrences]
+      ..sort((a, b) => compareTimeOfDay(a.start, b.start));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -40,25 +90,52 @@ class MarkdayDayEvents extends StatelessWidget {
         ),
         if (sorted.isEmpty)
           Padding(padding: const EdgeInsets.only(top: 8), child: emptyState),
-        for (final event in sorted)
-          eventBuilder?.call(context, event) ?? _EventTile(event: event),
+        for (final item in sorted)
+          itemBuilder?.call(context, item) ??
+              _EventTile(item: item, day: day, onUrlTap: onUrlTap),
       ],
     );
   }
 }
 
 class _EventTile extends StatelessWidget {
-  const _EventTile({required this.event});
+  const _EventTile({required this.item, required this.day, this.onUrlTap});
 
-  final MarkdayEvent event;
+  final MarkdayOccurrence item;
+  final DateTime day;
+  final void Function(Uri url)? onUrlTap;
+
+  /// The event's dates, like "Dec 21 – Dec 23", if it started before [day]
+  /// and is still on; otherwise null.
+  String? _dates(MaterialLocalizations localizations) {
+    final start = item.start;
+    final shown = dayNumber(day);
+    if (dayNumber(start) >= shown) return null;
+    final lastDay = lastCoveredDayNumber(start, item.end);
+    if (lastDay < shown) return null;
+    final last = dayFromNumber(lastDay);
+    return '${localizations.formatShortMonthDay(start)} – '
+        '${localizations.formatShortMonthDay(last)}';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
+    final event = item.event;
+    final localizations = MaterialLocalizations.of(context);
+    final time = _dates(localizations) ??
+        localizations.formatTimeOfDay(TimeOfDay.fromDateTime(item.start));
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
+      onTap: event.url != null && onUrlTap != null
+          ? () => onUrlTap!(event.url!)
+          : null,
+      trailing: event.url != null && onUrlTap != null
+          ? const Tooltip(
+              message: 'Event link',
+              child: Icon(Icons.link),
+            )
+          : null,
       leading: CircleAvatar(
         radius: 6,
         backgroundColor: ensureVisibleColor(
