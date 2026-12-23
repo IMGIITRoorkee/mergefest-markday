@@ -9,6 +9,7 @@ import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
 import '../recurrence.dart';
+import 'day_cell.dart';
 import 'month_grid.dart';
 import 'month_header.dart';
 import 'month_year_picker.dart';
@@ -47,6 +48,7 @@ class MarkdayCalendar extends StatefulWidget {
     this.dimPastDays = false,
     this.format = MarkdayFormat.month,
     this.autofocus = false,
+    this.eventCountLabel = englishEventCount,
   }) : assert(
           firstDayOfWeek >= DateTime.monday &&
               firstDayOfWeek <= DateTime.sunday,
@@ -202,6 +204,13 @@ class MarkdayCalendar extends StatefulWidget {
 
   /// Whether the calendar grid should request focus when first mounted.
   final bool autofocus;
+
+  /// What a screen reader says for the number of events on a day. It is only
+  /// called with 1 or more.
+  ///
+  /// Flutter's localizations have no words for this, so it defaults to
+  /// English. Pass your app's localized plural to translate it.
+  final String Function(int count) eventCountLabel;
 
   @override
   State<MarkdayCalendar> createState() => _MarkdayCalendarState();
@@ -871,6 +880,9 @@ class _MarkdayCalendarState extends State<MarkdayCalendar>
         rangeStart: isRange ? controller.rangeStart : null,
         rangeEnd: isRange ? controller.rangeEnd : null,
         eventsOn: singleDayEventsOn,
+        eventCountOn: (day) =>
+            grid.events.allEventsByDay[dateOnly(day)]?.length ?? 0,
+        eventCountLabel: widget.eventCountLabel,
         isDayEnabled: _isEnabled,
         onDayTap: (day) => _handleDayTap(day, start),
         highlightWeekends: widget.highlightWeekends,

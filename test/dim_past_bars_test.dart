@@ -39,6 +39,9 @@ void main() {
         selectedDay: null,
         eventsOn: (day) =>
             gridEvents.singleDayEventsByDay[dateOnly(day)] ?? const [],
+        eventCountOn: (day) =>
+            gridEvents.allEventsByDay[dateOnly(day)]?.length ?? 0,
+        eventCountLabel: (count) => '$count events',
         isDayEnabled: (_) => true,
         onDayTap: (_) {},
         highlightWeekends: true,

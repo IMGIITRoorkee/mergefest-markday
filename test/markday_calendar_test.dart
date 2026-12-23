@@ -1098,7 +1098,7 @@ void main() {
       expect(find.bySemanticsLabel(RegExp(r'\b6 events\b')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('more events')), findsNothing);
 
-      // It is read together with the day number, as "10" then "4 events".
+      // It is read together with the date, then "4 events".
       final label = tester
           .getSemantics(find.bySemanticsLabel(RegExp(r'\b4 events\b')))
           .label;

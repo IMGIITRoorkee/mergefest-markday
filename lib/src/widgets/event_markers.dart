@@ -54,8 +54,6 @@ class EventMarkers extends StatelessWidget {
                     fit: OverflowBoxFit.deferToChild,
                     child: Text(
                       '+$extra',
-                      // The dots are not read, so say the total, not "more".
-                      semanticsLabel: '${events.length} events',
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontSize: 9,
                         height: 1,
