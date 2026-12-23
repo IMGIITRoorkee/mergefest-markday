@@ -403,6 +403,62 @@ void main() {
       expect(offsetFromTop(tester, DateTime(2027, 1, 9)), closeTo(0, 0.5));
     });
 
+    testWidgets('clearing them after a scroll has finished keeps the place',
+        (tester) async {
+      final jan5 = DateTime(2027, 1, 5);
+      await pumpAgenda(tester, buildEvents());
+      controller.selectDay(jan5);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      final before = offsetFromTop(tester, jan5);
+
+      await pumpAgenda(tester, const []);
+      await tester.pumpAndSettle();
+      await pumpAgenda(tester, buildEvents());
+      await tester.pumpAndSettle();
+      expect(offsetFromTop(tester, jan5), closeTo(before, 0.5));
+      expect(before, closeTo(0, 0.5));
+    });
+
+    for (final selected in [null, may13, eventDays.last]) {
+      testWidgets('keeps the place scrolled to by hand, $selected selected',
+          (tester) async {
+        await pumpAgenda(tester, buildEvents());
+        if (selected != null) controller.selectDay(selected);
+        await tester.pumpAndSettle();
+        await tester.drag(find.byType(MarkdayAgenda),
+            Offset(0, selected == eventDays.last ? 330 : -330));
+        await tester.pumpAndSettle();
+        final before = {
+          for (final day in eventDays)
+            if (find.byKey(ValueKey(day)).evaluate().isNotEmpty)
+              day: offsetFromTop(tester, day),
+        };
+        final monthsBefore = [...months];
+
+        // Twice, the second time without waiting for the return to finish.
+        await pumpAgenda(tester, const []);
+        await pumpAgenda(tester, buildEvents());
+        await pumpAgenda(tester, const []);
+        await pumpAgenda(tester, buildEvents());
+        await tester.pumpAndSettle();
+        for (final MapEntry(key: day, value: y) in before.entries) {
+          if (y > -100 && y < 500) {
+            expect(offsetFromTop(tester, day), closeTo(y, 0.5));
+          }
+        }
+        expect(months, monthsBefore);
+      });
+    }
+
+    testWidgets('an agenda left at the start shows earlier days that load',
+        (tester) async {
+      await pumpAgenda(tester, buildEvents().skip(3).toList());
+      await pumpAgenda(tester, const []);
+      await pumpAgenda(tester, buildEvents());
+      await tester.pumpAndSettle();
+      expect(offsetFromTop(tester, eventDays.first), closeTo(0, 0.5));
+    });
+
     testWidgets('a day selected while there are none is shown once they load',
         (tester) async {
       await pumpAgenda(tester, const []);

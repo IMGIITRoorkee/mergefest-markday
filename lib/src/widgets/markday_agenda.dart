@@ -123,9 +123,13 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   /// range, the last time it looked.
   DateTime? _followedDay;
 
-  /// Set when there were no days to scroll to, or they went away during the
-  /// scroll, so the agenda goes to the followed day once there are some.
-  bool _followWhenFilled = false;
+  /// The day a scroll in progress puts at the top, and how far its top is
+  /// from the top of the agenda.
+  (DateTime, double)? _scrollTarget;
+
+  /// The same for the place to go back to once there are days again. Set when
+  /// the days go away, or when a day is selected while there are none.
+  (DateTime, double)? _returnTo;
 
   static DateTime? _dayToFollow(MarkdayController? controller) =>
       controller?.selectedDay ?? controller?.rangeStart;
@@ -145,7 +149,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       _anchorDay = null;
       _scrollGeneration++;
       _scrollingToDay = false;
-      _followWhenFilled = false;
+      _returnTo = null;
       _attach(widget.controller);
     }
   }
@@ -179,7 +183,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       return;
     }
     _followedDay = followed;
-    _followWhenFilled = false;
+    _returnTo = null;
     if (followed != null) _scrollToFollowedDay();
   }
 
@@ -187,7 +191,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
     final selected = _dayToFollow(widget.controller);
     if (selected == null || !mounted) return;
     if (_days.isEmpty) {
-      _followWhenFilled = true;
+      _returnTo = (dateOnly(selected), 0);
       return;
     }
 
@@ -196,6 +200,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
     final target = _days[math.min(index, _days.length - 1)];
     final generation = ++_scrollGeneration;
     _scrollingToDay = true;
+    _scrollTarget = (dateOnly(selected), 0);
 
     final row = _rowBox(target);
     if (row != null && _scrollController.hasClients) {
@@ -250,6 +255,41 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       _anchorAtTopRow();
       SchedulerBinding.instance
           .addPostFrameCallback((_) => _finishScroll(generation));
+    });
+  }
+
+  /// Called in the build that finds no days, while the rows of the last one
+  /// are still there to look at.
+  void _rememberPlace(List<DateTime> daysBefore) {
+    if (_scrollingToDay) {
+      _returnTo = _scrollTarget;
+    } else {
+      final top = _topRow();
+      _returnTo = top == null || top.$1 == daysBefore.first ? null : top;
+    }
+    _anchorDay = null;
+    // The steps a scroll left for later frames need the days that went away.
+    _scrollGeneration++;
+    _scrollingToDay = false;
+  }
+
+  /// Called in the build that has days again, before it uses the anchor.
+  void _returnToPlace((DateTime, double) place) {
+    final (day, y) = place;
+    final target = _days[math.min(_lowerBound(_days, day), _days.length - 1)];
+    final generation = ++_scrollGeneration;
+    _returnTo = null;
+    _scrollTarget = place;
+    _scrollingToDay = true;
+    _anchorDay = target == _days.first ? null : target;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _scrollGeneration) return;
+      if (target == day && _anchorDay != null && _scrollController.hasClients) {
+        _scrollController.jumpTo(-y);
+      }
+      SchedulerBinding.instance
+          .addPostFrameCallback((_) => _fillEnd(generation));
+      SchedulerBinding.instance.scheduleFrame();
     });
   }
 
@@ -314,6 +354,8 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       final box = _rowBox(day);
       if (box == null) continue;
       final y = _topOf(box, viewport);
+      // Rows that are built but scrolled out are all reported just above.
+      if (y + box.size.height <= 0.5) continue;
       if (y <= 0.5 && (covering == null || y > covering.$2)) {
         covering = (day, y);
       }
@@ -342,14 +384,12 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
     final start = dateOnly(widget.startDate ?? currentTime());
     final end = widget.endDate != null ? dateOnly(widget.endDate!) : null;
     final grouped = _groupUpcomingEvents(widget.events, start, end);
+    final daysBefore = _days;
     _days = grouped.keys.toList()..sort();
 
     if (grouped.isEmpty) {
-      if (_scrollingToDay) {
-        // The steps left for later frames need the days that just went away.
-        _scrollGeneration++;
-        _scrollingToDay = false;
-        _followWhenFilled = true;
+      if (widget.controller != null && daysBefore.isNotEmpty) {
+        _rememberPlace(daysBefore);
       }
       return Center(child: widget.emptyState);
     }
@@ -363,11 +403,8 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       );
     }
 
-    if (_followWhenFilled) {
-      _followWhenFilled = false;
-      SchedulerBinding.instance
-          .addPostFrameCallback((_) => _scrollToFollowedDay());
-    }
+    final returnTo = _returnTo;
+    if (returnTo != null) _returnToPlace(returnTo);
 
     _padding =
         (widget.padding ?? EdgeInsets.zero).resolve(Directionality.of(context));
