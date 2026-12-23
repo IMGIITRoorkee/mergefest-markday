@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../date_utils.dart';
 import '../day_change.dart';
+import '../event_clock.dart';
 import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
@@ -475,7 +476,8 @@ Map<DateTime, List<MarkdayOccurrence>> _groupUpcomingEvents(
   final grouped = <DateTime, List<MarkdayOccurrence>>{};
 
   for (final event in events) {
-    final last = event.recurrence == null ? end ?? event.date : recurringEnd;
+    final last =
+        event.recurrence == null ? end ?? event.shownDate : recurringEnd;
     // Keep the latest ongoing repeat unless a session starts on the first
     // day. Separate sessions moved onto that day each get their own row.
     MarkdayOccurrence? ongoing;

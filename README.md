@@ -46,6 +46,8 @@ MarkdayEvent(
 
 Multi-day events render as horizontal bars across the days they cover (wrapping onto the next week row when needed), while single-day events keep their dots. An `end` at exact midnight (`00:00:00.000`) ends at the close of the previous day and does not mark the midnight date. If `end` is before `date`, it is clamped to `date` and treated as a single-day event. `onDaySelected` includes the event on every day it covers.
 
+Times in UTC, such as `DateTime.parse('2026-12-15T20:00:00Z')`, are placed on the day they happen in the device's time zone: in India that event is on 16 December, at 1:30 am. Times that aren't in UTC, like `DateTime(2026, 12, 15, 20)`, are already local and stay where they are. This goes for `end` too.
+
 To start with a day selected, pass `initialSelectedDay`. The calendar opens on that day's month unless you also set `initialMonth`, and `onDaySelected` is not called for it:
 
 ```dart

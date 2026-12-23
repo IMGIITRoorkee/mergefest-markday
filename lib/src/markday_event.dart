@@ -18,13 +18,25 @@ class MarkdayEvent {
 
   /// Only the day is used to place the marker; the time is kept for display.
   ///
-  /// For a recurring event this is the start of the series.
+  /// The event goes on the day it happens for the person looking at the
+  /// calendar, in the device's time zone. A time in UTC, such as the
+  /// `2026-12-15T20:00:00Z` that many servers send (`DateTime.parse` gives a
+  /// UTC [DateTime] for a string that ends in `Z`), is converted first: in
+  /// India that is 1:30 am on 16 December, so the event is on the 16th and
+  /// shows 1:30 am. A time that isn't in UTC, like `DateTime(2026, 12, 15, 20)`
+  /// is already on that clock and stays where it is.
+  ///
+  /// For a recurring event this is the start of the series. A series that
+  /// starts in UTC is worked out in UTC, where its rule is written, and each
+  /// occurrence is then converted, so a weekly event keeps its UTC weekday and
+  /// follows daylight saving.
   final DateTime date;
 
   /// When the event ends, or null for a single-day event.
   ///
   /// An end at midnight (`00:00`) finishes at the close of the previous day;
-  /// an end before [date] is treated as ending at [date].
+  /// an end before [date] is treated as ending at [date]. Both are judged on
+  /// the clock described at [date], so a UTC end is converted too.
   final DateTime? end;
 
   /// Falls back to the theme's primary colour.

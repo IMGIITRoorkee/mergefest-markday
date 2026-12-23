@@ -29,6 +29,7 @@
 - `MarkdayWeekView` shows a week with hours, with overlapping events side by side, and events of 24 hours or more in a strip above the hours. It takes the same `firstDayOfWeek` as `MarkdayCalendar`.
 - `initialSelectedDay` starts the calendar with a day selected, without calling `onDaySelected`.
 - `eventsToIcs`, `googleCalendarLink` and `outlookCalendarLink` use an event's `end`. The links' `duration` is now optional, and wins over `end` when given.
+- An event whose `date` or `end` is in UTC, as many servers send, is placed on the day it happens in the device's time zone, and shows its local time. Times that aren't in UTC stay where they are.
 - `MarkdayFormat.week` shows one week and lets the arrows and swipes move by a week.
 - `eventsToIcs` preserves recurring events, their duration and skipped dates. Each moved session is exported as an override with the series UID and original start.
 - `ensureVisibleColor` and `colorContrastRatio` keep event colours visible on any background.

@@ -29,19 +29,40 @@ MarkdayEvent _event(DateTime start, MarkdayRecurrence rule) =>
 List<String> _lines(MarkdayEvent event) =>
     eventsToIcs([event]).replaceAll('\r\n ', '').split('\r\n');
 
+DateTime _parseIcsDateTime(String value) {
+  final utc = value.endsWith('Z');
+  final raw = utc ? value.substring(0, value.length - 1) : value;
+
+  final year = int.parse(raw.substring(0, 4));
+  final month = int.parse(raw.substring(4, 6));
+  final day = int.parse(raw.substring(6, 8));
+  final hour = int.parse(raw.substring(9, 11));
+  final minute = int.parse(raw.substring(11, 13));
+  final second = int.parse(raw.substring(13, 15));
+
+  return utc
+      ? DateTime.utc(year, month, day, hour, minute, second)
+      : DateTime(year, month, day, hour, minute, second);
+}
+
 void _checkRoundTrip(MarkdayEvent event, DateTime end) {
   final lines = _lines(event);
   String field(String name) => lines
       .singleWhere((line) => line.startsWith('$name:'))
       .substring(name.length + 1);
-  final start = DateTime.parse(field('DTSTART'));
+  final start = _parseIcsDateTime(field('DTSTART'));
   final rule = MarkdayRecurrence.fromRRule(field('RRULE'), start: start);
   final dates =
       occurrencesBetween(_event(start, rule), event.date, end).toSet();
   for (final line in lines) {
-    if (line.startsWith('RDATE:')) dates.add(DateTime.parse(field('RDATE')));
+    if (line.startsWith('RDATE:')) dates.add(_parseIcsDateTime(field('RDATE')));
     if (line.startsWith('EXDATE:')) {
-      dates.removeAll(field('EXDATE').split(',').map(DateTime.parse));
+      final exclusions =
+          field('EXDATE').split(',').map(DateTime.parse).toList();
+
+      dates.removeWhere(
+        (date) => exclusions.any(date.isAtSameMomentAs),
+      );
     }
   }
   expect(dates.toList()..sort(),
