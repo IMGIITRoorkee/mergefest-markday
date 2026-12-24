@@ -654,9 +654,10 @@ END:VCALENDAR
 
     expect(
       occurrences.map(
-        (date) => '${date.hour}:${date.minute}:${date.second}',
+        (date) =>
+            '${date.toUtc().hour}:${date.toUtc().minute}:${date.toUtc().second}',
       ),
-      ['20:30:0', '19:30:0', '19:30:0', '19:30:0'],
+      ['15:0:0', '14:0:0', '14:0:0', '14:0:0'],
     );
   });
 
