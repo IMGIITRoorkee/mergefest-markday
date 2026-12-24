@@ -135,36 +135,88 @@ Iterable<DateTime> _scheduledStarts(
   DateTime firstDay,
   DateTime lastDay,
 ) sync* {
-  final start = event.date;
+  final rule = event.recurrence;
+
+  // Use the original calendar DTSTART when available.
+  final start = rule?.calendarStart ?? event.date;
   final startDay = dayNumber(start);
+
   final first = dayNumber(firstDay);
   final last = dayNumber(lastDay);
 
-  final rule = event.recurrence;
+  DateTime toLocal(DateTime date) => rule?.toLocalDateTime?.call(date) ?? date;
+
   if (rule == null) {
-    if (startDay >= first && startDay <= last) yield start;
+    if (startDay >= first - 1 && startDay <= last + 1) {
+      final localStart = toLocal(start);
+      final localDay = dayNumber(localStart);
+
+      if (localDay >= first && localDay <= last) {
+        yield localStart;
+      }
+    }
     return;
   }
 
   final until = rule.until;
+
   assert(
     until == null || dayNumber(until) >= startDay,
     'The recurrence of "${event.title}" ends before the event starts.',
   );
-  final end = until == null ? last : min(last, dayNumber(until));
-  final count = rule.count;
-  final skipped = {for (final date in rule.skipDates) dayNumber(date)};
 
-  // Only a count needs the occurrences before the first day.
-  final from = count == null ? max(first, startDay) : startDay;
+  // Generate a slightly wider range because timezone conversion
+  // can shift an occurrence to an adjacent calendar day.
+  final end = until == null ? last + 1 : min(last + 1, dayNumber(until));
+
+  final count = rule.count;
+
+  // EXDATE dates are compared in the original calendar context.
+  final skipped = {
+    for (final date in rule.skipDates) dayNumber(date),
+  };
+
+  final occurrences = <DateTime>{};
+
+  // COUNT applies to RRULE occurrences, not additional RDATE dates.
+  final from = count == null ? max(first - 1, startDay) : startDay;
+
   var seen = 0;
+
   for (final day in _seriesDays(rule, start, from, end)) {
-    if (seen == count) return;
+    if (seen == count) break;
+
     seen++;
-    if (day >= first && !skipped.contains(day)) {
-      yield atTimeOf(start, dayFromNumber(day));
+
+    if (day < first - 1 || skipped.contains(day)) continue;
+
+    final calendarOccurrence = atTimeOf(start, dayFromNumber(day));
+    final localOccurrence = toLocal(calendarOccurrence);
+    final localDay = dayNumber(localOccurrence);
+
+    if (localDay >= first && localDay <= last) {
+      occurrences.add(localOccurrence);
     }
   }
+
+  // Add RDATE occurrences without consuming the RRULE COUNT.
+  for (final entry in rule.additionalDates.entries) {
+    final calendarDate = entry.key;
+    final localDate = entry.value;
+
+    if (skipped.contains(dayNumber(calendarDate))) continue;
+
+    final localDay = dayNumber(localDate);
+
+    if (localDay >= first && localDay <= last) {
+      occurrences.add(localDate);
+    }
+  }
+
+  // Merge both sources chronologically and remove duplicates.
+  final sorted = occurrences.toList()..sort();
+
+  yield* sorted;
 }
 
 /// The first day matching the pattern, before exclusions. Unlike markday,

@@ -136,8 +136,9 @@ IcsParseResult parseIcs(
     );
   }
   if (rawEvents.isEmpty) {
-    throw const IcsParseException(
-      'The iCalendar contains no VEVENT components.',
+    return const IcsParseResult(
+      [],
+      [],
     );
   }
 
@@ -195,64 +196,6 @@ IcsParseResult parseIcs(
     }
   }
 
-  for (final raw in rawEvents) {
-    final recurrenceId = raw.property('RECURRENCE-ID');
-    if (recurrenceId == null) continue;
-    final status = raw.property('STATUS')?.value.toUpperCase();
-    if (status == 'CANCELLED') continue;
-    try {
-      final movedProperty = raw.property('DTSTART');
-      if (movedProperty == null) continue;
-      final moved = _parseDate(
-        movedProperty,
-        declaredTimezones,
-        timezoneResolver,
-      ).value;
-      final base = raw.property('UID')?.value.trim();
-      final original = base == null ? null : bases[base];
-      final baseEnd = original == null
-          ? null
-          : _parseEnd(
-              original,
-              _parseDate(
-                original.property('DTSTART')!,
-                declaredTimezones,
-                timezoneResolver,
-              ).value,
-              declaredTimezones,
-              timezoneResolver);
-      final movedEnd = _parseEnd(
-            raw,
-            moved,
-            declaredTimezones,
-            timezoneResolver,
-          ) ??
-          (baseEnd == null
-              ? null
-              : moved.add(baseEnd.difference(
-                  _parseDate(
-                    original!.property('DTSTART')!,
-                    declaredTimezones,
-                    timezoneResolver,
-                  ).value,
-                )));
-      events.add(MarkdayEvent(
-        title: raw.property('SUMMARY')?.text ??
-            original?.property('SUMMARY')?.text ??
-            'Untitled event',
-        date: moved,
-        end: movedEnd,
-        description: raw.property('DESCRIPTION')?.text ??
-            original?.property('DESCRIPTION')?.text,
-      ));
-    } on IcsParseException catch (error) {
-      diagnostics.add(IcsParseDiagnostic(
-        error.message,
-        uid: raw.property('UID')?.value.trim(),
-      ));
-    }
-  }
-
   return IcsParseResult(
       List.unmodifiable(events), List.unmodifiable(diagnostics));
 }
@@ -264,6 +207,7 @@ MarkdayEvent? _parseBaseEvent(
   required IcsTimezoneResolver? timezoneResolver,
   required List<IcsParseDiagnostic> diagnostics,
 }) {
+  final uid = raw.property('UID')?.value;
   final startProperty = raw.property('DTSTART');
   if (startProperty == null) {
     throw const IcsParseException(
@@ -271,7 +215,6 @@ MarkdayEvent? _parseBaseEvent(
     );
   }
 
-  final uid = raw.property('UID')?.value.trim();
   final start = _parseDate(
     startProperty,
     declaredTimezones,
@@ -279,9 +222,16 @@ MarkdayEvent? _parseBaseEvent(
   );
   final ruleProperty = raw.property('RRULE');
   MarkdayRecurrence? recurrence;
+
   if (ruleProperty != null) {
     try {
-      recurrence = parseRRule(ruleProperty.value, start.value);
+      recurrence = parseRRule(
+        ruleProperty.value,
+        start.calendarValue ?? start.value,
+      ).copyWith(
+        calendarStart: start.calendarValue ?? start.value,
+        toLocalDateTime: start.toLocalDateTime,
+      );
     } on UnsupportedError {
       final isYearly = RegExp(
         r'(?:^|;)FREQ=YEARLY(?:;|$)',
@@ -311,9 +261,40 @@ MarkdayEvent? _parseBaseEvent(
   );
 
   final skipDates = <DateTime>{};
+  final rescheduled = <DateTime, DateTime>{};
+  final additionalDates = <DateTime, DateTime>{};
+
+  for (final rdate in raw.propertiesNamed('RDATE')) {
+    for (final value in rdate.value.split(',')) {
+      if (value.trim().isEmpty) continue;
+
+      try {
+        final additional = _parseDateValue(
+          value.trim(),
+          rdate.params,
+          declaredTimezones,
+          timezoneResolver,
+        );
+
+        final calendarDate = additional.calendarValue ?? additional.value;
+
+        final localDate =
+            additional.toLocalDateTime?.call(calendarDate) ?? additional.value;
+
+        additionalDates[calendarDate] = localDate;
+      } on IcsParseException {
+        diagnostics.add(IcsParseDiagnostic(
+          'Invalid RDATE value "$value" was ignored.',
+          uid: uid,
+        ));
+      }
+    }
+  }
+
   for (final exdate in raw.propertiesNamed('EXDATE')) {
     for (final value in exdate.value.split(',')) {
       if (value.trim().isEmpty) continue;
+
       try {
         final excluded = _parseDateValue(
           value.trim(),
@@ -321,12 +302,15 @@ MarkdayEvent? _parseBaseEvent(
           declaredTimezones,
           timezoneResolver,
         );
-        skipDates.add(DateTime(
-          excluded.value.year,
-          excluded.value.month,
-          excluded.value.day,
+
+        final calendarDate = excluded.calendarValue ?? excluded.value;
+
+        skipDates.add(DateTime.utc(
+          calendarDate.year,
+          calendarDate.month,
+          calendarDate.day,
         ));
-      } on IcsParseException catch (_) {
+      } on IcsParseException {
         diagnostics.add(IcsParseDiagnostic(
           'Invalid EXDATE value "$value" was ignored.',
           uid: uid,
@@ -339,19 +323,50 @@ MarkdayEvent? _parseBaseEvent(
     for (final exception in exceptions) {
       final recurrenceId = exception.property('RECURRENCE-ID');
       if (recurrenceId == null) continue;
+
       try {
         final original = _parseDate(
           recurrenceId,
           declaredTimezones,
           timezoneResolver,
         );
-        skipDates.add(
-          DateTime(
-              original.value.year, original.value.month, original.value.day),
+
+        final originalCalendarDate = original.calendarValue ?? original.value;
+
+        final status = exception.property('STATUS')?.value.toUpperCase();
+
+        if (status == 'CANCELLED') {
+          skipDates.add(DateTime.utc(
+            originalCalendarDate.year,
+            originalCalendarDate.month,
+            originalCalendarDate.day,
+          ));
+          continue;
+        }
+
+        final movedProperty = exception.property('DTSTART');
+        if (movedProperty == null) continue;
+
+        final moved = _parseDate(
+          movedProperty,
+          declaredTimezones,
+          timezoneResolver,
         );
-      } on IcsParseException catch (_) {
+
+        final originalLocal = original.toLocalDateTime?.call(
+              originalCalendarDate,
+            ) ??
+            original.value;
+
+        final movedLocal = moved.toLocalDateTime?.call(
+              moved.calendarValue ?? moved.value,
+            ) ??
+            moved.value;
+
+        rescheduled[originalLocal] = movedLocal;
+      } on IcsParseException {
         diagnostics.add(IcsParseDiagnostic(
-          'Invalid RECURRENCE-ID was ignored.',
+          'Invalid RECURRENCE-ID override was ignored.',
           uid: uid,
         ));
       }
@@ -359,7 +374,11 @@ MarkdayEvent? _parseBaseEvent(
   }
 
   if (recurrence != null) {
-    recurrence = recurrence.copyWith(skipDates: skipDates);
+    recurrence = recurrence.copyWith(
+      skipDates: skipDates,
+      rescheduled: rescheduled,
+      additionalDates: additionalDates,
+    );
   }
 
   final event = MarkdayEvent(
@@ -367,6 +386,7 @@ MarkdayEvent? _parseBaseEvent(
     date: start.value,
     end: end,
     description: raw.property('DESCRIPTION')?.text,
+    url: Uri.tryParse(raw.property('URL')?.value.trim() ?? ''),
     recurrence: recurrence,
   );
 
@@ -416,9 +436,7 @@ Map<String, _IcsTimezone> _declaredTimezones(List<String> lines) {
     }
 
     if (structure == 'BEGIN:STANDARD' || structure == 'BEGIN:DAYLIGHT') {
-      currentObservance = _IcsTimezoneObservanceBuilder(
-        isDaylight: structure == 'BEGIN:DAYLIGHT',
-      );
+      currentObservance = _IcsTimezoneObservanceBuilder();
       continue;
     }
 
@@ -753,10 +771,6 @@ class _IcsEvent {
 
   Iterable<_IcsProperty> propertiesNamed(String name) =>
       properties.where((item) => item.name == name);
-
-  Iterable<_IcsProperty> propertiesOf(String name) => propertiesNamed(name);
-
-  Iterable<_IcsProperty> get exdates => propertiesNamed('EXDATE');
 }
 
 class _IcsProperty {
@@ -790,10 +804,21 @@ class _IcsProperty {
 }
 
 class _IcsDate {
-  const _IcsDate(this.value, this.isDate);
+  const _IcsDate(
+    this.value,
+    this.isDate, {
+    this.calendarValue,
+    this.toLocalDateTime,
+  });
 
   final DateTime value;
   final bool isDate;
+
+  /// Original date and time before conversion to device-local time.
+  final DateTime? calendarValue;
+
+  /// Converts a date and time in the original calendar context to local time.
+  final DateTime Function(DateTime)? toLocalDateTime;
 }
 
 class _IcsTimezone {
@@ -803,9 +828,6 @@ class _IcsTimezone {
 }
 
 class _IcsTimezoneObservanceBuilder {
-  _IcsTimezoneObservanceBuilder({required this.isDaylight});
-
-  final bool isDaylight;
   DateTime? start;
   Duration? offsetFrom;
   Duration? offsetTo;
@@ -822,7 +844,6 @@ class _IcsTimezoneObservanceBuilder {
     }
 
     return _IcsTimezoneObservance(
-      isDaylight: isDaylight,
       start: startValue,
       offsetFrom: fromValue,
       offsetTo: toValue,
@@ -834,7 +855,6 @@ class _IcsTimezoneObservanceBuilder {
 
 class _IcsTimezoneObservance {
   const _IcsTimezoneObservance({
-    required this.isDaylight,
     required this.start,
     required this.offsetFrom,
     required this.offsetTo,
@@ -842,7 +862,6 @@ class _IcsTimezoneObservance {
     this.dates = const [],
   });
 
-  final bool isDaylight;
   final DateTime start;
   final Duration offsetFrom;
   final Duration offsetTo;
@@ -871,91 +890,135 @@ _IcsDate _parseDateValue(
 ) {
   final isDate =
       params['VALUE'] == 'DATE' || (value.length == 8 && !value.contains('T'));
+
   if (isDate) {
     if (!RegExp(r'^\d{8}$').hasMatch(value)) {
       throw IcsParseException('Invalid date "$value".');
     }
+
     final year = int.parse(value.substring(0, 4));
     final month = int.parse(value.substring(4, 6));
     final day = int.parse(value.substring(6, 8));
     final date = DateTime(year, month, day);
+
     if (date.year != year || date.month != month || date.day != day) {
       throw IcsParseException('Invalid date "$value".');
     }
-    return _IcsDate(date, true);
+
+    return _IcsDate(date, true, calendarValue: date);
   }
 
   final match = RegExp(
     r'^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$',
   ).firstMatch(value);
+
   if (match == null) {
     throw IcsParseException('Invalid date-time "$value".');
   }
+
   final year = int.parse(match.group(1)!);
   final month = int.parse(match.group(2)!);
   final day = int.parse(match.group(3)!);
   final hour = int.parse(match.group(4)!);
   final minute = int.parse(match.group(5)!);
   final second = int.parse(match.group(6)!);
+
   if (hour > 23 || minute > 59 || second > 59) {
     throw IcsParseException('Invalid date-time "$value".');
   }
+
   final check = DateTime(year, month, day);
   if (check.year != year || check.month != month || check.day != day) {
     throw IcsParseException('Invalid date-time "$value".');
   }
 
+  final wallTime = DateTime(year, month, day, hour, minute, second);
+
   if (match.group(7) == 'Z') {
     final utc = DateTime.utc(year, month, day, hour, minute, second);
-    return _IcsDate(utc.toLocal(), false);
+
+    return _IcsDate(
+      utc.toLocal(),
+      false,
+      calendarValue: utc,
+      toLocalDateTime: (date) => DateTime.utc(
+        date.year,
+        date.month,
+        date.day,
+        date.hour,
+        date.minute,
+        date.second,
+      ).toLocal(),
+    );
   }
 
   final tzid = params['TZID'];
+
   if (tzid != null) {
     final normalized = tzid.trim();
-
-    // First, try the timezone definition embedded in the calendar.
     final embeddedTimezone = declaredTimezones[normalized];
 
     if (embeddedTimezone != null) {
-      final offset = _offsetForEmbeddedTimezone(
-        embeddedTimezone,
-        DateTime(year, month, day, hour, minute, second),
-      );
+      DateTime? resolveEmbedded(DateTime date) {
+        final offset = _offsetForEmbeddedTimezone(embeddedTimezone, date);
+        if (offset == null) return null;
 
-      if (offset != null) {
-        final utc = DateTime.utc(
-          year,
-          month,
-          day,
-          hour,
-          minute,
-          second,
+        return DateTime.utc(
+          date.year,
+          date.month,
+          date.day,
+          date.hour,
+          date.minute,
+          date.second,
         ).subtract(offset);
+      }
 
-        return _IcsDate(utc.toLocal(), false);
+      final utc = resolveEmbedded(wallTime);
+
+      if (utc != null) {
+        return _IcsDate(
+          utc.toLocal(),
+          false,
+          calendarValue: wallTime,
+          toLocalDateTime: (date) {
+            final resolved = resolveEmbedded(date);
+            if (resolved == null) {
+              throw IcsParseException(
+                'Unable to resolve time zone "$normalized" for "$date".',
+              );
+            }
+            return resolved.toLocal();
+          },
+        );
       }
     }
 
-    // Fall back to the optional application-provided timezone resolver.
     if (timezoneResolver != null) {
-      final wallTime = DateTime(
-        year,
-        month,
-        day,
-        hour,
-        minute,
-        second,
-      );
-
-      try {
-        final utc = timezoneResolver(normalized, wallTime);
-
-        if (utc != null) {
-          return _IcsDate(utc.toUtc().toLocal(), false);
+      DateTime? resolveWithApplication(DateTime date) {
+        try {
+          return timezoneResolver(normalized, date)?.toUtc();
+        } catch (_) {
+          return null;
         }
-      } catch (_) {
-        // Treat resolver failures as an unresolved timezone.
+      }
+
+      final utc = resolveWithApplication(wallTime);
+
+      if (utc != null) {
+        return _IcsDate(
+          utc.toLocal(),
+          false,
+          calendarValue: wallTime,
+          toLocalDateTime: (date) {
+            final resolved = resolveWithApplication(date);
+            if (resolved == null) {
+              throw IcsParseException(
+                'Unable to resolve time zone "$normalized" for "$date".',
+              );
+            }
+            return resolved.toLocal();
+          },
+        );
       }
     }
 
@@ -967,8 +1030,10 @@ _IcsDate _parseDateValue(
   // Floating date-times have no timezone information.
   // Preserve their original wall-clock time.
   return _IcsDate(
-    DateTime(year, month, day, hour, minute, second),
+    wallTime,
     false,
+    calendarValue: wallTime,
+    toLocalDateTime: (date) => date,
   );
 }
 

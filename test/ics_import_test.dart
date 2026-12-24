@@ -7,51 +7,74 @@ String fixture(String name) => File('test/fixtures/$name').readAsStringSync();
 
 void main() {
   test(
-      'Google fixture parses all-day, timed, recurrence, EXDATE and moved event',
-      () {
-    final result = parseIcs(fixture('google-sanitized.ics'));
+    'Google fixture parses all-day, timed, recurrence, EXDATE and moved event',
+    () {
+      final result = parseIcs(fixture('google-sanitized.ics'));
 
-    expect(result.diagnostics, isEmpty);
-    expect(result.events, hasLength(4));
-    expect(
-      result.events.map((event) => event.title),
-      containsAll([
-        'Test holiday',
-        'Weekly test',
-        'Moving interview',
-        'Moved interview',
-      ]),
-    );
+      expect(result.diagnostics, isEmpty);
+      expect(result.events, hasLength(3));
 
-    final holiday =
-        result.events.singleWhere((event) => event.title == 'Test holiday');
-    expect(holiday.date, DateTime(2026, 12, 25));
-    expect(holiday.end, DateTime(2026, 12, 27));
-    expect(
-        holiday.description, 'Line one, with comma; and semicolon\nLine two');
+      expect(
+        result.events.map((event) => event.title),
+        containsAll([
+          'Test holiday',
+          'Weekly test',
+          'Moving interview',
+        ]),
+      );
 
-    final weekly =
-        result.events.singleWhere((event) => event.title == 'Weekly test');
-    expect(weekly.recurrence, isNotNull);
-    expect(weekly.recurrence!.frequency, MarkdayFrequency.weekly);
-    expect(weekly.recurrence!.count, 5);
-    expect(weekly.recurrence!.weekdays, {DateTime.tuesday});
-    expect(
-      weekly.recurrence!.skipDates,
-      contains(DateTime(2026, 12, 29)),
-    );
+      final holiday =
+          result.events.singleWhere((event) => event.title == 'Test holiday');
 
-    final moved =
-        result.events.singleWhere((event) => event.title == 'Moved interview');
-    expect(
-      moved.date,
-      DateTime.utc(2027, 1, 14, 9, 30).toLocal(),
-    );
-    expect(
-      moved.end,
-      DateTime.utc(2027, 1, 14, 10, 30).toLocal(),
-    );
-  });
+      expect(holiday.date, DateTime(2026, 12, 25));
+      expect(holiday.end, DateTime(2026, 12, 27));
+      expect(
+        holiday.description,
+        'Line one, with comma; and semicolon\nLine two',
+      );
+
+      final weekly =
+          result.events.singleWhere((event) => event.title == 'Weekly test');
+
+      expect(weekly.recurrence, isNotNull);
+      expect(weekly.recurrence!.frequency, MarkdayFrequency.weekly);
+      expect(weekly.recurrence!.count, 5);
+      expect(weekly.recurrence!.weekdays, {DateTime.tuesday});
+      expect(
+        weekly.recurrence!.skipDates,
+        contains(DateTime.utc(2026, 12, 29)),
+      );
+
+      final moving = result.events
+          .singleWhere((event) => event.title == 'Moving interview');
+
+      expect(moving.recurrence, isNotNull);
+      final originalDate = DateTime.utc(2027, 1, 12, 4, 30).toLocal();
+      final movedDate = DateTime.utc(2027, 1, 14, 9, 30).toLocal();
+
+      expect(
+        moving.recurrence!.rescheduled,
+        containsPair(originalDate, movedDate),
+      );
+
+      final occurrences = occurrenceDetailsBetween(
+        moving,
+        DateTime(2027, 1, 5),
+        DateTime(2027, 1, 20),
+      ).toList();
+
+      expect(
+        occurrences.any((occurrence) => occurrence.start == originalDate),
+        isFalse,
+      );
+
+      final movedOccurrence = occurrences.singleWhere(
+        (occurrence) => occurrence.originalStart == originalDate,
+      );
+
+      expect(movedOccurrence.start, movedDate);
+    },
+  );
 
   test('cancelled recurring occurrence is added to skipDates', () {
     const ics = '''
@@ -85,8 +108,186 @@ END:VCALENDAR
     expect(weekly.recurrence, isNotNull);
     expect(
       weekly.recurrence!.skipDates,
-      contains(DateTime(2026, 12, 28)),
+      contains(DateTime.utc(2026, 12, 28)),
     );
+  });
+
+  test('UTC weekly recurrence preserves calendar weekdays and EXDATE', () {
+    const ics = '''
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Markday Test//EN
+BEGIN:VEVENT
+UID:timezone-weekly@example.invalid
+DTSTART:20270104T200000Z
+RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4
+EXDATE:20270111T200000Z
+SUMMARY:Weekly meeting
+END:VEVENT
+END:VCALENDAR
+''';
+
+    final result = parseIcs(ics);
+
+    expect(result.diagnostics, isEmpty);
+    expect(result.events, hasLength(1));
+
+    final event = result.events.single;
+
+    expect(event.recurrence, isNotNull);
+    expect(event.recurrence!.weekdays, {DateTime.monday});
+    expect(
+      event.recurrence!.skipDates,
+      contains(DateTime.utc(2027, 1, 11)),
+    );
+
+    final recurrence = event.recurrence!;
+
+    expect(recurrence.calendarStart, DateTime.utc(2027, 1, 4, 20));
+    expect(recurrence.toLocalDateTime, isNotNull);
+  });
+
+  test('RDATE adds occurrences without consuming RRULE COUNT', () {
+    const ics = '''
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Markday Test//EN
+BEGIN:VEVENT
+UID:rdate-weekly@example.invalid
+DTSTART:20270104T100000Z
+DTEND:20270104T110000Z
+RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=2
+RDATE:20270106T100000Z
+EXDATE:20270106T100000Z
+SUMMARY:Weekly meeting with extra date
+END:VEVENT
+END:VCALENDAR
+''';
+
+    final result = parseIcs(ics);
+
+    expect(result.diagnostics, isEmpty);
+    expect(result.events, hasLength(1));
+
+    final event = result.events.single;
+
+    expect(event.recurrence, isNotNull);
+    expect(
+      event.recurrence!.additionalDates,
+      contains(
+        DateTime.utc(2027, 1, 6, 10),
+      ),
+    );
+
+    final occurrences = occurrencesBetween(
+      event,
+      DateTime(2027, 1, 4),
+      DateTime(2027, 1, 12),
+    ).toList();
+
+    expect(occurrences, hasLength(2));
+
+    expect(
+      occurrences.map((date) => date.day),
+      [4, 11],
+    );
+  });
+
+  test(
+    'Kolkata weekly recurrence uses calendar weekdays in New York',
+    () async {
+      const ics = '''
+BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:kolkata-weekly@example.invalid
+DTSTART;TZID=Asia/Kolkata:20270104T013000
+DTEND;TZID=Asia/Kolkata:20270104T023000
+RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4
+EXDATE;TZID=Asia/Kolkata:20270111T013000
+SUMMARY:Kolkata weekly meeting
+END:VEVENT
+END:VCALENDAR
+''';
+
+      final result = parseIcs(
+        ics,
+        timezoneResolver: (tzid, wallTime) {
+          if (tzid != 'Asia/Kolkata') return null;
+
+          return DateTime.utc(
+            wallTime.year,
+            wallTime.month,
+            wallTime.day,
+            wallTime.hour,
+            wallTime.minute,
+            wallTime.second,
+          ).subtract(const Duration(hours: 5, minutes: 30));
+        },
+      );
+
+      expect(result.diagnostics, isEmpty);
+      expect(result.events, hasLength(1));
+
+      final event = result.events.single;
+
+      final occurrences = occurrencesBetween(
+        event,
+        DateTime(2027, 1, 3),
+        DateTime(2027, 1, 25),
+      ).toList();
+
+      expect(occurrences, hasLength(3));
+
+      expect(
+        occurrences.map((date) => date.weekday),
+        everyElement(DateTime.sunday),
+      );
+
+      expect(
+        occurrences.map((date) => date.day),
+        [3, 17, 24],
+      );
+    },
+    skip: Platform.environment['TZ'] != 'America/New_York',
+  );
+
+  test('imports event URL', () {
+    const ics = '''
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Markday Test//EN
+BEGIN:VEVENT
+UID:event-url@example.invalid
+DTSTART:20270104T100000Z
+DTEND:20270104T110000Z
+SUMMARY:Project meeting
+URL:https://example.com/meeting
+END:VEVENT
+END:VCALENDAR
+''';
+
+    final result = parseIcs(ics);
+
+    expect(result.diagnostics, isEmpty);
+    expect(result.events, hasLength(1));
+    expect(
+      result.events.single.url,
+      Uri.parse('https://example.com/meeting'),
+    );
+  });
+
+  test('empty calendar returns no events', () {
+    const ics = '''
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Markday Test//EN
+END:VCALENDAR
+''';
+
+    final result = parseIcs(ics);
+
+    expect(result.events, isEmpty);
+    expect(result.diagnostics, isEmpty);
   });
 
   test('Outlook fixture parses folded text and reports unsupported YEARLY', () {
@@ -455,9 +656,7 @@ END:VCALENDAR
       occurrences.map(
         (date) => '${date.hour}:${date.minute}:${date.second}',
       ),
-      everyElement(
-        '${event.date.hour}:${event.date.minute}:${event.date.second}',
-      ),
+      ['20:30:0', '19:30:0', '19:30:0', '19:30:0'],
     );
   });
 
@@ -466,9 +665,15 @@ END:VCALENDAR
       () => parseIcs('BEGIN:VCALENDAR\nBEGIN:VEVENT\nEND:VEVENT'),
       throwsA(isA<IcsParseException>()),
     );
+
     expect(
       () => parseIcs('BEGIN:VCALENDAR\nEND:VCALENDAR'),
-      throwsA(isA<IcsParseException>()),
+      returnsNormally,
+    );
+
+    expect(
+      parseIcs('BEGIN:VCALENDAR\nEND:VCALENDAR').events,
+      isEmpty,
     );
   });
 

@@ -213,6 +213,12 @@ Use the same key to move it again. Remove that key to restore it
 determines `count`, `until` and `skipDates`. A skipped or nonexistent start
 cannot be moved. A valid start can move past `until` or onto another session.
 
+`occurrenceDetailsBetween(interviews, DateTime(2027), DateTime(2027, 1, 31))`
+returns both January sessions. Each `MarkdayOccurrence` has the original
+`event`, its `originalStart` and the actual `start` and `end`. Use
+`MarkdayCalendar.onOccurrencesSelected` or `MarkdayAgenda.occurrenceBuilder`
+to tell sessions apart even when they land at the same time.
+
 ### Import an iCalendar file
 
 Parse an RFC 5545 `.ics` file using `parseIcs`:
@@ -251,12 +257,6 @@ reported through diagnostics.
 
 For time zones not defined in the file, applications can provide an
 optional timezone resolver to `parseIcs`.
-
-`occurrenceDetailsBetween(interviews, DateTime(2027), DateTime(2027, 1, 31))`
-returns both January sessions. Each `MarkdayOccurrence` has the original
-`event`, its `originalStart` and the actual `start` and `end`. Use
-`MarkdayCalendar.onOccurrencesSelected` or `MarkdayAgenda.occurrenceBuilder`
-to tell sessions apart even when they land at the same time.
 
 `MarkdayRecurrence.fromRRule('FREQ=WEEKLY;BYDAY=TU,TH;COUNT=10', start: date)` reads the same rules from iCalendar's RRULE format.
 
