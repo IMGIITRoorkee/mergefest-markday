@@ -108002,7 +108002,7 @@ o=this.Ka(p)
 if(o==null)continue
 n=A.bu(o.bI(l),B.h).b
 m=o.fy
-if(n+(m==null?A.ak(A.b0("RenderBox was not laid out: "+A.z(o).k(0)+"#"+A.bh(o))):m).b<=0.5)continue
+if(n+(m==null?A.ak(A.b0("RenderBox was not laid out: "+A.z(o).k(0)+"#"+A.bh(o))):m).b+16<=0.5)continue
 if(n<=0.5)m=r==null||n>r.b
 else m=!1
 if(m)r=new A.a3(p,n)
