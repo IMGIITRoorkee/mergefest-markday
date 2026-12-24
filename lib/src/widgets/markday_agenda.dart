@@ -354,8 +354,9 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       final box = _rowBox(day);
       if (box == null) continue;
       final y = _topOf(box, viewport);
-      // Rows that are built but scrolled out are all reported just above.
-      if (y + box.size.height <= 0.5) continue;
+      // Days before the anchor stay just above the top, however far the agenda
+      // is scrolled past them. The gap under a day still belongs to it.
+      if (y + box.size.height + _gap <= 0.5) continue;
       if (y <= 0.5 && (covering == null || y > covering.$2)) {
         covering = (day, y);
       }

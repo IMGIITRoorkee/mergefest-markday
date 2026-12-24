@@ -518,6 +518,40 @@ void main() {
     });
   });
 
+  testWidgets('shows the month of the day at the top after a jump',
+      (tester) async {
+    final feb1 = DateTime(2027, 2, 1);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: MarkdayAgenda(
+          events: [
+            for (var i = 0; i < 60; i++)
+              // 1 February is taller than the day before it.
+              for (var n = 0; n < (i == 31 ? 5 : 1); n++)
+                MarkdayEvent(
+                  title: 'Event $i #$n',
+                  date: DateTime(2027, 1, 1 + i, 9 + n),
+                ),
+          ],
+          startDate: start,
+          controller: controller,
+        ),
+      ),
+    ));
+    controller.selectDay(feb1);
+    await tester.pumpAndSettle();
+    expect(offsetFromTop(tester, feb1), closeTo(0, 0.5));
+
+    final position =
+        tester.state<ScrollableState>(find.byType(Scrollable)).position;
+    // Far into 1 February, then in the gap above it, which is still January's.
+    for (final (offset, month) in [(250.0, 2), (-8.0, 1), (8.0, 2)]) {
+      position.jumpTo(offset);
+      await tester.pumpAndSettle();
+      expect(controller.month, DateTime(2027, month), reason: 'at $offset');
+    }
+  });
+
   testWidgets('scrolls only the agenda, not a scroll view around it',
       (tester) async {
     tester.view.physicalSize = const Size(800, 700);
