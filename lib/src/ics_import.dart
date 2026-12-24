@@ -303,15 +303,12 @@ MarkdayEvent? _parseBaseEvent(
     }
   }
 
-  var end = _parseEnd(
+  final end = _parseEnd(
     raw,
     start.value,
     declaredTimezones,
     timezoneResolver,
   );
-  if (start.isDate && end != null) {
-    end = end;
-  }
 
   final skipDates = <DateTime>{};
   for (final exdate in raw.propertiesNamed('EXDATE')) {
