@@ -16,6 +16,8 @@ dependencies:
     path: ../
   file_picker: ^10.1.9
   url_launcher: ^6.3.0
+  timezone: ^0.10.0
+  http: ^1.7.0
 
 dev_dependencies:
   flutter_test:

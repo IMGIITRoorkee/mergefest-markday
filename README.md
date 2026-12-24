@@ -213,6 +213,45 @@ Use the same key to move it again. Remove that key to restore it
 determines `count`, `until` and `skipDates`. A skipped or nonexistent start
 cannot be moved. A valid start can move past `until` or onto another session.
 
+### Import an iCalendar file
+
+Parse an RFC 5545 `.ics` file using `parseIcs`:
+
+```dart
+final result = parseIcs(icsContent);
+
+// Events successfully imported.
+final events = result.events;
+
+// Issues encountered while importing.
+for (final diagnostic in result.diagnostics) {
+  print(diagnostic.message);
+}
+```
+
+`parseIcs` returns an `IcsParseResult` containing the imported events and
+diagnostics. Unsupported or invalid individual events can be reported
+without preventing other valid events from being imported.
+
+The importer supports:
+
+- One-off events and all-day events.
+- Event start and end times (`DTSTART` and `DTEND`).
+- Daily, weekly and monthly recurrence rules.
+- Excluded dates (`EXDATE`).
+- Recurrence date additions (`RDATE`).
+- Moved and cancelled recurring occurrences (`RECURRENCE-ID`).
+- Embedded time zone definitions (`VTIMEZONE`).
+
+Some recurrence features are not supported yet, including yearly recurrence
+rules and advanced rule properties such as `BYMONTH`, `BYSETPOS` and
+ordinal weekdays. A yearly event is imported as a one-off event using its
+first occurrence. Other unsupported recurrence rules are skipped and
+reported through diagnostics.
+
+For time zones not defined in the file, applications can provide an
+optional timezone resolver to `parseIcs`.
+
 `occurrenceDetailsBetween(interviews, DateTime(2027), DateTime(2027, 1, 31))`
 returns both January sessions. Each `MarkdayOccurrence` has the original
 `event`, its `originalStart` and the actual `start` and `end`. Use

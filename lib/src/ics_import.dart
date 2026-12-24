@@ -1,36 +1,97 @@
-import 'package:timezone/data/latest.dart' as tzdata;
-import 'package:timezone/timezone.dart' as tz;
-
 import 'markday_event.dart';
 import 'markday_recurrence.dart';
 import 'rrule.dart';
 
+/// Describes an issue encountered while importing an iCalendar event.
+///
+/// The event identified by [uid] may have been skipped or imported with
+/// reduced functionality, depending on the issue.
 class IcsParseDiagnostic {
+  /// Creates a diagnostic with an optional event [uid].
   const IcsParseDiagnostic(this.message, {this.uid});
 
+  /// A human-readable description of the issue.
   final String message;
+
+  /// The UID of the affected event, if available.
   final String? uid;
 }
 
+/// An exception thrown when the iCalendar document cannot be parsed.
+///
+/// Individual event errors are generally reported through
+/// [IcsParseResult.diagnostics] instead.
 class IcsParseException implements Exception {
+  /// Creates an exception with the given [message].
   const IcsParseException(this.message);
 
+  /// A human-readable description of the parsing error.
   final String message;
 
   @override
   String toString() => 'IcsParseException: $message';
 }
 
+/// The result of importing an iCalendar document.
 class IcsParseResult {
+  /// Creates a result containing imported [events] and [diagnostics].
   const IcsParseResult(this.events, this.diagnostics);
 
+  /// Events successfully imported from the document.
   final List<MarkdayEvent> events;
+
+  /// Issues encountered while importing individual events.
+  ///
+  /// An empty list means no individual event issues were reported.
   final List<IcsParseDiagnostic> diagnostics;
 }
 
-List<MarkdayEvent> parseIcsEvents(String source) => parseIcs(source).events;
+/// Resolves a time zone ID that cannot be resolved from an embedded VTIMEZONE.
+///
+/// [tzid] is the time zone identifier from the iCalendar file.
+/// [wallTime] is the original date and time in that time zone.
+///
+/// Return the corresponding UTC date and time, or null if the time zone
+/// cannot be resolved. Embedded VTIMEZONE definitions are checked first.
+typedef IcsTimezoneResolver = DateTime? Function(
+  String tzid,
+  DateTime wallTime,
+);
 
-IcsParseResult parseIcs(String source) {
+/// Imports events from an iCalendar document.
+///
+/// [source] must contain an iCalendar document with VCALENDAR boundaries.
+///
+/// Returns the successfully imported events. Issues encountered while
+/// importing individual events are available through [parseIcs] instead.
+///
+/// An optional [timezoneResolver] can resolve time zone IDs that are not
+/// defined by an embedded VTIMEZONE component.
+///
+/// Throws [IcsParseException] if the document structure is malformed.
+List<MarkdayEvent> parseIcsEvents(
+  String source, {
+  IcsTimezoneResolver? timezoneResolver,
+}) {
+  return parseIcs(source, timezoneResolver: timezoneResolver).events;
+}
+
+/// Parses an iCalendar document and returns its imported events and diagnostics.
+///
+/// [source] must contain an iCalendar document with VCALENDAR boundaries.
+///
+/// An optional [timezoneResolver] resolves time zone IDs that cannot be
+/// resolved using embedded VTIMEZONE definitions.
+///
+/// Individual event parsing errors and unsupported features are reported
+/// through [IcsParseResult.diagnostics]. Other valid events can still be
+/// imported.
+///
+/// Throws [IcsParseException] if the document structure is malformed.
+IcsParseResult parseIcs(
+  String source, {
+  IcsTimezoneResolver? timezoneResolver,
+}) {
   final lines = _unfold(source);
   final upperLines = lines.map((line) => line.toUpperCase()).toSet();
   if (!upperLines.contains('BEGIN:VCALENDAR') ||
@@ -80,19 +141,25 @@ IcsParseResult parseIcs(String source) {
     );
   }
 
-  tzdata.initializeTimeZones();
   final bases = <String, _IcsEvent>{};
   final exceptions = <String, List<_IcsEvent>>{};
 
   for (final raw in rawEvents) {
-    final status = raw.property('STATUS')?.value.toUpperCase();
-    if (status == 'CANCELLED') continue;
-
     final uid = raw.property('UID')?.value.trim();
-    if (raw.property('RECURRENCE-ID') != null) {
-      if (uid != null) exceptions.putIfAbsent(uid, () => []).add(raw);
+    final recurrenceId = raw.property('RECURRENCE-ID');
+    final status = raw.property('STATUS')?.value.toUpperCase();
+
+    if (recurrenceId != null) {
+      // Keep cancelled overrides so their dates can be added to skipDates.
+      if (uid != null) {
+        exceptions.putIfAbsent(uid, () => []).add(raw);
+      }
       continue;
     }
+
+    // Skip cancelled base events.
+    if (status == 'CANCELLED') continue;
+
     if (uid != null) bases[uid] = raw;
   }
 
@@ -109,6 +176,7 @@ IcsParseResult parseIcs(String source) {
         raw,
         exceptions: uid == null ? null : exceptions[uid],
         declaredTimezones: declaredTimezones,
+        timezoneResolver: timezoneResolver,
         diagnostics: diagnostics,
       );
       if (event != null) events.add(event);
@@ -135,7 +203,11 @@ IcsParseResult parseIcs(String source) {
     try {
       final movedProperty = raw.property('DTSTART');
       if (movedProperty == null) continue;
-      final moved = _parseDate(movedProperty, declaredTimezones).value;
+      final moved = _parseDate(
+        movedProperty,
+        declaredTimezones,
+        timezoneResolver,
+      ).value;
       final base = raw.property('UID')?.value.trim();
       final original = base == null ? null : bases[base];
       final baseEnd = original == null
@@ -145,15 +217,23 @@ IcsParseResult parseIcs(String source) {
               _parseDate(
                 original.property('DTSTART')!,
                 declaredTimezones,
+                timezoneResolver,
               ).value,
-              declaredTimezones);
-      final movedEnd = _parseEnd(raw, moved, declaredTimezones) ??
+              declaredTimezones,
+              timezoneResolver);
+      final movedEnd = _parseEnd(
+            raw,
+            moved,
+            declaredTimezones,
+            timezoneResolver,
+          ) ??
           (baseEnd == null
               ? null
               : moved.add(baseEnd.difference(
                   _parseDate(
                     original!.property('DTSTART')!,
                     declaredTimezones,
+                    timezoneResolver,
                   ).value,
                 )));
       events.add(MarkdayEvent(
@@ -181,6 +261,7 @@ MarkdayEvent? _parseBaseEvent(
   _IcsEvent raw, {
   required List<_IcsEvent>? exceptions,
   required Map<String, _IcsTimezone> declaredTimezones,
+  required IcsTimezoneResolver? timezoneResolver,
   required List<IcsParseDiagnostic> diagnostics,
 }) {
   final startProperty = raw.property('DTSTART');
@@ -191,22 +272,43 @@ MarkdayEvent? _parseBaseEvent(
   }
 
   final uid = raw.property('UID')?.value.trim();
-  final start = _parseDate(startProperty, declaredTimezones);
+  final start = _parseDate(
+    startProperty,
+    declaredTimezones,
+    timezoneResolver,
+  );
   final ruleProperty = raw.property('RRULE');
   MarkdayRecurrence? recurrence;
   if (ruleProperty != null) {
     try {
       recurrence = parseRRule(ruleProperty.value, start.value);
     } on UnsupportedError {
-      throw UnsupportedError(
-        'Unsupported RRULE "${ruleProperty.value}"; the base event was skipped.',
-      );
+      final isYearly = RegExp(
+        r'(?:^|;)FREQ=YEARLY(?:;|$)',
+        caseSensitive: false,
+      ).hasMatch(ruleProperty.value);
+
+      if (isYearly) {
+        diagnostics.add(IcsParseDiagnostic(
+          'YEARLY recurrence is not supported; only the first occurrence was imported as a one-off event.',
+          uid: uid,
+        ));
+      } else {
+        throw UnsupportedError(
+          'Unsupported RRULE "${ruleProperty.value}"; the base event was skipped.',
+        );
+      }
     } on FormatException catch (error) {
       throw IcsParseException('Invalid RRULE: ${error.message}');
     }
   }
 
-  var end = _parseEnd(raw, start.value, declaredTimezones);
+  var end = _parseEnd(
+    raw,
+    start.value,
+    declaredTimezones,
+    timezoneResolver,
+  );
   if (start.isDate && end != null) {
     end = end;
   }
@@ -220,6 +322,7 @@ MarkdayEvent? _parseBaseEvent(
           value.trim(),
           exdate.params,
           declaredTimezones,
+          timezoneResolver,
         );
         skipDates.add(DateTime(
           excluded.value.year,
@@ -240,7 +343,11 @@ MarkdayEvent? _parseBaseEvent(
       final recurrenceId = exception.property('RECURRENCE-ID');
       if (recurrenceId == null) continue;
       try {
-        final original = _parseDate(recurrenceId, declaredTimezones);
+        final original = _parseDate(
+          recurrenceId,
+          declaredTimezones,
+          timezoneResolver,
+        );
         skipDates.add(
           DateTime(
               original.value.year, original.value.month, original.value.day),
@@ -747,14 +854,23 @@ class _IcsTimezoneObservance {
 }
 
 _IcsDate _parseDate(
-    _IcsProperty property, Map<String, _IcsTimezone> declaredTimezones) {
-  return _parseDateValue(property.value, property.params, declaredTimezones);
+  _IcsProperty property,
+  Map<String, _IcsTimezone> declaredTimezones,
+  IcsTimezoneResolver? timezoneResolver,
+) {
+  return _parseDateValue(
+    property.value,
+    property.params,
+    declaredTimezones,
+    timezoneResolver,
+  );
 }
 
 _IcsDate _parseDateValue(
   String value,
   Map<String, String> params,
   Map<String, _IcsTimezone> declaredTimezones,
+  IcsTimezoneResolver? timezoneResolver,
 ) {
   final isDate =
       params['VALUE'] == 'DATE' || (value.length == 8 && !value.contains('T'));
@@ -824,17 +940,9 @@ _IcsDate _parseDateValue(
       }
     }
 
-    // Fall back to recognized Windows IDs or IANA timezone IDs.
-    const windowsToIana = <String, String>{
-      'Eastern Standard Time': 'America/New_York',
-    };
-
-    final locationId = windowsToIana[normalized] ?? normalized;
-
-    try {
-      final location = tz.getLocation(locationId);
-      final zoned = tz.TZDateTime(
-        location,
+    // Fall back to the optional application-provided timezone resolver.
+    if (timezoneResolver != null) {
+      final wallTime = DateTime(
         year,
         month,
         day,
@@ -843,16 +951,20 @@ _IcsDate _parseDateValue(
         second,
       );
 
-      final local = DateTime.fromMillisecondsSinceEpoch(
-        zoned.millisecondsSinceEpoch,
-      );
+      try {
+        final utc = timezoneResolver(normalized, wallTime);
 
-      return _IcsDate(local, false);
-    } catch (_) {
-      throw IcsParseException(
-        'Unknown time zone "$normalized" for "$value".',
-      );
+        if (utc != null) {
+          return _IcsDate(utc.toUtc().toLocal(), false);
+        }
+      } catch (_) {
+        // Treat resolver failures as an unresolved timezone.
+      }
     }
+
+    throw IcsParseException(
+      'Unknown time zone "$normalized" for "$value".',
+    );
   }
 
   // Floating date-times have no timezone information.
@@ -867,10 +979,15 @@ DateTime? _parseEnd(
   _IcsEvent raw,
   DateTime start,
   Map<String, _IcsTimezone> declaredTimezones,
+  IcsTimezoneResolver? timezoneResolver,
 ) {
   final dtEnd = raw.property('DTEND');
   if (dtEnd != null) {
-    return _parseDate(dtEnd, declaredTimezones).value;
+    return _parseDate(
+      dtEnd,
+      declaredTimezones,
+      timezoneResolver,
+    ).value;
   }
   final duration = raw.property('DURATION');
   if (duration == null) return null;

@@ -53,6 +53,42 @@ void main() {
     );
   });
 
+  test('cancelled recurring occurrence is added to skipDates', () {
+    const ics = '''
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Markday Test//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:weekly-cancel@example.invalid
+DTSTART:20261221T043000Z
+DTEND:20261221T053000Z
+RRULE:FREQ=WEEKLY;COUNT=3
+SUMMARY:Weekly lecture
+END:VEVENT
+BEGIN:VEVENT
+UID:weekly-cancel@example.invalid
+RECURRENCE-ID:20261228T043000Z
+STATUS:CANCELLED
+END:VEVENT
+END:VCALENDAR
+''';
+
+    final result = parseIcs(ics);
+
+    expect(result.diagnostics, isEmpty);
+    expect(result.events, hasLength(1));
+
+    final weekly = result.events.single;
+
+    expect(weekly.title, 'Weekly lecture');
+    expect(weekly.recurrence, isNotNull);
+    expect(
+      weekly.recurrence!.skipDates,
+      contains(DateTime(2026, 12, 28)),
+    );
+  });
+
   test('Outlook fixture parses folded text and reports unsupported YEARLY', () {
     final result = parseIcs(fixture('outlook-sanitized.ics'));
 
@@ -72,6 +108,126 @@ void main() {
     );
     expect(result.diagnostics, hasLength(1));
     expect(result.diagnostics.single.message, contains('YEARLY'));
+    final yearly = result.events
+        .singleWhere((event) => event.title == 'Unsupported yearly test');
+
+    expect(yearly.date, DateTime(2026, 12, 31));
+    expect(yearly.recurrence, isNull);
+  });
+
+  test('unsupported HOURLY recurrence skips the event and emits a diagnostic',
+      () {
+    const ics = '''
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Markday Test//EN
+BEGIN:VEVENT
+UID:hourly@example.invalid
+DTSTART:20261225T100000Z
+DTEND:20261225T110000Z
+RRULE:FREQ=HOURLY
+SUMMARY:Hourly test
+END:VEVENT
+END:VCALENDAR
+''';
+
+    final result = parseIcs(ics);
+
+    expect(result.events, isEmpty);
+    expect(result.diagnostics, hasLength(1));
+    expect(result.diagnostics.single.message, contains('HOURLY'));
+  });
+
+  test('unsupported BYMONTH recurrence skips the event and emits a diagnostic',
+      () {
+    const ics = '''
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Markday Test//EN
+BEGIN:VEVENT
+UID:bymonth@example.invalid
+DTSTART:20261225T100000Z
+DTEND:20261225T110000Z
+RRULE:FREQ=MONTHLY;BYMONTH=12
+SUMMARY:BYMONTH test
+END:VEVENT
+END:VCALENDAR
+''';
+
+    final result = parseIcs(ics);
+
+    expect(result.events, isEmpty);
+    expect(result.diagnostics, hasLength(1));
+    expect(result.diagnostics.single.message, contains('BYMONTH'));
+  });
+
+  test('unsupported ordinal BYDAY skips the event and emits a diagnostic', () {
+    const ics = '''
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Markday Test//EN
+BEGIN:VEVENT
+UID:ordinal-byday@example.invalid
+DTSTART:20261214T100000Z
+DTEND:20261214T110000Z
+RRULE:FREQ=WEEKLY;BYDAY=2MO
+SUMMARY:Ordinal BYDAY test
+END:VEVENT
+END:VCALENDAR
+''';
+
+    final result = parseIcs(ics);
+
+    expect(result.events, isEmpty);
+    expect(result.diagnostics, hasLength(1));
+    expect(result.diagnostics.single.message, contains('BYDAY=2MO'));
+  });
+
+  test('unsupported BYSETPOS recurrence skips the event and emits a diagnostic',
+      () {
+    const ics = '''
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Markday Test//EN
+BEGIN:VEVENT
+UID:bysetpos@example.invalid
+DTSTART:20261225T100000Z
+DTEND:20261225T110000Z
+RRULE:FREQ=MONTHLY;BYSETPOS=1
+SUMMARY:BYSETPOS test
+END:VEVENT
+END:VCALENDAR
+''';
+
+    final result = parseIcs(ics);
+
+    expect(result.events, isEmpty);
+    expect(result.diagnostics, hasLength(1));
+    expect(result.diagnostics.single.message, contains('BYSETPOS'));
+  });
+
+  test(
+      'unsupported BYYEARDAY recurrence skips the event and emits a diagnostic',
+      () {
+    const ics = '''
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Markday Test//EN
+BEGIN:VEVENT
+UID:byyearday@example.invalid
+DTSTART:20261225T100000Z
+DTEND:20261225T110000Z
+RRULE:FREQ=MONTHLY;BYYEARDAY=100
+SUMMARY:BYYEARDAY test
+END:VEVENT
+END:VCALENDAR
+''';
+
+    final result = parseIcs(ics);
+
+    expect(result.events, isEmpty);
+    expect(result.diagnostics, hasLength(1));
+    expect(result.diagnostics.single.message, contains('BYYEARDAY'));
   });
 
   test('folded lines and UTC values are parsed', () {
@@ -207,7 +363,22 @@ END:VEVENT
 END:VCALENDAR
 ''';
 
-    final result = parseIcs(ics);
+    final result = parseIcs(
+      ics,
+      timezoneResolver: (tzid, wallTime) {
+        if (tzid != 'Eastern Standard Time') return null;
+
+        // July is daylight-saving time in New York (UTC-4).
+        return DateTime.utc(
+          wallTime.year,
+          wallTime.month,
+          wallTime.day,
+          wallTime.hour,
+          wallTime.minute,
+          wallTime.second,
+        ).add(const Duration(hours: 4));
+      },
+    );
 
     expect(result.diagnostics, isEmpty);
     expect(result.events, hasLength(1));

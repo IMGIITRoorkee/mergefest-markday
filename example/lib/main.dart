@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -15,7 +17,37 @@ import 'reschedule_demo.dart';
 import 'sample_events.dart';
 import 'server_demo.dart';
 
-void main() => runApp(const ExampleApp());
+DateTime? _resolveIcsTimezone(String tzid, DateTime wallTime) {
+  const windowsToIana = <String, String>{
+    'Eastern Standard Time': 'America/New_York',
+  };
+
+  final normalized = tzid.trim();
+  final locationId = windowsToIana[normalized] ?? normalized;
+
+  try {
+    final location = tz.getLocation(locationId);
+
+    final zoned = tz.TZDateTime(
+      location,
+      wallTime.year,
+      wallTime.month,
+      wallTime.day,
+      wallTime.hour,
+      wallTime.minute,
+      wallTime.second,
+    );
+
+    return zoned.toUtc();
+  } catch (_) {
+    return null;
+  }
+}
+
+void main() {
+  tzdata.initializeTimeZones();
+  runApp(const ExampleApp());
+}
 
 class ExampleApp extends StatelessWidget {
   const ExampleApp({super.key});
@@ -254,15 +286,28 @@ class _ExamplePageState extends State<ExamplePage>
 
   void _applyIcsContent(String content) {
     try {
-      final parsed = parseIcs(content);
+      final parsed = parseIcs(
+        content,
+        timezoneResolver: _resolveIcsTimezone,
+      );
       setState(() {
         _importedEvents = parsed.events;
         if (parsed.diagnostics.isEmpty) {
           _icsStatus =
               'Imported ${parsed.events.length} calendar ${parsed.events.length == 1 ? 'event' : 'events'}.';
         } else {
+          final eventCount = parsed.events.length;
+          final diagnosticCount = parsed.diagnostics.length;
+          final firstDiagnostic = parsed.diagnostics.first.message;
+
           _icsStatus =
-              'Imported ${parsed.events.length} events with ${parsed.diagnostics.length} unsupported or invalid item${parsed.diagnostics.length == 1 ? '' : 's'}.';
+              'Imported $eventCount ${eventCount == 1 ? 'event' : 'events'}. '
+              '$firstDiagnostic';
+
+          if (diagnosticCount > 1) {
+            _icsStatus +=
+                ' (+ ${diagnosticCount - 1} more issue${diagnosticCount == 2 ? '' : 's'}).';
+          }
         }
       });
     } on IcsParseException catch (error) {
