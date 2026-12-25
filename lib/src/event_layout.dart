@@ -38,6 +38,53 @@ class WeekBarSegment {
   final int line;
   final bool continuesFromPrevious;
   final bool continuesToNext;
+
+  /// How many columns of this segment fall before [today] in [week].
+  ///
+  /// Compares calendar days with [dayNumber], ignoring time of day and daylight
+  /// saving. Assumes [week] has 7 ascending days matching columns 0..6.
+  int pastColumnCount(List<DateTime> week, DateTime today) {
+    if (week.length != 7 || startCol < 0 || endCol >= week.length) return 0;
+    final todayNumber = dayNumber(today);
+    var count = 0;
+    for (var col = startCol; col <= endCol; col++) {
+      if (dayNumber(week[col]) < todayNumber) {
+        count++;
+      } else {
+        break;
+      }
+    }
+    return count;
+  }
+
+  /// Splits this segment at [splitCol] into a past part (`startCol..splitCol - 1`)
+  /// and an active part (`splitCol..endCol`) joined seamlessly at the cut.
+  (WeekBarSegment, WeekBarSegment) splitAt(int splitCol) {
+    assert(
+      splitCol > startCol && splitCol <= endCol,
+      'splitCol ($splitCol) must be within ($startCol, $endCol]',
+    );
+    return (
+      WeekBarSegment(
+        event: event,
+        occurrenceStart: occurrenceStart,
+        startCol: startCol,
+        endCol: splitCol - 1,
+        line: line,
+        continuesFromPrevious: continuesFromPrevious,
+        continuesToNext: true,
+      ),
+      WeekBarSegment(
+        event: event,
+        occurrenceStart: occurrenceStart,
+        startCol: splitCol,
+        endCol: endCol,
+        line: line,
+        continuesFromPrevious: true,
+        continuesToNext: continuesToNext,
+      ),
+    );
+  }
 }
 
 class WeekBarLayout {
@@ -67,11 +114,13 @@ class GridEvents {
   const GridEvents({
     required this.singleDayEventsByDay,
     required this.allEventsByDay,
+    required this.occurrencesByDay,
     required this.weekLayouts,
   });
 
   final Map<DateTime, List<MarkdayEvent>> singleDayEventsByDay;
   final Map<DateTime, List<MarkdayEvent>> allEventsByDay;
+  final Map<DateTime, List<MarkdayOccurrence>> occurrencesByDay;
   final List<WeekBarLayout> weekLayouts;
 }
 
@@ -170,6 +219,7 @@ GridEvents buildGridEvents(
     return const GridEvents(
       singleDayEventsByDay: {},
       allEventsByDay: {},
+      occurrencesByDay: {},
       weekLayouts: [],
     );
   }
@@ -178,26 +228,22 @@ GridEvents buildGridEvents(
   final lastGridDay = dayNumber(gridDays.last);
   final singleDayEventsByDay = <DateTime, List<MarkdayEvent>>{};
   final allEventsByDay = <DateTime, List<MarkdayEvent>>{};
+  final occurrencesByDay = <DateTime, List<MarkdayOccurrence>>{};
   final multiDayOccurrences = <MultiDayOccurrence>[];
 
   for (var i = 0; i < events.length; i++) {
     final event = events[i];
-    final extraDays =
-        event.isDeadline ? 0 : eventSpanDays(event.date, event.end) - 1;
-    final queryFirst = extraDays > 0
-        ? dayFromNumber(firstGridDay - extraDays)
-        : gridDays.first;
-
     for (final occurrence
-        in occurrencesBetween(event, queryFirst, gridDays.last)) {
-      final occStartDay = dayNumber(occurrence);
-      final occEndDay = occStartDay + extraDays;
-      if (occEndDay < firstGridDay || occStartDay > lastGridDay) continue;
+        in overlappingOccurrences(event, gridDays.first, gridDays.last)) {
+      final occStartDay = dayNumber(occurrence.start);
+      final occEndDay = lastCoveredDayNumber(occurrence.start, occurrence.end);
+      final extraDays = occEndDay - occStartDay;
 
       final fromDay = max(firstGridDay, occStartDay);
       final toDay = min(lastGridDay, occEndDay);
       for (var d = fromDay; d <= toDay; d++) {
         final dayKey = dateOnly(dayFromNumber(d));
+        occurrencesByDay.putIfAbsent(dayKey, () => []).add(occurrence);
         final dayList = allEventsByDay.putIfAbsent(dayKey, () => []);
         if (extraDays == 0 || !dayList.contains(event)) {
           dayList.add(event);
@@ -210,7 +256,7 @@ GridEvents buildGridEvents(
       if (extraDays > 0) {
         multiDayOccurrences.add(MultiDayOccurrence(
           event: event,
-          start: occurrence,
+          start: occurrence.start,
           startDay: occStartDay,
           endDay: occEndDay,
           order: i,
@@ -227,6 +273,7 @@ GridEvents buildGridEvents(
   return GridEvents(
     singleDayEventsByDay: singleDayEventsByDay,
     allEventsByDay: allEventsByDay,
+    occurrencesByDay: occurrencesByDay,
     weekLayouts: weekLayouts,
   );
 }
@@ -237,16 +284,5 @@ GridEvents buildGridEvents(
 /// An [MarkdayEvent.end] at exact midnight (`00:00:00.000`) is excluded
 /// from that day, and an end before [MarkdayEvent.date] falls back to a
 /// single-day event.
-bool eventCoversDay(MarkdayEvent event, DateTime day) {
-  final targetDay = dayNumber(day);
-  final extraDays =
-      event.isDeadline ? 0 : eventSpanDays(event.date, event.end) - 1;
-  final queryFirst = extraDays > 0 ? dayFromNumber(targetDay - extraDays) : day;
-  for (final occurrence in occurrencesBetween(event, queryFirst, day)) {
-    final occStartDay = dayNumber(occurrence);
-    if (occStartDay <= targetDay && occStartDay + extraDays >= targetDay) {
-      return true;
-    }
-  }
-  return false;
-}
+bool eventCoversDay(MarkdayEvent event, DateTime day) =>
+    overlappingOccurrences(event, day, day).isNotEmpty;

@@ -130,7 +130,12 @@ class MonthGrid extends StatelessWidget {
               top: DayCell.barsTop,
               height: barsHeight,
               child: IgnorePointer(
-                child: WeekBarsOverlay(layout: layout),
+                child: WeekBarsOverlay(
+                  layout: layout,
+                  week: week,
+                  today: dateOnly(today),
+                  dimPastDays: dimPastDays,
+                ),
               ),
             ),
         ],

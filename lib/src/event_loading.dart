@@ -94,6 +94,7 @@ Object? _keyOf(MarkdayEvent event) {
     event.title,
     event.date,
     event.description,
+    event.url,
     event.color,
     rule == null
         ? null
@@ -105,6 +106,7 @@ Object? _keyOf(MarkdayEvent event) {
             rule.until,
             rule.count,
             sorted(rule.skipDates),
+            sorted(rule.rescheduled.entries),
           ),
   );
 }

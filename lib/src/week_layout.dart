@@ -5,6 +5,8 @@ import 'event_layout.dart';
 import 'markday_event.dart';
 import 'recurrence.dart';
 
+export 'recurrence.dart' show occurrenceEnd;
+
 /// Every block counts as at least this long, both when it's drawn and when the
 /// columns are worked out, so a short event can't cover the next one. Events
 /// without an end are this long too.
@@ -40,21 +42,6 @@ bool showsInAllDayStrip(MarkdayEvent event) {
   return length >= _day;
 }
 
-/// When the occurrence of [event] that starts at [start] ends, or null if the
-/// event has no end, or one that isn't after its start.
-///
-/// It's as many days and as late on the clock after [start] as
-/// [MarkdayEvent.end] is after [MarkdayEvent.date].
-DateTime? occurrenceEnd(MarkdayEvent event, DateTime start) {
-  if (event.isDeadline) return null;
-  final end = event.end;
-  if (end == null || !end.isAfter(event.date)) return null;
-  return atTimeOf(
-    end,
-    dayFromNumber(dayNumber(start) + dayNumber(end) - dayNumber(event.date)),
-  );
-}
-
 /// Lays out the strip above the hours for the week that starts on
 /// [weekStart], with the bar layout of the month grid: every occurrence is one
 /// bar that keeps its line across the week.
@@ -68,17 +55,17 @@ WeekBarLayout allDayStripLayout(
   final firstDay = dayNumber(weekStart);
   final occurrences = <MultiDayOccurrence>[];
   for (final (i, event) in events.indexed) {
-    final extraDays = eventSpanDays(event.date, event.end) - 1;
-    for (final start in occurrencesBetween(
+    for (final occurrence in overlappingOccurrences(
       event,
-      dayFromNumber(firstDay - extraDays),
+      weekStart,
       dayFromNumber(firstDay + 6),
     )) {
+      final start = occurrence.start;
       occurrences.add(MultiDayOccurrence(
         event: event,
         start: start,
         startDay: dayNumber(start),
-        endDay: dayNumber(start) + extraDays,
+        endDay: lastCoveredDayNumber(start, occurrence.end),
         order: i,
       ));
     }
@@ -173,19 +160,15 @@ List<List<WeekSegment>> weekSegments(
   final lastDay = firstDay + 6;
 
   for (final event in events) {
-    final eventEnd = event.isDeadline ? null : event.end;
-    final end =
-        eventEnd != null && eventEnd.isAfter(event.date) ? eventEnd : null;
-    final extraDays = eventSpanDays(event.date, end) - 1;
-
-    for (final occurrence in occurrencesBetween(
+    for (final session in overlappingOccurrences(
       event,
-      dayFromNumber(firstDay - extraDays),
+      dayFromNumber(firstDay),
       dayFromNumber(lastDay),
     )) {
+      final occurrence = session.start;
       final startDay = dayNumber(occurrence);
-      final endDay = startDay + extraDays;
-      final ends = occurrenceEnd(event, occurrence);
+      final ends = session.end;
+      final endDay = lastCoveredDayNumber(occurrence, ends);
 
       for (var day = max(startDay, firstDay);
           day <= min(endDay, lastDay);

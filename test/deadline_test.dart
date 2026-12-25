@@ -622,5 +622,135 @@ void main() {
       expect(find.text('3d left'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+        'rescheduled recurring deadline uses moved start for display and countdown',
+        (tester) async {
+      final original = DateTime(2026, 12, 23, 23, 59);
+      final moved = DateTime(2026, 12, 24, 18, 0);
+      final deadline = MarkdayEvent(
+        title: 'Weekly lab deadline',
+        date: DateTime(2026, 12, 16, 23, 59),
+        end: DateTime(2026, 12, 19, 12, 0),
+        isDeadline: true,
+        recurrence: MarkdayRecurrence(
+          frequency: MarkdayFrequency.weekly,
+          count: 2,
+          rescheduled: {original: moved},
+        ),
+      );
+
+      await tester.pumpWidget(_wrap(MarkdayAgenda(
+        events: [deadline],
+        startDate: DateTime(2026, 12, 23),
+        now: DateTime(2026, 12, 24, 19, 0),
+      )));
+
+      expect(find.text('Due 6:00 PM'), findsOneWidget);
+      expect(find.text('Closed'), findsOneWidget);
+      expect(find.text('Due 11:59 PM'), findsNothing);
+    });
+
+    test(
+        'rescheduled deadline .ics override has CATEGORIES:DEADLINE and no DTEND',
+        () {
+      final original = DateTime.utc(2026, 12, 23, 23, 59);
+      final moved = DateTime.utc(2026, 12, 24, 18, 0);
+      final deadline = MarkdayEvent(
+        title: 'Weekly lab deadline',
+        date: DateTime.utc(2026, 12, 16, 23, 59),
+        end: DateTime.utc(2026, 12, 18, 12, 0),
+        isDeadline: true,
+        recurrence: MarkdayRecurrence(
+          frequency: MarkdayFrequency.weekly,
+          count: 2,
+          rescheduled: {original: moved},
+        ),
+      );
+
+      final ics = eventsToIcs([deadline], now: DateTime.utc(2026, 12, 15));
+      final blocks = _unfold(ics).split('BEGIN:VEVENT').skip(1).toList();
+      expect(blocks, hasLength(2));
+      for (final block in blocks) {
+        expect(block, contains('CATEGORIES:DEADLINE'));
+        expect(block, isNot(contains('DTEND:')));
+      }
+      expect(blocks[1], contains('RECURRENCE-ID:20261223T235900Z'));
+      expect(blocks[1], contains('DTSTART:20261224T180000Z'));
+    });
+
+    testWidgets(
+        'deadline with url keeps link icon, tap callback, and countdown badge',
+        (tester) async {
+      Uri? tapped;
+      final url = Uri.parse('https://example.com/apply');
+      final deadline = MarkdayEvent(
+        title: 'Apply online',
+        date: DateTime(2026, 12, 24, 23, 59),
+        url: url,
+        isDeadline: true,
+      );
+
+      await tester.pumpWidget(_wrap(MarkdayAgenda(
+        events: [deadline],
+        startDate: DateTime(2026, 12, 21),
+        now: DateTime(2026, 12, 21, 10, 0),
+        onUrlTap: (value) => tapped = value,
+      )));
+
+      expect(find.text('3 days left'), findsOneWidget);
+      expect(find.byIcon(Icons.link), findsOneWidget);
+      await tester.tap(find.text('Apply online'));
+      expect(tapped, url);
+    });
+
+    testWidgets(
+        'deadline with stray end never appears as an ongoing multi-day event',
+        (tester) async {
+      final deadline = MarkdayEvent(
+        title: 'Past deadline with end',
+        date: DateTime(2026, 12, 19, 23, 59),
+        end: DateTime(2026, 12, 25, 18, 0),
+        isDeadline: true,
+      );
+
+      await tester.pumpWidget(_wrap(MarkdayAgenda(
+        events: [deadline],
+        startDate: DateTime(2026, 12, 21),
+        now: DateTime(2026, 12, 21, 10, 0),
+      )));
+
+      expect(find.text('Past deadline with end'), findsNothing);
+      expect(find.text('No upcoming events.'), findsOneWidget);
+    });
+
+    test('deadline calendar links include url in details and body', () {
+      final url = Uri.parse('https://example.com/form');
+      final deadline = MarkdayEvent(
+        title: 'Submit form',
+        date: DateTime.utc(2026, 12, 22, 23, 59),
+        description: 'Portal closes strictly',
+        url: url,
+        isDeadline: true,
+      );
+
+      final google = googleCalendarLink(deadline);
+      expect(
+        google.queryParameters['dates'],
+        '20261222T235900Z/20261222T235900Z',
+      );
+      expect(
+        google.queryParameters['details'],
+        'Portal closes strictly\nhttps://example.com/form',
+      );
+
+      final outlook = outlookCalendarLink(deadline);
+      expect(outlook.queryParameters['startdt'], '2026-12-22T23:59:00Z');
+      expect(outlook.queryParameters['enddt'], '2026-12-22T23:59:00Z');
+      expect(
+        outlook.queryParameters['body'],
+        'Portal closes strictly\nhttps://example.com/form',
+      );
+    });
   });
 }

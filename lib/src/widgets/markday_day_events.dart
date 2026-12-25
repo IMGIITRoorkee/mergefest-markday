@@ -3,6 +3,7 @@ import '../date_utils.dart';
 import '../deadline.dart';
 import '../markday_event.dart';
 import '../material.dart';
+import '../recurrence.dart';
 
 /// The list of one day's events, by time of day.
 class MarkdayDayEvents extends StatelessWidget {
@@ -11,6 +12,7 @@ class MarkdayDayEvents extends StatelessWidget {
     required this.day,
     required this.events,
     this.eventBuilder,
+    this.onUrlTap,
     this.emptyState = const Text('Nothing on this day.'),
     this.deadlineLabels = const MarkdayDeadlineLabels(),
     this.showDeadlineCountdown = false,
@@ -24,6 +26,12 @@ class MarkdayDayEvents extends StatelessWidget {
 
   /// Replaces the default row for each event.
   final Widget Function(BuildContext context, MarkdayEvent event)? eventBuilder;
+
+  /// Called when the user taps an event with a URL.
+  ///
+  /// The app decides how to open the URL. This package does not depend on
+  /// a URL-launching plugin.
+  final void Function(Uri url)? onUrlTap;
 
   /// Shown when [events] is empty.
   final Widget emptyState;
@@ -40,13 +48,64 @@ class MarkdayDayEvents extends StatelessWidget {
   /// `DateTime.now()`.
   final DateTime? now;
 
+  // A selection can contain the same series more than once. Match each row
+  // to a distinct start, preferring the newest when repeats overlap.
+  List<MarkdayOccurrence> _occurrences() {
+    final remaining = <MarkdayEvent, List<MarkdayOccurrence>>{};
+    return events.map((event) {
+      if (event.recurrence != null) {
+        final matches = remaining.putIfAbsent(
+            event, () => overlappingOccurrences(event, day, day).toList());
+        if (matches.isNotEmpty) return matches.removeLast();
+      }
+      return MarkdayOccurrence(event, event.date, event.date);
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) => DayOccurrenceList(
+        day: day,
+        occurrences: _occurrences(),
+        onUrlTap: onUrlTap,
+        emptyState: emptyState,
+        deadlineLabels: deadlineLabels,
+        showDeadlineCountdown: showDeadlineCountdown,
+        now: now,
+        itemBuilder: eventBuilder == null
+            ? null
+            : (context, item) => eventBuilder!(context, item.event),
+      );
+}
+
+/// Shared by the day list and the agenda, which knows each actual start.
+class DayOccurrenceList extends StatelessWidget {
+  const DayOccurrenceList({
+    super.key,
+    required this.day,
+    required this.occurrences,
+    required this.itemBuilder,
+    this.onUrlTap,
+    this.emptyState = const SizedBox.shrink(),
+    this.deadlineLabels = const MarkdayDeadlineLabels(),
+    this.showDeadlineCountdown = false,
+    this.now,
+  });
+
+  final DateTime day;
+  final List<MarkdayOccurrence> occurrences;
+  final Widget Function(BuildContext, MarkdayOccurrence)? itemBuilder;
+  final void Function(Uri url)? onUrlTap;
+  final Widget emptyState;
+  final MarkdayDeadlineLabels deadlineLabels;
+  final bool showDeadlineCountdown;
+  final DateTime? now;
+
   @override
   Widget build(BuildContext context) {
     final localizations = MaterialLocalizations.of(context);
-    // Not by the full date, as a recurring event keeps the date it started on.
-    final sorted = [...events]
-      ..sort((a, b) => compareTimeOfDay(a.date, b.date));
-    final hasDeadline = sorted.any((event) => event.isDeadline);
+    final sorted = [...occurrences]
+      ..sort((a, b) => compareTimeOfDay(a.start, b.start));
+    final hasDeadline = sorted.any((item) => item.event.isDeadline);
     final referenceNow = showDeadlineCountdown ? (now ?? DateTime.now()) : null;
 
     return Column(
@@ -58,11 +117,12 @@ class MarkdayDayEvents extends StatelessWidget {
         ),
         if (sorted.isEmpty)
           Padding(padding: const EdgeInsets.only(top: 8), child: emptyState),
-        for (final event in sorted)
-          eventBuilder?.call(context, event) ??
+        for (final item in sorted)
+          itemBuilder?.call(context, item) ??
               _EventTile(
-                event: event,
+                item: item,
                 day: day,
+                onUrlTap: onUrlTap,
                 alignWithDeadlines: hasDeadline,
                 deadlineLabels: deadlineLabels,
                 countdownNow: referenceNow,
@@ -74,30 +134,47 @@ class MarkdayDayEvents extends StatelessWidget {
 
 class _EventTile extends StatelessWidget {
   const _EventTile({
-    required this.event,
+    required this.item,
     required this.day,
+    this.onUrlTap,
     required this.alignWithDeadlines,
     required this.deadlineLabels,
     this.countdownNow,
   });
 
-  final MarkdayEvent event;
+  final MarkdayOccurrence item;
   final DateTime day;
+  final void Function(Uri url)? onUrlTap;
   final bool alignWithDeadlines;
   final MarkdayDeadlineLabels deadlineLabels;
   final DateTime? countdownNow;
 
   static const double _leadingSlot = 18;
 
+  /// The event's dates, like "Dec 21 – Dec 23", if it started before [day]
+  /// and is still on; otherwise null.
+  String? _dates(MaterialLocalizations localizations) {
+    final start = item.start;
+    final shown = dayNumber(day);
+    if (dayNumber(start) >= shown) return null;
+    final lastDay = lastCoveredDayNumber(start, item.end);
+    if (lastDay < shown) return null;
+    final last = dayFromNumber(lastDay);
+    return '${localizations.formatShortMonthDay(start)} – '
+        '${localizations.formatShortMonthDay(last)}';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final event = item.event;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final localizations = MaterialLocalizations.of(context);
+    final hasLink = event.url != null && onUrlTap != null;
 
     if (!event.isDeadline) {
-      final time =
-          localizations.formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
+      final time = _dates(localizations) ??
+          localizations.formatTimeOfDay(TimeOfDay.fromDateTime(item.start));
       final dot = CircleAvatar(
         radius: 6,
         backgroundColor: ensureVisibleColor(
@@ -107,6 +184,13 @@ class _EventTile extends StatelessWidget {
       );
       return ListTile(
         contentPadding: EdgeInsets.zero,
+        onTap: hasLink ? () => onUrlTap!(event.url!) : null,
+        trailing: hasLink
+            ? const Tooltip(
+                message: 'Event link',
+                child: Icon(Icons.link),
+              )
+            : null,
         leading: alignWithDeadlines
             ? SizedBox.square(
                 dimension: _leadingSlot,
@@ -120,8 +204,7 @@ class _EventTile extends StatelessWidget {
       );
     }
 
-    final due =
-        event.recurrence == null ? event.date : atTimeOf(event.date, day);
+    final due = item.start;
     final countdown =
         countdownNow == null ? null : deadlineCountdown(due, now: countdownNow);
     final isClosed = countdown?.isPassed ?? false;
@@ -131,7 +214,7 @@ class _EventTile extends StatelessWidget {
     );
     final markerColor = isClosed ? colors.onSurfaceVariant : accent;
     final formattedTime = localizations.formatTimeOfDay(
-      TimeOfDay.fromDateTime(event.date),
+      TimeOfDay.fromDateTime(due),
       alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
     );
     final dueText = deadlineLabels.dueLabel(formattedTime);
@@ -151,8 +234,39 @@ class _EventTile extends StatelessWidget {
         ? TextStyle(color: colors.onSurfaceVariant.withAlpha(166))
         : null;
 
+    Widget? trailing;
+    if (hasLink && countdown != null) {
+      trailing = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _DeadlineBadge(
+            countdown: countdown,
+            label: deadlineLabels.formatCountdown(countdown),
+            accentColor: accent,
+          ),
+          const SizedBox(width: 8),
+          const Tooltip(
+            message: 'Event link',
+            child: Icon(Icons.link),
+          ),
+        ],
+      );
+    } else if (countdown != null) {
+      trailing = _DeadlineBadge(
+        countdown: countdown,
+        label: deadlineLabels.formatCountdown(countdown),
+        accentColor: accent,
+      );
+    } else if (hasLink) {
+      trailing = const Tooltip(
+        message: 'Event link',
+        child: Icon(Icons.link),
+      );
+    }
+
     return ListTile(
       contentPadding: EdgeInsets.zero,
+      onTap: hasLink ? () => onUrlTap!(event.url!) : null,
       leading: SizedBox.square(
         dimension: _leadingSlot,
         child: Center(
@@ -165,13 +279,7 @@ class _EventTile extends StatelessWidget {
       ),
       title: Text(event.title, style: titleStyle),
       subtitle: Text(subtitleText, style: subtitleStyle),
-      trailing: countdown == null
-          ? null
-          : _DeadlineBadge(
-              countdown: countdown,
-              label: deadlineLabels.formatCountdown(countdown),
-              accentColor: accent,
-            ),
+      trailing: trailing,
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/scheduler.dart';
 
 import '../date_utils.dart';
+import '../day_change.dart';
 import '../deadline.dart';
 import '../markday_controller.dart';
 import '../markday_event.dart';
@@ -20,6 +21,9 @@ import 'markday_day_events.dart';
 /// Recurring events are expanded from [startDate] (today by default) through
 /// [endDate] (90 days from [startDate] by default).
 ///
+/// An event that started before [startDate] but is still going on is listed
+/// under [startDate], with its dates in place of its time.
+///
 /// Give it the same [controller] as a [MarkdayCalendar] to link the two:
 /// selecting a day, or the first day of a range, scrolls the agenda to it, or
 /// to the next day that has events. Scrolling the agenda shows the month or
@@ -34,12 +38,14 @@ class MarkdayAgenda extends StatefulWidget {
     this.startDate,
     this.endDate,
     this.eventBuilder,
+    this.occurrenceBuilder,
+    this.onUrlTap,
     this.emptyState = const Text('No upcoming events.'),
     this.padding,
     this.controller,
     this.deadlineLabels = const MarkdayDeadlineLabels(),
     this.now,
-  });
+  }) : assert(eventBuilder == null || occurrenceBuilder == null);
 
   final List<MarkdayEvent> events;
 
@@ -59,6 +65,17 @@ class MarkdayAgenda extends StatefulWidget {
   /// occurrence.
   final Widget Function(BuildContext context, MarkdayEvent event, DateTime day)?
       eventBuilder;
+
+  /// Use instead of [eventBuilder] when a row needs the actual start time
+  /// or the original identity of a rescheduled occurrence.
+  final Widget Function(BuildContext context, MarkdayOccurrence occurrence)?
+      occurrenceBuilder;
+
+  /// Called when the user taps an event with a URL.
+  ///
+  /// The app decides how to open the URL. Ignored when [eventBuilder] or
+  /// [occurrenceBuilder] is set.
+  final void Function(Uri url)? onUrlTap;
 
   /// Shown when there are no upcoming events from [startDate] onward.
   final Widget emptyState;
@@ -84,7 +101,7 @@ class MarkdayAgenda extends StatefulWidget {
   State<MarkdayAgenda> createState() => _MarkdayAgendaState();
 }
 
-class _MarkdayAgendaState extends State<MarkdayAgenda> {
+class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   static const _gap = 16.0;
   static const _scrollDuration = Duration(milliseconds: 300);
 
@@ -307,25 +324,26 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> {
 
   Widget _dayEvents(
     DateTime day,
-    Map<DateTime, List<MarkdayEvent>> grouped,
+    Map<DateTime, List<MarkdayOccurrence>> grouped,
     DateTime referenceNow,
   ) {
     final eventBuilder = widget.eventBuilder;
-    return MarkdayDayEvents(
+    return DayOccurrenceList(
       day: day,
-      events: grouped[day]!,
+      occurrences: grouped[day]!,
       deadlineLabels: widget.deadlineLabels,
       showDeadlineCountdown: true,
       now: referenceNow,
-      eventBuilder: eventBuilder == null
-          ? null
-          : (context, event) => eventBuilder(context, event, day),
+      itemBuilder: eventBuilder == null
+          ? widget.occurrenceBuilder
+          : (context, item) => eventBuilder(context, item.event, day),
+      onUrlTap: widget.onUrlTap,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final referenceNow = widget.now ?? DateTime.now();
+    final referenceNow = widget.now ?? currentTime();
     final start = dateOnly(widget.startDate ?? referenceNow);
     final end = widget.endDate != null ? dateOnly(widget.endDate!) : null;
     final grouped = _groupUpcomingEvents(widget.events, start, end);
@@ -462,7 +480,7 @@ int _lowerBound(List<DateTime> days, DateTime day) {
   return low;
 }
 
-Map<DateTime, List<MarkdayEvent>> _groupUpcomingEvents(
+Map<DateTime, List<MarkdayOccurrence>> _groupUpcomingEvents(
   List<MarkdayEvent> events,
   DateTime start,
   DateTime? end,
@@ -470,19 +488,24 @@ Map<DateTime, List<MarkdayEvent>> _groupUpcomingEvents(
   if (end != null && end.isBefore(start)) return const {};
 
   final recurringEnd = end ?? DateTime(start.year, start.month, start.day + 90);
-  final grouped = <DateTime, List<MarkdayEvent>>{};
+  final grouped = <DateTime, List<MarkdayOccurrence>>{};
 
   for (final event in events) {
-    if (event.recurrence == null) {
-      final day = dateOnly(event.date);
-      if (!day.isBefore(start) && (end == null || !day.isAfter(end))) {
-        grouped.putIfAbsent(day, () => []).add(event);
+    final last = event.recurrence == null ? end ?? event.date : recurringEnd;
+    // Keep the latest ongoing repeat unless a session starts on the first
+    // day. Separate sessions moved onto that day each get their own row.
+    MarkdayOccurrence? ongoing;
+    for (final item in overlappingOccurrences(event, start, last)) {
+      final day = dateOnly(item.start);
+      if (day.isBefore(start)) {
+        ongoing = item;
+        continue;
       }
-      continue;
+      if (day == start) ongoing = null;
+      grouped.putIfAbsent(day, () => []).add(item);
     }
-
-    for (final occurrence in occurrencesBetween(event, start, recurringEnd)) {
-      grouped.putIfAbsent(dateOnly(occurrence), () => []).add(event);
+    if (ongoing != null) {
+      grouped.putIfAbsent(start, () => []).add(ongoing);
     }
   }
   return grouped;
