@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../date_utils.dart';
 import '../day_change.dart';
+import '../deadline.dart';
 import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
@@ -42,6 +43,8 @@ class MarkdayAgenda extends StatefulWidget {
     this.emptyState = const Text('No upcoming events.'),
     this.padding,
     this.controller,
+    this.deadlineLabels = const MarkdayDeadlineLabels(),
+    this.now,
   }) : assert(eventBuilder == null || occurrenceBuilder == null);
 
   final List<MarkdayEvent> events;
@@ -86,6 +89,13 @@ class MarkdayAgenda extends StatefulWidget {
   /// [MarkdayCalendar.onDaySelected]. It doesn't show the controller's
   /// `loadedEvents`, only [events], and it does not dispose the controller.
   final MarkdayController? controller;
+
+  /// Text used for deadline rows and countdown badges.
+  final MarkdayDeadlineLabels deadlineLabels;
+
+  /// Reference instant for deadline countdowns and closed state. Defaults to
+  /// `DateTime.now()`.
+  final DateTime? now;
 
   @override
   State<MarkdayAgenda> createState() => _MarkdayAgendaState();
@@ -315,11 +325,15 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   Widget _dayEvents(
     DateTime day,
     Map<DateTime, List<MarkdayOccurrence>> grouped,
+    DateTime referenceNow,
   ) {
     final eventBuilder = widget.eventBuilder;
     return DayOccurrenceList(
       day: day,
       occurrences: grouped[day]!,
+      deadlineLabels: widget.deadlineLabels,
+      showDeadlineCountdown: true,
+      now: referenceNow,
       itemBuilder: eventBuilder == null
           ? widget.occurrenceBuilder
           : (context, item) => eventBuilder(context, item.event, day),
@@ -329,7 +343,8 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
 
   @override
   Widget build(BuildContext context) {
-    final start = dateOnly(widget.startDate ?? currentTime());
+    final referenceNow = widget.now ?? currentTime();
+    final start = dateOnly(widget.startDate ?? referenceNow);
     final end = widget.endDate != null ? dateOnly(widget.endDate!) : null;
     final grouped = _groupUpcomingEvents(widget.events, start, end);
     _days = grouped.keys.toList()..sort();
@@ -343,7 +358,8 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
         padding: widget.padding,
         itemCount: _days.length,
         separatorBuilder: (_, __) => const SizedBox(height: _gap),
-        itemBuilder: (context, index) => _dayEvents(_days[index], grouped),
+        itemBuilder: (context, index) =>
+            _dayEvents(_days[index], grouped, referenceNow),
       );
     }
 
@@ -363,7 +379,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
         child: _DayRow(
           day: day,
           rows: _rows,
-          child: _dayEvents(day, grouped),
+          child: _dayEvents(day, grouped, referenceNow),
         ),
       );
     }

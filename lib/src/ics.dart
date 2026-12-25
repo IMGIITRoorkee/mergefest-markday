@@ -9,6 +9,8 @@ import 'recurrence.dart';
 ///
 /// Local series use floating times. UTC series and one-off events use UTC.
 /// An event with a [MarkdayEvent.end] after its start gets a `DTEND`.
+/// Deadlines ([MarkdayEvent.isDeadline]) omit `DTEND` and add
+/// `CATEGORIES:DEADLINE`.
 /// Each moved occurrence shares its series' `UID` and identifies the
 /// original start with `RECURRENCE-ID`.
 String eventsToIcs(
@@ -35,6 +37,7 @@ String eventsToIcs(
     final url = event.url;
     final footer = [
       _foldLine('SUMMARY:${_escapeText(event.title)}'),
+      if (event.isDeadline) 'CATEGORIES:DEADLINE',
       if (description != null && description.isNotEmpty)
         _foldLine('DESCRIPTION:${_escapeText(description)}'),
       if (url != null) _foldLine('URL:$url'),
@@ -42,7 +45,7 @@ String eventsToIcs(
     ];
     lines.addAll(header);
     final rule = event.recurrence;
-    final end = event.end;
+    final end = event.isDeadline ? null : event.end;
     if (rule == null) {
       lines.add('DTSTART:${_formatUtc(event.date)}');
       if (end != null && end.isAfter(event.date)) {

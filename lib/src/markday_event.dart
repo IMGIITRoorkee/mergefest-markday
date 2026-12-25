@@ -12,6 +12,7 @@ class MarkdayEvent {
     this.url,
     this.recurrence,
     this.group,
+    this.isDeadline = false,
   });
 
   final String title;
@@ -25,6 +26,9 @@ class MarkdayEvent {
   ///
   /// An end at midnight (`00:00`) finishes at the close of the previous day;
   /// an end before [date] is treated as ending at [date].
+  ///
+  /// Ignored when [isDeadline] is `true`, since a deadline is due at [date]
+  /// rather than spanning a range of time.
   final DateTime? end;
 
   /// Falls back to the theme's primary colour.
@@ -44,4 +48,12 @@ class MarkdayEvent {
   ///
   /// Events without a group share a single row at the bottom.
   final String? group;
+
+  /// Whether this represents a deadline due at [date] instead of an event.
+  ///
+  /// Deadlines are point-in-time markers, so [end] is ignored in layouts,
+  /// search spans, `.ics` exports, and calendar links. They appear as diamond
+  /// markers on the calendar, show "Due <time>" in event rows, and show a
+  /// countdown or "Closed" badge in [MarkdayAgenda].
+  final bool isDeadline;
 }

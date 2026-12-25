@@ -33,6 +33,7 @@ const double moreBlockWidth = 18;
 /// This is the one place that decides. All-day events can join the strip by
 /// returning true here as well.
 bool showsInAllDayStrip(MarkdayEvent event) {
+  if (event.isDeadline) return false;
   final end = event.end;
   if (end == null || !end.isAfter(event.date)) return false;
   final length = Duration(days: dayNumber(end) - dayNumber(event.date)) +

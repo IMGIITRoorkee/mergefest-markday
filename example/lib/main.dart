@@ -390,6 +390,7 @@ class _ExamplePageState extends State<ExamplePage>
   }
 
   void _showDay(DateTime day, List<MarkdayEvent> events) {
+    final now = DateTime.now();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -399,8 +400,10 @@ class _ExamplePageState extends State<ExamplePage>
           child: MarkdayDayEvents(
             day: day,
             events: events,
+            showDeadlineCountdown: true,
+            now: now,
             eventBuilder: (context, event) =>
-                _buildEventTile(context, event, day: day),
+                _buildEventTile(context, event, day: day, now: now),
           ),
         ),
       ),
@@ -535,16 +538,90 @@ class _ExamplePageState extends State<ExamplePage>
     BuildContext context,
     MarkdayEvent event, {
     required DateTime day,
+    DateTime? now,
   }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final localizations = MaterialLocalizations.of(context);
     final linkEvent =
         event.recurrence == null ? event : _occurrenceOn(event, day);
     final start = linkEvent.date;
-    final end = linkEvent.end;
+    final end = linkEvent.isDeadline ? null : linkEvent.end;
     final time = end != null && !DateUtils.isSameDay(day, start)
         ? '${localizations.formatShortMonthDay(start)} – '
             '${localizations.formatShortMonthDay(end.subtract(const Duration(microseconds: 1)))}'
-        : localizations.formatTimeOfDay(TimeOfDay.fromDateTime(start));
+        : localizations.formatTimeOfDay(
+            TimeOfDay.fromDateTime(start),
+            alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+          );
+    const deadlineLabels = MarkdayDeadlineLabels();
+    final countdown =
+        event.isDeadline ? deadlineCountdown(start, now: now) : null;
+    final isClosed = countdown?.isPassed ?? false;
+    final accent = ensureVisibleColor(
+      event.color ?? colors.primary,
+      colors.surface,
+    );
+
+    final Widget leading;
+    if (event.isDeadline) {
+      leading = SizedBox.square(
+        dimension: 18,
+        child: Center(
+          child: Icon(
+            isClosed ? Icons.flag_outlined : Icons.flag_rounded,
+            size: 18,
+            color: isClosed ? colors.onSurfaceVariant : accent,
+          ),
+        ),
+      );
+    } else {
+      leading = SizedBox.square(
+        dimension: 18,
+        child: Center(
+          child: CircleAvatar(radius: 6, backgroundColor: accent),
+        ),
+      );
+    }
+
+    final subtitleParts = [
+      if (event.isDeadline) deadlineLabels.dueLabel(time) else time,
+      if (event.description != null) event.description!,
+    ];
+
+    Widget? countdownBadge;
+    if (countdown != null) {
+      final Color bg;
+      final Color fg;
+      Border? border;
+      switch (countdown.status) {
+        case MarkdayDeadlineStatus.passed:
+          bg = colors.surfaceContainerHighest;
+          fg = colors.onSurfaceVariant;
+        case MarkdayDeadlineStatus.dueToday:
+          bg = colors.errorContainer;
+          fg = colors.onErrorContainer;
+        case MarkdayDeadlineStatus.upcoming:
+          bg = Color.alphaBlend(accent.withAlpha(28), colors.surface);
+          fg = ensureVisibleColor(accent, bg, minContrast: 4.5);
+          border = Border.all(color: accent.withAlpha(90));
+      }
+      countdownBadge = Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: bg,
+          border: border,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          deadlineLabels.formatCountdown(countdown),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: fg,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+    }
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
@@ -554,23 +631,32 @@ class _ExamplePageState extends State<ExamplePage>
                 linkEvent.url!,
                 mode: LaunchMode.externalApplication,
               ),
-      leading: CircleAvatar(
-        radius: 6,
-        backgroundColor: ensureVisibleColor(
-          event.color ?? Theme.of(context).colorScheme.primary,
-          Theme.of(context).colorScheme.surface,
-        ),
+      leading: leading,
+      title: Text(
+        event.title,
+        style: isClosed
+            ? TextStyle(
+                color: colors.onSurface.withAlpha(140),
+                decoration: TextDecoration.lineThrough,
+                decorationColor: colors.onSurface.withAlpha(140),
+              )
+            : (event.isDeadline
+                ? const TextStyle(fontWeight: FontWeight.w500)
+                : null),
       ),
-      title: Text(event.title),
       subtitle: Text(
-        [time, if (event.description != null) event.description!].join(' · '),
+        subtitleParts.join(' · '),
+        style: isClosed
+            ? TextStyle(color: colors.onSurfaceVariant.withAlpha(166))
+            : null,
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (countdownBadge != null) countdownBadge,
           if (event.url != null)
             const Padding(
-              padding: EdgeInsets.only(right: 8),
+              padding: EdgeInsetsDirectional.only(start: 8, end: 4),
               child: Tooltip(
                 message: 'Event link',
                 child: Icon(Icons.link),
@@ -599,7 +685,7 @@ class _ExamplePageState extends State<ExamplePage>
 
   /// [event] as it happens on [day], with the same time and length.
   MarkdayEvent _occurrenceOn(MarkdayEvent event, DateTime day) {
-    final end = event.end;
+    final end = event.isDeadline ? null : event.end;
     // Resolve an ongoing occurrence before building its calendar links.
     final span = end == null
         ? 0
@@ -617,6 +703,7 @@ class _ExamplePageState extends State<ExamplePage>
           year: start.year, month: start.month, day: start.day + span),
       color: event.color,
       description: event.description,
+      isDeadline: event.isDeadline,
       url: event.url,
     );
   }
@@ -636,14 +723,24 @@ class _EventLegend extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: type.color,
-                  shape: BoxShape.circle,
+              if (type == SampleEventType.deadline)
+                Transform.rotate(
+                  angle: 0.7853981633974483,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    color: type.color,
+                  ),
+                )
+              else
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: type.color,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-              ),
               const SizedBox(width: 6),
               Text(type.label, style: textStyle),
             ],
