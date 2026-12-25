@@ -13,18 +13,30 @@ import 'server_demo.dart';
 
 void main() => runApp(const ExampleApp());
 
-class ExampleApp extends StatelessWidget {
+class ExampleApp extends StatefulWidget {
   const ExampleApp({super.key});
+
+  @override
+  State<ExampleApp> createState() => _ExampleAppState();
+}
+
+class _ExampleAppState extends State<ExampleApp> {
+  Locale _locale = const Locale('en');
+
+  void _changeLocale(Locale locale) {
+    setState(() => _locale = locale);
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'markday example',
+      locale: _locale,
       // ignore: deprecated_member_use
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      // English comes first so that other languages fall back to it.
       supportedLocales: const [
         Locale('en'),
+        Locale('hi'),
         Locale('ar'),
         Locale('fa'),
         Locale('he'),
@@ -33,20 +45,29 @@ class ExampleApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B435E)),
       ),
-      // Follows the device's light or dark setting.
       darkTheme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF1B435E),
           brightness: Brightness.dark,
         ),
       ),
-      home: const ExamplePage(),
+      home: ExamplePage(
+        locale: _locale,
+        onLocaleChanged: _changeLocale,
+      ),
     );
   }
 }
 
 class ExamplePage extends StatefulWidget {
-  const ExamplePage({super.key});
+  const ExamplePage({
+    super.key,
+    required this.locale,
+    required this.onLocaleChanged,
+  });
+
+  final Locale locale;
+  final ValueChanged<Locale> onLocaleChanged;
 
   @override
   State<ExamplePage> createState() => _ExamplePageState();
@@ -183,6 +204,21 @@ class _ExamplePageState extends State<ExamplePage>
       appBar: AppBar(
         title: const Text('markday example'),
         actions: [
+          PopupMenuButton<Locale>(
+            tooltip: 'Change language',
+            icon: const Icon(Icons.language),
+            onSelected: widget.onLocaleChanged,
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: Locale('en'),
+                child: Text('English'),
+              ),
+              const PopupMenuItem(
+                value: Locale('hi'),
+                child: Text('हिन्दी'),
+              ),
+            ],
+          ),
           Builder(
             builder: (context) => IconButton(
               icon: const Icon(Icons.search),
