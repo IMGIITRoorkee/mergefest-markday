@@ -21,8 +21,7 @@ void main() {
     // Select Hindi.
     final hindiOption = find.byWidgetPredicate(
       (widget) =>
-          widget is PopupMenuItem<Locale> &&
-          widget.value == const Locale('hi'),
+          widget is PopupMenuItem<Locale> && widget.value == const Locale('hi'),
     );
 
     expect(hindiOption, findsOneWidget);
@@ -40,8 +39,7 @@ void main() {
 
     final englishOption = find.byWidgetPredicate(
       (widget) =>
-          widget is PopupMenuItem<Locale> &&
-          widget.value == const Locale('en'),
+          widget is PopupMenuItem<Locale> && widget.value == const Locale('en'),
     );
 
     await tester.tap(englishOption);
