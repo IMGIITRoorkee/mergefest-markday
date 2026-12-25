@@ -17,13 +17,25 @@ void showEventDetails(
   DateTime? day,
 }) {
   final localizations = MaterialLocalizations.of(context);
-  final date = localizations.formatFullDate(day ?? event.date);
+  final startDate = localizations.formatFullDate(day ?? event.date);
   final startTime =
       localizations.formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
+
   final endTime = event.end == null
       ? null
       : localizations.formatTimeOfDay(TimeOfDay.fromDateTime(event.end!));
-  final time = endTime == null ? startTime : '$startTime – $endTime';
+
+  final isMultiDay = event.end != null &&
+    event.end!.difference(event.date) >= const Duration(days: 1) &&
+    (event.date.year != event.end!.year ||
+        event.date.month != event.end!.month ||
+        event.date.day != event.end!.day);
+
+  final dateTime = isMultiDay
+      ? '${localizations.formatFullDate(event.date)}, $startTime – '
+          '${localizations.formatFullDate(event.end!)}, $endTime'
+      : '$startDate · ${endTime == null ? startTime : '$startTime – $endTime'}';
+
   final description = event.description;
 
   showModalBottomSheet<void>(
@@ -38,7 +50,7 @@ void showEventDetails(
           children: [
             Text(event.title, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
-            Text('$date · $time'),
+            Text(dateTime),
             const SizedBox(height: 8),
             Text('Type: ${_typeOf(event)}'),
             if (description != null && description.isNotEmpty) ...[
