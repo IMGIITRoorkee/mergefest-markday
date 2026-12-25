@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:markday/markday.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'event_details_sheet.dart';
 
 import 'add_event_dialog.dart';
 import 'event_search_delegate.dart';
@@ -547,6 +548,7 @@ class _ExamplePageState extends State<ExamplePage>
         : localizations.formatTimeOfDay(TimeOfDay.fromDateTime(start));
 
     return ListTile(
+      onTap: () => showEventDetails(context, event, day: day),
       contentPadding: EdgeInsets.zero,
       onTap: linkEvent.url == null
           ? null
