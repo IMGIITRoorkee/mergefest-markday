@@ -12,7 +12,21 @@ class MarkdayEvent {
     this.url,
     this.recurrence,
     this.group,
+    this.id,
   });
+
+  /// Optional stable identifier for this event, such as the ID from your server.
+  ///
+  /// A `null` or empty string (`""`) is treated as no ID. When set,
+  /// `eventsToIcs` derives the event's `UID` from it so edits keep the same
+  /// `UID`, and `withoutRepeats` / `MonthEventLoads` treat events with the
+  /// same ID as the same event with the newer copy winning.
+  ///
+  /// In [MarkdayCalendar], `withoutRepeats` receives `[...widget.events, ...loaded]`,
+  /// so when `eventLoader` returns an event with the same ID as one in
+  /// [MarkdayCalendar.events], the loader's copy wins and replaces the app's
+  /// local copy (including any local edit not yet saved).
+  final String? id;
 
   final String title;
 

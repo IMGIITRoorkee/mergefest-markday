@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
+import 'package:markday/src/event_loading.dart';
 import 'package:markday/src/material.dart';
 import 'package:markday/src/widgets/event_markers.dart';
 
@@ -568,5 +569,257 @@ void main() {
     controller.reloadEvents();
     await tester.pump();
     expect(loadingBar, findsNothing);
+  });
+
+  group('withoutRepeats and event ids', () {
+    test('collapses matching ids with the later entry winning in place', () {
+      final first = MarkdayEvent(
+        id: '42',
+        title: 'OA (6 PM)',
+        date: DateTime(2026, 12, 10, 18),
+      );
+      final other = MarkdayEvent(
+        id: '99',
+        title: 'Resume deadline',
+        date: DateTime(2026, 12, 11, 23, 59),
+      );
+      final updated = MarkdayEvent(
+        id: '42',
+        title: 'OA (7 PM)',
+        date: DateTime(2026, 12, 10, 19),
+      );
+
+      final result = withoutRepeats([first, other, updated]);
+
+      expect(result, [updated, other]);
+    });
+
+    test('treats empty id like null and keeps events differing only in end',
+        () {
+      final start = DateTime(2026, 12, 10, 9);
+      final shortNull = MarkdayEvent(
+        title: 'Interview',
+        date: start,
+        end: DateTime(2026, 12, 10, 10),
+      );
+      final shortEmpty = MarkdayEvent(
+        id: '',
+        title: 'Interview',
+        date: start,
+        end: DateTime(2026, 12, 10, 10),
+      );
+      final longEmpty = MarkdayEvent(
+        id: '',
+        title: 'Interview',
+        date: start,
+        end: DateTime(2026, 12, 10, 11),
+      );
+      final noEnd = MarkdayEvent(
+        title: 'Interview',
+        date: start,
+      );
+
+      final result = withoutRepeats([shortNull, shortEmpty, longEmpty, noEnd]);
+
+      expect(result, hasLength(3));
+      expect(result[0].end, DateTime(2026, 12, 10, 10));
+      expect(result[1].end, DateTime(2026, 12, 10, 11));
+      expect(result[2].end, isNull);
+    });
+
+    testWidgets('loader copy wins over widget.events with the same id',
+        (tester) async {
+      final server = FakeServer();
+      final controller = MarkdayController(initialMonth: DateTime(2026, 12));
+      addTearDown(controller.dispose);
+      List<MarkdayEvent>? tappedEvents;
+
+      final local = MarkdayEvent(
+        id: '42',
+        title: 'OA (6 PM local)',
+        date: DateTime(2026, 12, 10, 18),
+      );
+      final remote = MarkdayEvent(
+        id: '42',
+        title: 'OA (7 PM server)',
+        date: DateTime(2026, 12, 10, 19),
+      );
+
+      await tester.pumpWidget(wrap(MarkdayCalendar(
+        controller: controller,
+        events: [local],
+        eventLoader: server.load,
+        onDaySelected: (_, events) => tappedEvents = events,
+      )));
+
+      server.requests.single.answer.complete([remote]);
+      await tester.pump();
+
+      expect(dots, findsOneWidget);
+      await tester.tap(find.text('10'));
+      await tester.pump();
+      expect(tappedEvents, [remote]);
+    });
+
+    testWidgets('a newer month load updates an earlier cached month by id',
+        (tester) async {
+      final server = FakeServer();
+      final controller = MarkdayController(initialMonth: DateTime(2026, 12));
+      addTearDown(controller.dispose);
+
+      final oldVersion = MarkdayEvent(
+        id: 'oa-42',
+        title: 'OA (6 PM)',
+        date: DateTime(2027, 1, 2, 18),
+      );
+      final newVersion = MarkdayEvent(
+        id: 'oa-42',
+        title: 'OA (7 PM)',
+        date: DateTime(2027, 1, 2, 19),
+      );
+
+      await tester.pumpWidget(wrap(MarkdayCalendar(
+        controller: controller,
+        eventLoader: server.load,
+      )));
+
+      server.forGrid(decemberGrid).answer.complete([oldVersion]);
+      await tester.pump();
+      expect(controller.loadedEvents, [oldVersion]);
+
+      controller.nextMonth();
+      await finishSlide(tester);
+      server.forGrid(januaryGrid).answer.complete([newVersion]);
+      await tester.pump();
+      expect(controller.loadedEvents, [newVersion]);
+
+      controller.previousMonth();
+      await finishSlide(tester);
+      expect(controller.loadedEvents, [newVersion]);
+      expect(dots, findsOneWidget);
+    });
+
+    testWidgets('an out-of-order late response cannot overwrite a newer id',
+        (tester) async {
+      final server = FakeServer();
+      final controller = MarkdayController(initialMonth: DateTime(2026, 12));
+      addTearDown(controller.dispose);
+
+      final older = MarkdayEvent(
+        id: 'oa-42',
+        title: 'OA (6 PM)',
+        date: DateTime(2027, 1, 2, 18),
+      );
+      final newer = MarkdayEvent(
+        id: 'oa-42',
+        title: 'OA (7 PM)',
+        date: DateTime(2027, 1, 2, 19),
+      );
+
+      await tester.pumpWidget(wrap(MarkdayCalendar(
+        controller: controller,
+        eventLoader: server.load,
+      )));
+
+      // Move to January while December's request is still in flight.
+      controller.nextMonth();
+      await finishSlide(tester);
+
+      // January (request 2) answers first; December (request 1) answers late.
+      server.forGrid(januaryGrid).answer.complete([newer]);
+      await tester.pump();
+      server.forGrid(decemberGrid).answer.complete([older]);
+      await tester.pump();
+
+      expect(controller.loadedEvents, [newer]);
+      controller.previousMonth();
+      await finishSlide(tester);
+      expect(controller.loadedEvents, [newer]);
+    });
+
+    test('MonthEventLoads.clear resets cached per-id latest versions', () {
+      final loads = MonthEventLoads();
+      final dec = DateTime(2026, 12);
+      final jan = DateTime(2027, 1);
+
+      final oldVersion = MarkdayEvent(
+        id: 'oa-42',
+        title: 'OA (6 PM)',
+        date: DateTime(2027, 1, 2, 18),
+      );
+      final newVersion = MarkdayEvent(
+        id: 'oa-42',
+        title: 'OA (7 PM)',
+        date: DateTime(2027, 1, 2, 19),
+      );
+
+      final decReq = loads.start(dec);
+      final janReq = loads.start(jan);
+      expect(loads.finish(jan, janReq, [newVersion]), isTrue);
+      expect(loads.finish(dec, decReq, [oldVersion]), isTrue);
+      expect(loads.eventsFor(dec), [newVersion]);
+
+      // Clearing drops both cached months and the per-id latest table.
+      loads.clear();
+      expect(loads.eventsFor(dec), isEmpty);
+      expect(loads.eventsFor(jan), isEmpty);
+
+      // A new load after clear keeps its own version of the id.
+      final freshReq = loads.start(dec);
+      expect(loads.finish(dec, freshReq, [oldVersion]), isTrue);
+      expect(loads.eventsFor(dec), [oldVersion]);
+    });
+
+    testWidgets('reloadEvents clears per-id state and drops pre-reload answers',
+        (tester) async {
+      final server = FakeServer();
+      final controller = MarkdayController(initialMonth: DateTime(2026, 12));
+      addTearDown(controller.dispose);
+
+      final firstVersion = MarkdayEvent(
+        id: 'oa-42',
+        title: 'OA (6 PM)',
+        date: DateTime(2026, 12, 10, 18),
+      );
+      final staleInFlight = MarkdayEvent(
+        id: 'oa-42',
+        title: 'OA (stale)',
+        date: DateTime(2026, 12, 10, 17),
+      );
+      final reloadedVersion = MarkdayEvent(
+        id: 'oa-42',
+        title: 'OA (8 PM)',
+        date: DateTime(2026, 12, 10, 20),
+      );
+
+      await tester.pumpWidget(wrap(MarkdayCalendar(
+        controller: controller,
+        eventLoader: server.load,
+      )));
+      server.forGrid(decemberGrid).answer.complete([firstVersion]);
+      await tester.pump();
+      expect(controller.loadedEvents, [firstVersion]);
+
+      // Start a second month load that stays in flight across reloadEvents.
+      controller.nextMonth();
+      await finishSlide(tester);
+      final preReloadJan = server.forGrid(januaryGrid);
+
+      controller.reloadEvents();
+      await tester.pump();
+      expect(controller.loadedEvents, isEmpty);
+
+      // Post-reload answer wins, and pre-reload in-flight answer is dropped.
+      server.requests.last.answer.complete([reloadedVersion]);
+      preReloadJan.answer.complete([staleInFlight]);
+      await tester.pump();
+
+      expect(controller.loadedEvents, [reloadedVersion]);
+      controller.previousMonth();
+      await finishSlide(tester);
+      server.requests.last.answer.complete([firstVersion]);
+      await tester.pump();
+      expect(controller.loadedEvents, [firstVersion]);
+    });
   });
 }

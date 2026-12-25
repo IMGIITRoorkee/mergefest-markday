@@ -72,8 +72,10 @@ MarkdayDayEvents(
 Export events as an RFC 5545 `.ics` string:
 
 ```dart
-final ics = eventsToIcs(events);
+final ics = eventsToIcs(events, uidDomain: 'placement.example.com');
 ```
+
+Give events a stable `id` (such as your server's event ID) so edits keep the same `.ics` `UID` instead of creating duplicate entries on re-import. Set `uidDomain` to your own domain so the `UID` is `<encoded id>@<uidDomain>` and cannot collide with another app that uses the same ID (it defaults to `markday.imgiitroorkee.in`). Events without an `id` (`null` or `""`) keep the existing hash-based `UID`.
 
 One-off events export in UTC. Recurring events keep their original clock time.
 For example, a local Tuesday at 02:00 imports as Tuesday at 02:00 in the
