@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
+import 'package:markday/src/day_change.dart';
 import 'package:markday/src/material.dart';
 
 final start = DateTime(2027, 1, 1);
@@ -500,6 +501,35 @@ void main() {
       await pumpAgenda(tester, buildEvents());
       await tester.pumpAndSettle();
       expect(offsetFromTop(tester, eventDays.first), closeTo(0, 0.5));
+    });
+
+    testWidgets('a jump that midnight interrupts finishes once they are back',
+        (tester) async {
+      var now = DateTime(2027, 1, 1, 23, 59, 59, 900);
+      currentTime = () => now;
+      addTearDown(() => currentTime = DateTime.now);
+      Future<void> pumpToday(List<MarkdayEvent> events) =>
+          tester.pumpWidget(MaterialApp(
+            home: Scaffold(
+              body: MarkdayAgenda(events: events, controller: controller),
+            ),
+          ));
+
+      // Only today has events, so none are left after midnight.
+      await pumpToday([
+        for (var i = 0; i < 30; i++)
+          MarkdayEvent(title: 'Today $i', date: DateTime(2027, 1, 1, 9, i)),
+      ]);
+      controller.selectDay(may13);
+      await tester.pump();
+      now = DateTime(2027, 1, 2);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(find.text('No upcoming events.'), findsOneWidget);
+
+      await pumpToday(buildEvents());
+      await tester.pumpAndSettle();
+      expect(offsetFromTop(tester, may13), closeTo(0, 0.5));
     });
 
     testWidgets('a refresh after the jump keeps the scroll position',

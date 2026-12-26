@@ -108,6 +108,8 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   /// between are. Null means the first day, as in a plain list.
   DateTime? _anchorDay;
 
+  /// What the agenda lists, and its days in order. See [_updateDays].
+  Map<DateTime, List<MarkdayOccurrence>> _grouped = const {};
   List<DateTime> _days = const [];
   EdgeInsets _padding = EdgeInsets.zero;
 
@@ -138,6 +140,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   void initState() {
     super.initState();
     _scrollController.addListener(_handleScroll);
+    _updateDays();
     _attach(widget.controller);
   }
 
@@ -151,6 +154,30 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       _scrollingToDay = false;
       _returnTo = null;
       _attach(widget.controller);
+    }
+    _updateDays();
+  }
+
+  /// Without a `startDate` the agenda starts at today, so its days can change
+  /// at midnight too, with no new widget.
+  @override
+  void onNewDay() => _updateDays();
+
+  /// Works out the days again. This runs before the build, so when they all go
+  /// away the rows of the last build are still there to look at.
+  void _updateDays() {
+    final start = dateOnly(widget.startDate ?? currentTime());
+    final end = widget.endDate != null ? dateOnly(widget.endDate!) : null;
+    final daysBefore = _days;
+    _grouped = _groupUpcomingEvents(widget.events, start, end);
+    _days = _grouped.keys.toList()..sort();
+
+    if (widget.controller == null) return;
+    final returnTo = _returnTo;
+    if (_days.isEmpty) {
+      if (daysBefore.isNotEmpty) _rememberPlace(daysBefore);
+    } else if (returnTo != null) {
+      _returnToPlace(returnTo);
     }
   }
 
@@ -258,8 +285,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
     });
   }
 
-  /// Called in the build that finds no days, while the rows of the last one
-  /// are still there to look at.
+  /// Called when the days go away, before the build that removes their rows.
   void _rememberPlace(List<DateTime> daysBefore) {
     if (_scrollingToDay) {
       _returnTo = _scrollTarget;
@@ -273,7 +299,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
     _scrollingToDay = false;
   }
 
-  /// Called in the build that has days again, before it uses the anchor.
+  /// Called when there are days again, before the build that uses the anchor.
   void _returnToPlace((DateTime, double) place) {
     final (day, y) = place;
     final target = _days[math.min(_lowerBound(_days, day), _days.length - 1)];
@@ -382,18 +408,8 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
 
   @override
   Widget build(BuildContext context) {
-    final start = dateOnly(widget.startDate ?? currentTime());
-    final end = widget.endDate != null ? dateOnly(widget.endDate!) : null;
-    final grouped = _groupUpcomingEvents(widget.events, start, end);
-    final daysBefore = _days;
-    _days = grouped.keys.toList()..sort();
-
-    if (grouped.isEmpty) {
-      if (widget.controller != null && daysBefore.isNotEmpty) {
-        _rememberPlace(daysBefore);
-      }
-      return Center(child: widget.emptyState);
-    }
+    final grouped = _grouped;
+    if (grouped.isEmpty) return Center(child: widget.emptyState);
 
     if (widget.controller == null) {
       return ListView.separated(
@@ -403,9 +419,6 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
         itemBuilder: (context, index) => _dayEvents(_days[index], grouped),
       );
     }
-
-    final returnTo = _returnTo;
-    if (returnTo != null) _returnToPlace(returnTo);
 
     _padding =
         (widget.padding ?? EdgeInsets.zero).resolve(Directionality.of(context));
