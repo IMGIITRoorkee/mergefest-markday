@@ -541,10 +541,44 @@ class _ExamplePageState extends State<ExamplePage>
         event.recurrence == null ? event : _occurrenceOn(event, day);
     final start = linkEvent.date;
     final end = linkEvent.end;
-    final time = end != null && !DateUtils.isSameDay(day, start)
-        ? '${localizations.formatShortMonthDay(start)} – '
-            '${localizations.formatShortMonthDay(end.subtract(const Duration(microseconds: 1)))}'
-        : localizations.formatTimeOfDay(TimeOfDay.fromDateTime(start));
+    final startTime =
+        localizations.formatTimeOfDay(TimeOfDay.fromDateTime(start));
+    bool isAtMidnight(DateTime d) =>
+        d.hour == 0 &&
+        d.minute == 0 &&
+        d.second == 0 &&
+        d.millisecond == 0 &&
+        d.microsecond == 0;
+    final String time;
+    if (end != null && !DateUtils.isSameDay(day, start)) {
+      time = '${localizations.formatShortMonthDay(start)} – '
+          '${localizations.formatShortMonthDay(end.subtract(const Duration(microseconds: 1)))}';
+    } else if (end != null && end.isAfter(start)) {
+      final lastDay = end.subtract(const Duration(microseconds: 1));
+      if (DateUtils.isSameDay(start, lastDay)) {
+        if (isAtMidnight(start) && isAtMidnight(end)) {
+          time = localizations.formatShortMonthDay(start);
+        } else {
+          final endTime =
+              localizations.formatTimeOfDay(TimeOfDay.fromDateTime(end));
+          time = '$startTime – $endTime';
+        }
+      } else if (isAtMidnight(end)) {
+        if (isAtMidnight(start)) {
+          time = '${localizations.formatShortMonthDay(start)} – '
+              '${localizations.formatShortMonthDay(lastDay)}';
+        } else {
+          time = '$startTime – ${localizations.formatShortMonthDay(lastDay)}';
+        }
+      } else {
+        final endTime =
+            localizations.formatTimeOfDay(TimeOfDay.fromDateTime(end));
+        time = '$startTime – ${localizations.formatShortMonthDay(end)}, '
+            '$endTime';
+      }
+    } else {
+      time = startTime;
+    }
 
     return ListTile(
       contentPadding: EdgeInsets.zero,

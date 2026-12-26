@@ -118,12 +118,44 @@ class _EventTile extends StatelessWidget {
         '${localizations.formatShortMonthDay(last)}';
   }
 
+  String _timeLabel(MaterialLocalizations localizations) {
+    final ongoing = _dates(localizations);
+    if (ongoing != null) return ongoing;
+
+    final start = item.start;
+    final startTime =
+        localizations.formatTimeOfDay(TimeOfDay.fromDateTime(start));
+    final end = item.end;
+    if (end == null || !end.isAfter(start)) return startTime;
+
+    final lastDay = lastCoveredDayNumber(start, end);
+    if (lastDay == dayNumber(start)) {
+      if (isMidnight(start) && isMidnight(end)) {
+        return localizations.formatShortMonthDay(start);
+      }
+      final endTime =
+          localizations.formatTimeOfDay(TimeOfDay.fromDateTime(end));
+      return '$startTime – $endTime';
+    }
+
+    final last = dayFromNumber(lastDay);
+    if (isMidnight(end)) {
+      if (isMidnight(start)) {
+        return '${localizations.formatShortMonthDay(start)} – '
+            '${localizations.formatShortMonthDay(last)}';
+      }
+      return '$startTime – ${localizations.formatShortMonthDay(last)}';
+    }
+
+    final endTime = localizations.formatTimeOfDay(TimeOfDay.fromDateTime(end));
+    return '$startTime – ${localizations.formatShortMonthDay(end)}, $endTime';
+  }
+
   @override
   Widget build(BuildContext context) {
     final event = item.event;
     final localizations = MaterialLocalizations.of(context);
-    final time = _dates(localizations) ??
-        localizations.formatTimeOfDay(TimeOfDay.fromDateTime(item.start));
+    final time = _timeLabel(localizations);
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
