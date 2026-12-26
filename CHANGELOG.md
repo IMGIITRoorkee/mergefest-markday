@@ -9,6 +9,10 @@
 - Add optional `group` field to `MarkdayEvent` and `MarkdayTimeline` to display events on a horizontal date axis with one pinned row per group, two-dimensional scrolling, pinch/wheel zoom, and RTL support.
 - First version: a month calendar with event markers.
 - Export events to iCalendar (`.ics`) via `eventsToIcs`.
+- Import iCalendar (`.ics`) content with `parseIcs` and `parseIcsEvents`, including one-off events, all-day events, recurring events, exclusions, moved occurrences and embedded time zones.
+- Report unsupported recurrence rules through import diagnostics. Yearly recurrence rules are imported as one-off events using their first occurrence.
+- Allow applications to provide an optional timezone resolver for time zones not defined in the imported file.
+- Preserve cancelled recurring occurrences as excluded dates when importing iCalendar files.
 - `MarkdayDayEvents` lists the selected day's events.
 - `isDayEnabled` disables days that can't be selected.
 - Events can repeat daily, weekly or monthly with `MarkdayRecurrence`.

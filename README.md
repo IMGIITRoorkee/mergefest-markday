@@ -219,6 +219,45 @@ returns both January sessions. Each `MarkdayOccurrence` has the original
 `MarkdayCalendar.onOccurrencesSelected` or `MarkdayAgenda.occurrenceBuilder`
 to tell sessions apart even when they land at the same time.
 
+### Import an iCalendar file
+
+Parse an RFC 5545 `.ics` file using `parseIcs`:
+
+```dart
+final result = parseIcs(icsContent);
+
+// Events successfully imported.
+final events = result.events;
+
+// Issues encountered while importing.
+for (final diagnostic in result.diagnostics) {
+  print(diagnostic.message);
+}
+```
+
+`parseIcs` returns an `IcsParseResult` containing the imported events and
+diagnostics. Unsupported or invalid individual events can be reported
+without preventing other valid events from being imported.
+
+The importer supports:
+
+- One-off events and all-day events.
+- Event start and end times (`DTSTART` and `DTEND`).
+- Daily, weekly and monthly recurrence rules.
+- Excluded dates (`EXDATE`).
+- Recurrence date additions (`RDATE`).
+- Moved and cancelled recurring occurrences (`RECURRENCE-ID`).
+- Embedded time zone definitions (`VTIMEZONE`).
+
+Some recurrence features are not supported yet, including yearly recurrence
+rules and advanced rule properties such as `BYMONTH`, `BYSETPOS` and
+ordinal weekdays. A yearly event is imported as a one-off event using its
+first occurrence. Other unsupported recurrence rules are skipped and
+reported through diagnostics.
+
+For time zones not defined in the file, applications can provide an
+optional timezone resolver to `parseIcs`.
+
 `MarkdayRecurrence.fromRRule('FREQ=WEEKLY;BYDAY=TU,TH;COUNT=10', start: date)` reads the same rules from iCalendar's RRULE format.
 
 ### Control the calendar

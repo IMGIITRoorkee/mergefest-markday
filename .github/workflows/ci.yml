@@ -48,6 +48,11 @@ jobs:
       - name: Run tests
         run: flutter test
 
+      - name: Run timezone regression test in New York
+        env:
+          TZ: America/New_York
+        run: flutter test test/ics_import_test.dart --plain-name "Kolkata weekly recurrence uses calendar weekdays in New York"
+
       - name: Analyze the example app
         working-directory: example
         run: |
