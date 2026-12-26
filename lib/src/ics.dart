@@ -25,6 +25,10 @@ String eventsToIcs(
   String prodId = '-//IMG IIT Roorkee//markday//EN',
   String uidDomain = _defaultUidDomain,
 }) {
+  assert(
+    !RegExp(r'\s').hasMatch(uidDomain),
+    'uidDomain must not contain spaces or line breaks.',
+  );
   final stamp = (now ?? DateTime.now()).toUtc();
   final lines = <String>[
     'BEGIN:VCALENDAR',

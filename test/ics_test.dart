@@ -291,6 +291,29 @@ void main() {
       expect(_extractUid(ics, event.title), '42@markday.imgiitroorkee.in');
     });
 
+    test('asserts uidDomain has no spaces or line breaks', () {
+      final event = MarkdayEvent(
+        id: '42',
+        title: 'Online assessment',
+        date: DateTime.utc(2026, 12, 18, 12, 30),
+      );
+
+      for (final invalid in [
+        'placement iitr.ac.in',
+        'placement.iitr.ac.in\n',
+        'placement.iitr.ac.in\r\n',
+      ]) {
+        expect(
+          () => eventsToIcs(
+            [event],
+            now: DateTime.utc(2026, 12, 16),
+            uidDomain: invalid,
+          ),
+          throwsAssertionError,
+        );
+      }
+    });
+
     test('percent-encodes special characters in id and folds long UIDs', () {
       const rawId = 'oa 42@round/1 — 日本語テスト日本語テスト';
       final event = MarkdayEvent(

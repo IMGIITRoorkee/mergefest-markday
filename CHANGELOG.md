@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.1.0 (unreleased)
+- Add optional `id` to `MarkdayEvent` for stable `.ics` UIDs and deduplicating loaded events across months, optional `uidDomain` to `eventsToIcs`, and include `end` when matching loaded events without an `id`.
 - Add optional `url` to `MarkdayEvent` and `onUrlTap` callbacks to `MarkdayDayEvents` and `MarkdayAgenda` to open event links.
 
 - Move or restore individual sessions with `MarkdayRecurrence.rescheduled` and identify them by their original start.
