@@ -361,6 +361,197 @@ void main() {
     expect(offsetFromTop(tester, DateTime(2027, 2, 13)), closeTo(0, 0.5));
   });
 
+  group('when the events are replaced', () {
+    final may13 = DateTime(2027, 5, 13);
+
+    Future<void> pumpAgenda(WidgetTester tester, List<MarkdayEvent> events) =>
+        tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: MarkdayAgenda(
+              events: events,
+              startDate: start,
+              controller: controller,
+            ),
+          ),
+        ));
+
+    testWidgets('clearing them during a jump finishes it once they are back',
+        (tester) async {
+      await pumpAgenda(tester, buildEvents());
+      controller.selectDay(may13);
+      await pumpAgenda(tester, const []);
+      await tester.pumpAndSettle();
+      expect(find.text('No upcoming events.'), findsOneWidget);
+
+      await pumpAgenda(tester, buildEvents());
+      await tester.pumpAndSettle();
+      expect(offsetFromTop(tester, may13), closeTo(0, 0.5));
+      expect(months, [DateTime(2027, 5)]);
+    });
+
+    testWidgets('clearing them during a short scroll finishes it too',
+        (tester) async {
+      await pumpAgenda(tester, buildEvents());
+      controller.selectDay(DateTime(2027, 1, 9));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await pumpAgenda(tester, const []);
+      await tester.pumpAndSettle();
+
+      await pumpAgenda(tester, buildEvents());
+      await tester.pumpAndSettle();
+      expect(offsetFromTop(tester, DateTime(2027, 1, 9)), closeTo(0, 0.5));
+    });
+
+    testWidgets('clearing them after a scroll has finished keeps the place',
+        (tester) async {
+      final jan5 = DateTime(2027, 1, 5);
+      await pumpAgenda(tester, buildEvents());
+      controller.selectDay(jan5);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      final before = offsetFromTop(tester, jan5);
+
+      await pumpAgenda(tester, const []);
+      await tester.pumpAndSettle();
+      await pumpAgenda(tester, buildEvents());
+      await tester.pumpAndSettle();
+      expect(offsetFromTop(tester, jan5), closeTo(before, 0.5));
+      expect(before, closeTo(0, 0.5));
+    });
+
+    for (final selected in [null, may13, eventDays.last]) {
+      testWidgets('keeps the place scrolled to by hand, $selected selected',
+          (tester) async {
+        await pumpAgenda(tester, buildEvents());
+        if (selected != null) controller.selectDay(selected);
+        await tester.pumpAndSettle();
+        await tester.drag(find.byType(MarkdayAgenda),
+            Offset(0, selected == eventDays.last ? 330 : -330));
+        await tester.pumpAndSettle();
+        final before = {
+          for (final day in eventDays)
+            if (find.byKey(ValueKey(day)).evaluate().isNotEmpty)
+              day: offsetFromTop(tester, day),
+        };
+        final monthsBefore = [...months];
+
+        // Twice, the second time without waiting for the return to finish.
+        await pumpAgenda(tester, const []);
+        await pumpAgenda(tester, buildEvents());
+        await pumpAgenda(tester, const []);
+        await pumpAgenda(tester, buildEvents());
+        await tester.pumpAndSettle();
+        for (final MapEntry(key: day, value: y) in before.entries) {
+          if (y > -100 && y < 500) {
+            expect(offsetFromTop(tester, day), closeTo(y, 0.5));
+          }
+        }
+        expect(months, monthsBefore);
+      });
+    }
+
+    testWidgets('an agenda left at the start shows earlier days that load',
+        (tester) async {
+      await pumpAgenda(tester, buildEvents().skip(3).toList());
+      await pumpAgenda(tester, const []);
+      await pumpAgenda(tester, buildEvents());
+      await tester.pumpAndSettle();
+      expect(offsetFromTop(tester, eventDays.first), closeTo(0, 0.5));
+    });
+
+    testWidgets('a day selected while there are none is shown once they load',
+        (tester) async {
+      await pumpAgenda(tester, const []);
+      controller.selectDay(DateTime(2027, 3, 13));
+      controller.selectDay(may13);
+      await tester.pumpAndSettle();
+
+      await pumpAgenda(tester, buildEvents());
+      await tester.pumpAndSettle();
+      expect(offsetFromTop(tester, may13), closeTo(0, 0.5));
+      expect(months.last, DateTime(2027, 5));
+    });
+
+    testWidgets('a selection cleared before they load is not followed',
+        (tester) async {
+      await pumpAgenda(tester, const []);
+      controller.selectDay(may13);
+      controller.clearSelection();
+      await pumpAgenda(tester, buildEvents());
+      await tester.pumpAndSettle();
+      expect(offsetFromTop(tester, eventDays.first), closeTo(0, 0.5));
+    });
+
+    testWidgets('a selection in a controller since replaced is not followed',
+        (tester) async {
+      final old = MarkdayController(initialMonth: start);
+      addTearDown(old.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: MarkdayAgenda(
+            events: const [],
+            startDate: start,
+            controller: old,
+          ),
+        ),
+      ));
+      old.selectDay(may13);
+
+      await pumpAgenda(tester, buildEvents());
+      await tester.pumpAndSettle();
+      expect(offsetFromTop(tester, eventDays.first), closeTo(0, 0.5));
+    });
+
+    testWidgets('a refresh after the jump keeps the scroll position',
+        (tester) async {
+      await pumpAgenda(tester, const []);
+      controller.selectDay(may13);
+      await pumpAgenda(tester, buildEvents());
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(MarkdayAgenda), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      final before = offsetFromTop(tester, DateTime(2027, 5, 21));
+      await pumpAgenda(tester, buildEvents());
+      await tester.pumpAndSettle();
+      expect(offsetFromTop(tester, DateTime(2027, 5, 21)), before);
+    });
+  });
+
+  testWidgets('shows the month of the day at the top after a jump',
+      (tester) async {
+    final feb1 = DateTime(2027, 2, 1);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: MarkdayAgenda(
+          events: [
+            for (var i = 0; i < 60; i++)
+              // 1 February is taller than the day before it.
+              for (var n = 0; n < (i == 31 ? 5 : 1); n++)
+                MarkdayEvent(
+                  title: 'Event $i #$n',
+                  date: DateTime(2027, 1, 1 + i, 9 + n),
+                ),
+          ],
+          startDate: start,
+          controller: controller,
+        ),
+      ),
+    ));
+    controller.selectDay(feb1);
+    await tester.pumpAndSettle();
+    expect(offsetFromTop(tester, feb1), closeTo(0, 0.5));
+
+    final position =
+        tester.state<ScrollableState>(find.byType(Scrollable)).position;
+    // Far into 1 February, then in the gap above it, which is still January's.
+    for (final (offset, month) in [(250.0, 2), (-8.0, 1), (8.0, 2)]) {
+      position.jumpTo(offset);
+      await tester.pumpAndSettle();
+      expect(controller.month, DateTime(2027, month), reason: 'at $offset');
+    }
+  });
+
   testWidgets('scrolls only the agenda, not a scroll view around it',
       (tester) async {
     tester.view.physicalSize = const Size(800, 700);
