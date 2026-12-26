@@ -12,7 +12,20 @@ class MarkdayEvent {
     this.url,
     this.recurrence,
     this.group,
+    this.id,
   });
+
+  /// Optional stable identifier for this event, such as the ID from your server.
+  ///
+  /// A `null` or empty string (`""`) is treated as no ID. When set,
+  /// `eventsToIcs` derives the event's `UID` from it so edits keep the same
+  /// `UID`.
+  ///
+  /// With `eventLoader`, events with the same ID are treated as the same event:
+  /// the copy from the newer load wins across cached months, and a loaded copy
+  /// replaces one in [MarkdayCalendar.events] with the same ID (including any
+  /// unsaved local edit).
+  final String? id;
 
   final String title;
 
