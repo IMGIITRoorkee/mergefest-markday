@@ -2,6 +2,7 @@ import '../color_contrast.dart';
 import '../date_utils.dart';
 import '../markday_event.dart';
 import '../material.dart';
+import '../recurrence_description.dart';
 import '../recurrence.dart';
 
 /// The list of one day's events, by time of day.
@@ -114,7 +115,7 @@ class _EventTile extends StatelessWidget {
     final lastDay = lastCoveredDayNumber(start, item.end);
     if (lastDay < shown) return null;
     final last = dayFromNumber(lastDay);
-    return '${localizations.formatShortMonthDay(start)} – '
+    return '${localizations.formatShortMonthDay(start)} \u2013 '
         '${localizations.formatShortMonthDay(last)}';
   }
 
@@ -156,7 +157,17 @@ class _EventTile extends StatelessWidget {
     final event = item.event;
     final localizations = MaterialLocalizations.of(context);
     final time = _timeLabel(localizations);
+    final subtitle = [
+      time,
+      if (event.description != null) event.description!,
+    ].join(' · ');
 
+    final recurrenceDescription = event.recurrence == null
+        ? null
+        : describeRecurrence(
+            event.recurrence!,
+            start: event.date,
+          );
     return ListTile(
       contentPadding: EdgeInsets.zero,
       onTap: event.url != null && onUrlTap != null
@@ -176,9 +187,16 @@ class _EventTile extends StatelessWidget {
         ),
       ),
       title: Text(event.title),
-      subtitle: Text(
-        [time, if (event.description != null) event.description!].join(' · '),
-      ),
+      subtitle: recurrenceDescription == null
+          ? Text(subtitle)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(subtitle),
+                Text(recurrenceDescription),
+              ],
+            ),
     );
   }
 }

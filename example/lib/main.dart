@@ -580,6 +580,13 @@ class _ExamplePageState extends State<ExamplePage>
       time = startTime;
     }
 
+    final recurrenceDescription = event.recurrence == null
+        ? null
+        : describeRecurrence(
+            event.recurrence!,
+            start: event.date,
+          );
+
     return ListTile(
       contentPadding: EdgeInsets.zero,
       onTap: linkEvent.url == null
@@ -596,9 +603,24 @@ class _ExamplePageState extends State<ExamplePage>
         ),
       ),
       title: Text(event.title),
-      subtitle: Text(
-        [time, if (event.description != null) event.description!].join(' · '),
-      ),
+      subtitle: recurrenceDescription == null
+          ? Text(
+              [
+                time,
+                if (event.description != null) event.description!,
+              ].join(' · '),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text([
+                  time,
+                  if (event.description != null) event.description!,
+                ].join(' · ')),
+                Text(recurrenceDescription),
+              ],
+            ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -148,14 +148,12 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
       title: 'Algorithms class test',
       date: day(-14, 9),
       color: SampleEventType.test.color,
-      description: 'Every week',
       recurrence: MarkdayRecurrence(frequency: MarkdayFrequency.weekly),
     ),
     MarkdayEvent(
       title: 'Daily coding round',
       date: day(10, 21),
       color: SampleEventType.assessment.color,
-      description: '10 rounds, with one day off',
       recurrence: MarkdayRecurrence(
         frequency: MarkdayFrequency.daily,
         count: 11,
@@ -205,7 +203,6 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
       date: thisWeek(-7, 8),
       end: thisWeek(-7, 9),
       color: SampleEventType.test.color,
-      description: 'Every weekday for three weeks',
       recurrence: MarkdayRecurrence(
         frequency: MarkdayFrequency.weekly,
         weekdays: {1, 2, 3, 4, 5},

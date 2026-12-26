@@ -28,7 +28,7 @@ void main() {
       day: DateTime(2026, 12, 22),
       events: [camp],
     )));
-    expect(find.text('Dec 21 – Dec 22'), findsOneWidget);
+    expect(find.textContaining('Dec 21 – Dec 22'), findsOneWidget);
     expect(find.text('9:00 AM'), findsNothing);
   });
 
@@ -44,7 +44,7 @@ void main() {
       day: DateTime(2027, 1, 5),
       events: [camp],
     )));
-    expect(find.text('Jan 4 – Jan 5'), findsOneWidget);
+    expect(find.textContaining('Jan 4 – Jan 5'), findsOneWidget);
   });
 
   testWidgets('shows the date and a row per event, earliest first',
@@ -69,6 +69,22 @@ void main() {
         Theme.of(tester.element(find.text('OA'))).colorScheme.primary
       ],
     );
+  });
+
+  testWidgets('shows the recurrence sentence under a recurring event title',
+      (tester) async {
+    final recurring = MarkdayEvent(
+      title: 'Weekly mock interview',
+      date: DateTime(2026, 12, 7, 9),
+      recurrence: MarkdayRecurrence(frequency: MarkdayFrequency.weekly),
+    );
+
+    await tester.pumpWidget(
+      wrap(MarkdayDayEvents(day: day, events: [recurring])),
+    );
+
+    expect(find.text('Weekly mock interview'), findsOneWidget);
+    expect(find.text('Every Monday'), findsOneWidget);
   });
 
   testWidgets('builds rows with eventBuilder, earliest first', (tester) async {
@@ -154,6 +170,7 @@ void main() {
     expect(find.text('Linked assessment'), findsOneWidget);
     expect(find.byTooltip('Event link'), findsNothing);
   });
+
   testWidgets('shows the default empty state', (tester) async {
     await tester.pumpWidget(
       wrap(MarkdayDayEvents(day: day, events: const [])),
