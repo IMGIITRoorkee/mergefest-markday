@@ -279,7 +279,7 @@ void main() {
 
       expect(find.text('Monday, December 21, 2026'), findsOneWidget);
       expect(find.text('Hiring drive'), findsOneWidget);
-      expect(find.text('9:00 AM'), findsOneWidget);
+      expect(find.text('9:00 AM – Dec 23, 5:00 PM'), findsOneWidget);
     });
 
     testWidgets('respects endDate', (tester) async {
@@ -306,7 +306,7 @@ void main() {
         endDate: DateTime(2026, 12, 22),
       )));
       expect(find.text('Daily camp'), findsOneWidget);
-      expect(find.text('9:00 AM'), findsOneWidget);
+      expect(find.text('9:00 AM – Dec 23, 5:00 PM'), findsOneWidget);
     });
 
     testWidgets('a repeating event that is on is listed under the first day',
@@ -328,7 +328,7 @@ void main() {
       expect(find.text('Saturday, December 19, 2026'), findsOneWidget);
       expect(find.text('Weekend camp'), findsNWidgets(2));
       expect(find.text('Dec 12 – Dec 13'), findsOneWidget);
-      expect(find.text('9:00 AM'), findsOneWidget);
+      expect(find.text('9:00 AM – Dec 20, 5:00 PM'), findsOneWidget);
     });
   });
 }
