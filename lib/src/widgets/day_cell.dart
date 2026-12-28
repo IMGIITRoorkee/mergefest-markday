@@ -3,11 +3,16 @@ import '../material.dart';
 import '../markday_event.dart';
 import 'event_markers.dart';
 
+/// The default `eventCountLabel` of the calendars.
+String englishEventCount(int count) => count == 1 ? '1 event' : '$count events';
+
 class DayCell extends StatelessWidget {
   const DayCell({
     super.key,
     required this.day,
     required this.events,
+    required this.eventCount,
+    required this.eventCountLabel,
     required this.isOutsideMonth,
     required this.isToday,
     required this.isEnabled,
@@ -22,7 +27,13 @@ class DayCell extends StatelessWidget {
   });
 
   final DateTime day;
+
+  /// The events drawn as dots: only the single-day ones.
   final List<MarkdayEvent> events;
+
+  /// All the events on [day], including the multi-day ones drawn as bars.
+  final int eventCount;
+  final String Function(int count) eventCountLabel;
   final bool isOutsideMonth;
   final bool isToday;
   final bool isEnabled;
@@ -53,6 +64,13 @@ class DayCell extends StatelessWidget {
 
     final inBand = (joinsPrevious || joinsNext) && !isSelected;
 
+    final localizations = MaterialLocalizations.of(context);
+    final semanticLabel = [
+      localizations.formatFullDate(day),
+      if (isToday) localizations.currentDateLabel,
+      if (eventCount > 0) eventCountLabel(eventCount),
+    ].join(', ');
+
     final Color textColor;
     if (!isEnabled) {
       // Material's disabled-text opacity (38%).
@@ -78,48 +96,59 @@ class DayCell extends StatelessWidget {
       textColor = colors.onSurface;
     }
 
-    return InkWell(
-      canRequestFocus: false,
+    // One node for the whole cell, so a screen reader says the full date
+    // rather than the bare number, dots and "+N".
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: isEnabled,
+      selected: isSelected || joinsPrevious || joinsNext,
+      label: semanticLabel,
       onTap: isEnabled ? onTap : null,
-      customBorder: barsAreaHeight > 0
-          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
-          : const CircleBorder(),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
-          const SizedBox(height: topPadding),
-          SizedBox(
-            // Full width, so the band meets the next cell with no gap.
-            width: double.infinity,
-            height: dayNumberSize,
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final half = box.maxWidth / 2;
-                return Stack(
-                  alignment: Alignment.center,
-                  // The band reaches 1px into the next cell, so no thin seam
-                  // shows between days when the cell width is fractional.
-                  clipBehavior: Clip.none,
-                  children: [
-                    if (joinsPrevious || joinsNext)
-                      // Start and end, so the band also joins the right days
-                      // in right-to-left languages.
-                      PositionedDirectional(
-                        top: 0,
-                        bottom: 0,
-                        start: joinsPrevious ? -1 : half,
-                        end: joinsNext ? -1 : half,
-                        child: ColoredBox(color: colors.primaryContainer),
-                      ),
-                    _circle(colors, textColor, context),
-                  ],
-                );
-              },
+      excludeSemantics: true,
+      child: InkWell(
+        canRequestFocus: false,
+        onTap: isEnabled ? onTap : null,
+        customBorder: barsAreaHeight > 0
+            ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
+            : const CircleBorder(),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.start,
+          children: [
+            const SizedBox(height: topPadding),
+            SizedBox(
+              // Full width, so the band meets the next cell with no gap.
+              width: double.infinity,
+              height: dayNumberSize,
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final half = box.maxWidth / 2;
+                  return Stack(
+                    alignment: Alignment.center,
+                    // The band reaches 1px into the next cell, so no thin seam
+                    // shows between days when the cell width is fractional.
+                    clipBehavior: Clip.none,
+                    children: [
+                      if (joinsPrevious || joinsNext)
+                        // Start and end, so the band also joins the right days
+                        // in right-to-left languages.
+                        PositionedDirectional(
+                          top: 0,
+                          bottom: 0,
+                          start: joinsPrevious ? -1 : half,
+                          end: joinsNext ? -1 : half,
+                          child: ColoredBox(color: colors.primaryContainer),
+                        ),
+                      _circle(colors, textColor, context),
+                    ],
+                  );
+                },
+              ),
             ),
-          ),
-          const SizedBox(height: markersGap),
-          EventMarkers(events: events, isFaded: isPast),
-        ],
+            const SizedBox(height: markersGap),
+            EventMarkers(events: events, isFaded: isPast),
+          ],
+        ),
       ),
     );
   }

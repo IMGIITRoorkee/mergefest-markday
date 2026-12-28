@@ -26,6 +26,7 @@ class MarkdayContinuousCalendar extends StatefulWidget {
     this.highlightWeekends = true,
     this.isDayEnabled,
     this.onDaySelected,
+    this.eventCountLabel = englishEventCount,
   })  : assert(!firstOfMonth(firstMonth).isAfter(firstOfMonth(lastMonth))),
         assert(firstDayOfWeek >= DateTime.monday &&
             firstDayOfWeek <= DateTime.sunday);
@@ -41,6 +42,10 @@ class MarkdayContinuousCalendar extends StatefulWidget {
   final bool highlightWeekends;
   final bool Function(DateTime day)? isDayEnabled;
   final void Function(DateTime day, List<MarkdayEvent> events)? onDaySelected;
+
+  /// What a screen reader says for the number of events on a day. It is only
+  /// called with 1 or more. Defaults to English.
+  final String Function(int count) eventCountLabel;
 
   @override
   State<MarkdayContinuousCalendar> createState() => _ContinuousCalendarState();
@@ -237,6 +242,8 @@ class _ContinuousCalendarState extends State<MarkdayContinuousCalendar>
     return DayCell(
       day: day,
       events: events,
+      eventCount: events.length,
+      eventCountLabel: widget.eventCountLabel,
       isOutsideMonth: false,
       isToday: isSameDay(day, today),
       isEnabled: enabled,

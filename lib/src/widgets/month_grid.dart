@@ -18,6 +18,8 @@ class MonthGrid extends StatelessWidget {
     this.rangeStart,
     this.rangeEnd,
     required this.eventsOn,
+    required this.eventCountOn,
+    required this.eventCountLabel,
     required this.isDayEnabled,
     required this.onDayTap,
     required this.highlightWeekends,
@@ -34,6 +36,8 @@ class MonthGrid extends StatelessWidget {
   final DateTime? rangeStart;
   final DateTime? rangeEnd;
   final List<MarkdayEvent> Function(DateTime day) eventsOn;
+  final int Function(DateTime day) eventCountOn;
+  final String Function(int count) eventCountLabel;
   final bool Function(DateTime day) isDayEnabled;
   final ValueChanged<DateTime> onDayTap;
   final bool highlightWeekends;
@@ -102,6 +106,8 @@ class MonthGrid extends StatelessWidget {
                   child: DayCell(
                     day: day,
                     events: eventsOn(day),
+                    eventCount: eventCountOn(day),
+                    eventCountLabel: eventCountLabel,
                     isOutsideMonth: day.month != month.month,
                     isToday: isSameDay(day, today),
                     isEnabled: isDayEnabled(day),
@@ -129,12 +135,16 @@ class MonthGrid extends StatelessWidget {
               end: 0,
               top: DayCell.barsTop,
               height: barsHeight,
-              child: IgnorePointer(
-                child: WeekBarsOverlay(
-                  layout: layout,
-                  week: week,
-                  today: dateOnly(today),
-                  dimPastDays: dimPastDays,
+              // The day labels count these events, so reading the bars too
+              // would repeat them with no date.
+              child: ExcludeSemantics(
+                child: IgnorePointer(
+                  child: WeekBarsOverlay(
+                    layout: layout,
+                    week: week,
+                    today: dateOnly(today),
+                    dimPastDays: dimPastDays,
+                  ),
                 ),
               ),
             ),
