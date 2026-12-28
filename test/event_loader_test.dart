@@ -737,7 +737,9 @@ void main() {
       expect(controller.loadedEvents, [newer]);
     });
 
-    test('MonthEventLoads.clear resets cached per-id latest versions', () {
+    test(
+        'MonthEventLoads.clear drops cached months so a fresh load replaces them',
+        () {
       final loads = MonthEventLoads();
       final dec = DateTime(2026, 12);
       final jan = DateTime(2027, 1);
@@ -759,7 +761,7 @@ void main() {
       expect(loads.finish(dec, decReq, [oldVersion]), isTrue);
       expect(loads.eventsFor(dec), [newVersion]);
 
-      // Clearing drops both cached months and the per-id latest table.
+      // Clearing drops cached months so a later load starts fresh.
       loads.clear();
       expect(loads.eventsFor(dec), isEmpty);
       expect(loads.eventsFor(jan), isEmpty);

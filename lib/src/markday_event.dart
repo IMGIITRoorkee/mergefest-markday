@@ -22,9 +22,10 @@ class MarkdayEvent {
   /// `UID`.
   ///
   /// With `eventLoader`, events with the same ID are treated as the same event:
-  /// the copy from the newer load wins across cached months, and a loaded copy
-  /// replaces one in [MarkdayCalendar.events] with the same ID (including any
-  /// unsaved local edit).
+  /// the copy from the newer load wins across cached months, and within the
+  /// month it was loaded for, a loaded copy replaces one in
+  /// [MarkdayCalendar.events] with the same ID (including any unsaved local
+  /// edit).
   final String? id;
 
   final String title;
