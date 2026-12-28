@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
+import 'package:markday/src/day_change.dart';
 import 'package:markday/src/event_layout.dart';
+import 'package:markday/src/event_loading.dart';
 import 'package:markday/src/material.dart';
 import 'package:markday/src/timeline_layout.dart';
 import 'package:markday/src/week_layout.dart';
@@ -751,6 +753,304 @@ void main() {
         outlook.queryParameters['body'],
         'Portal closes strictly\nhttps://example.com/form',
       );
+    });
+
+    for (final linked in [false, true]) {
+      testWidgets(
+          'MarkdayAgenda switches to Closed right when due time passes'
+          '${linked ? ' (with controller)' : ''}', (tester) async {
+        var clock = DateTime(2026, 12, 22, 17, 58, 30);
+        currentTime = () => clock;
+        addTearDown(() => currentTime = DateTime.now);
+
+        Future<void> advance(Duration delta) async {
+          clock = clock.add(delta);
+          await tester.pump(delta);
+          await tester.pump();
+        }
+
+        final controller = linked ? MarkdayController() : null;
+        if (controller != null) addTearDown(controller.dispose);
+
+        await tester.pumpWidget(_wrap(MarkdayAgenda(
+          controller: controller,
+          events: [
+            MarkdayEvent(
+              title: 'Portal submission',
+              date: DateTime(2026, 12, 22, 18, 0),
+              description: 'Upload PDF',
+              isDeadline: true,
+            ),
+          ],
+        )));
+
+        expect(find.text('Due today'), findsOneWidget);
+        expect(find.text('Closed'), findsNothing);
+        expect(find.byIcon(Icons.flag_rounded), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.text('Portal submission')).style?.decoration,
+          isNull,
+        );
+
+        await advance(const Duration(seconds: 60));
+        await advance(const Duration(seconds: 29));
+        expect(find.text('Due today'), findsOneWidget);
+        expect(find.text('Closed'), findsNothing);
+
+        await advance(const Duration(seconds: 1));
+        expect(find.text('Closed'), findsOneWidget);
+        expect(find.text('Due today'), findsNothing);
+        expect(find.byIcon(Icons.flag_outlined), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.text('Portal submission')).style?.decoration,
+          TextDecoration.lineThrough,
+        );
+      });
+    }
+
+    testWidgets(
+        'MarkdayAgenda rebuilds on rescheduled due time and updated sooner deadlines',
+        (tester) async {
+      var clock = DateTime(2026, 12, 22, 17, 58, 0);
+      currentTime = () => clock;
+      addTearDown(() => currentTime = DateTime.now);
+
+      Future<void> advance(Duration delta) async {
+        clock = clock.add(delta);
+        await tester.pump(delta);
+        await tester.pump();
+      }
+
+      final original = DateTime(2026, 12, 22, 23, 59);
+      final moved = DateTime(2026, 12, 22, 18, 0);
+      final recurringDeadline = MarkdayEvent(
+        title: 'Lab handoff',
+        date: DateTime(2026, 12, 15, 23, 59),
+        isDeadline: true,
+        recurrence: MarkdayRecurrence(
+          frequency: MarkdayFrequency.weekly,
+          count: 2,
+          rescheduled: {original: moved},
+        ),
+      );
+
+      await tester
+          .pumpWidget(_wrap(MarkdayAgenda(events: [recurringDeadline])));
+      expect(find.text('Due today'), findsOneWidget);
+
+      // Update with a sooner deadline due in 20 seconds.
+      await tester.pumpWidget(_wrap(MarkdayAgenda(
+        events: [
+          recurringDeadline,
+          MarkdayEvent(
+            title: 'Quick form',
+            date: DateTime(2026, 12, 22, 17, 58, 20),
+            isDeadline: true,
+          ),
+        ],
+      )));
+
+      expect(find.text('Due today'), findsNWidgets(2));
+      await advance(const Duration(seconds: 20));
+      expect(find.text('Closed'), findsOneWidget);
+      expect(find.text('Due today'), findsOneWidget);
+
+      await advance(const Duration(seconds: 100));
+      expect(find.text('Closed'), findsNWidgets(2));
+      expect(find.text('Due today'), findsNothing);
+    });
+
+    testWidgets(
+        'MarkdayAgenda with explicit now does not switch when currentTime moves',
+        (tester) async {
+      var clock = DateTime(2026, 12, 22, 17, 59, 30);
+      currentTime = () => clock;
+      addTearDown(() => currentTime = DateTime.now);
+
+      await tester.pumpWidget(_wrap(MarkdayAgenda(
+        now: DateTime(2026, 12, 22, 17, 59, 30),
+        events: [
+          MarkdayEvent(
+            title: 'Pinned check',
+            date: DateTime(2026, 12, 22, 18, 0),
+            isDeadline: true,
+          ),
+        ],
+      )));
+
+      clock = DateTime(2026, 12, 22, 18, 5, 0);
+      await tester.pump(const Duration(minutes: 2));
+      expect(find.text('Due today'), findsOneWidget);
+      expect(find.text('Closed'), findsNothing);
+    });
+
+    testWidgets(
+        'MarkdayWeekView uses custom deadlineLabels for blocks and +N semantics',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+
+      final labels = MarkdayDeadlineLabels(
+        dueLabel: (time) => 'Échéance $time',
+      );
+
+      await tester.pumpWidget(_wrap(SizedBox(
+        width: 360,
+        height: 600,
+        child: MarkdayWeekView(
+          initialWeek: DateTime(2026, 12, 21),
+          deadlineLabels: labels,
+          events: [
+            MarkdayEvent(
+              title: 'Resume deadline',
+              date: DateTime(2026, 12, 22, 18, 0),
+              isDeadline: true,
+            ),
+            // Force a second deadline into the +N overflow on a narrow 360px week.
+            MarkdayEvent(
+              title: 'Overlap A',
+              date: DateTime(2026, 12, 23, 18, 0),
+              end: DateTime(2026, 12, 23, 19, 0),
+            ),
+            MarkdayEvent(
+              title: 'Overlap B',
+              date: DateTime(2026, 12, 23, 18, 0),
+              end: DateTime(2026, 12, 23, 19, 0),
+            ),
+            MarkdayEvent(
+              title: 'Hidden deadline',
+              date: DateTime(2026, 12, 23, 18, 0),
+              isDeadline: true,
+            ),
+          ],
+        ),
+      )));
+
+      expect(
+        find.bySemanticsLabel('Resume deadline, Échéance 6:00 PM'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+            '+2\nOverlap B, 6:00 PM – 7:00 PM\nHidden deadline, Échéance 6:00 PM'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    test(
+        'withoutRepeats keeps event and deadline with same title and date distinct',
+        () {
+      final date = DateTime(2026, 12, 22, 18, 0);
+      final event = MarkdayEvent(title: 'Placement check', date: date);
+      final deadline = MarkdayEvent(
+        title: 'Placement check',
+        date: date,
+        isDeadline: true,
+      );
+      final duplicateDeadline = MarkdayEvent(
+        title: 'Placement check',
+        date: date,
+        isDeadline: true,
+      );
+
+      final result = withoutRepeats([event, deadline, duplicateDeadline]);
+      expect(result, hasLength(2));
+      expect(result[0].isDeadline, isFalse);
+      expect(result[1].isDeadline, isTrue);
+    });
+
+    testWidgets(
+        'closed deadline title, subtitle, and badges meet >= 4.5 contrast in light and dark themes',
+        (tester) async {
+      final themes = {
+        'ThemeData.light': ThemeData.light(),
+        'ThemeData.dark': ThemeData.dark(),
+        'Seed.light': ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B435E)),
+        ),
+        'Seed.dark': ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF1B435E),
+            brightness: Brightness.dark,
+          ),
+        ),
+      };
+      final now = DateTime(2026, 12, 22, 12, 0);
+
+      for (final entry in themes.entries) {
+        final theme = entry.value;
+        final colors = theme.colorScheme;
+        await tester.pumpWidget(_wrap(
+          MarkdayAgenda(
+            startDate: DateTime(2026, 12, 22),
+            now: now,
+            events: [
+              MarkdayEvent(
+                title: 'Closed form',
+                date: DateTime(2026, 12, 22, 9, 0),
+                description: 'Registration closed',
+                isDeadline: true,
+              ),
+              MarkdayEvent(
+                title: 'Open today',
+                date: DateTime(2026, 12, 22, 23, 59),
+                isDeadline: true,
+              ),
+            ],
+          ),
+          theme: theme,
+        ));
+        await tester.pumpAndSettle();
+
+        final titleText = tester.widget<Text>(find.text('Closed form'));
+        final subtitleText =
+            tester.widget<Text>(find.text('Due 9:00 AM · Registration closed'));
+        expect(
+          colorContrastRatio(titleText.style!.color!, colors.surface),
+          greaterThanOrEqualTo(4.5),
+          reason: '${entry.key} closed title vs surface',
+        );
+        expect(
+          colorContrastRatio(subtitleText.style!.color!, colors.surface),
+          greaterThanOrEqualTo(4.5),
+          reason: '${entry.key} closed subtitle vs surface',
+        );
+        expect(
+          colorContrastRatio(
+              titleText.style!.color!, colors.surfaceContainerLow),
+          greaterThanOrEqualTo(4.5),
+          reason: '${entry.key} closed title vs surfaceContainerLow',
+        );
+        expect(
+          colorContrastRatio(
+              subtitleText.style!.color!, colors.surfaceContainerLow),
+          greaterThanOrEqualTo(4.5),
+          reason: '${entry.key} closed subtitle vs surfaceContainerLow',
+        );
+        expect(
+          colorContrastRatio(titleText.style!.color!, colors.surface),
+          lessThan(colorContrastRatio(colors.onSurface, colors.surface)),
+          reason: '${entry.key} closed title remains muted vs active title',
+        );
+
+        for (final badgeLabel in ['Closed', 'Due today']) {
+          final badgeText = tester.widget<Text>(find.text(badgeLabel));
+          final badgeBox = tester.widget<Container>(
+            find
+                .ancestor(
+                  of: find.text(badgeLabel),
+                  matching: find.byType(Container),
+                )
+                .first,
+          );
+          final bg = (badgeBox.decoration! as BoxDecoration).color!;
+          expect(
+            colorContrastRatio(badgeText.style!.color!, bg),
+            greaterThanOrEqualTo(4.5),
+            reason: '${entry.key} $badgeLabel badge contrast',
+          );
+        }
+      }
     });
   });
 }

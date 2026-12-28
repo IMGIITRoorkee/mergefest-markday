@@ -273,6 +273,33 @@ void main() {
     );
   });
 
+  testWidgets(
+      'an event and a deadline with the same title and date stay distinct',
+      (tester) async {
+    final server = FakeServer();
+    final controller = MarkdayController(initialMonth: DateTime(2026, 12));
+    final date = DateTime(2026, 12, 10, 9);
+
+    await tester.pumpWidget(wrap(MarkdayCalendar(
+      controller: controller,
+      eventLoader: server.load,
+    )));
+
+    server.requests.single.answer.complete([
+      MarkdayEvent(title: 'Placement drive', date: date),
+      MarkdayEvent(title: 'Placement drive', date: date, isDeadline: true),
+      MarkdayEvent(title: 'Placement drive', date: date, isDeadline: true),
+    ]);
+    await tester.pump();
+
+    expect(controller.loadedEvents, hasLength(2));
+    expect(
+      controller.loadedEvents.map((event) => event.isDeadline),
+      [false, true],
+    );
+    expect(dots, findsNWidgets(2));
+  });
+
   testWidgets('repeating events are the same only if their rules match',
       (tester) async {
     final server = FakeServer();

@@ -662,6 +662,17 @@ class _ExamplePageState extends State<ExamplePage>
       );
     }
 
+    final closedTitleColor = ensureVisibleColor(
+      colors.onSurface.withAlpha(166),
+      colors.surface,
+      minContrast: 4.5,
+    );
+    final closedSubtitleColor = ensureVisibleColor(
+      colors.onSurfaceVariant.withAlpha(204),
+      colors.surface,
+      minContrast: 4.5,
+    );
+
     return ListTile(
       contentPadding: EdgeInsets.zero,
       onTap: linkEvent.url == null
@@ -675,9 +686,9 @@ class _ExamplePageState extends State<ExamplePage>
         event.title,
         style: isClosed
             ? TextStyle(
-                color: colors.onSurface.withAlpha(140),
+                color: closedTitleColor,
                 decoration: TextDecoration.lineThrough,
-                decorationColor: colors.onSurface.withAlpha(140),
+                decorationColor: closedTitleColor,
               )
             : (event.isDeadline
                 ? const TextStyle(fontWeight: FontWeight.w500)
@@ -685,9 +696,7 @@ class _ExamplePageState extends State<ExamplePage>
       ),
       subtitle: Text(
         subtitleParts.join(' · '),
-        style: isClosed
-            ? TextStyle(color: colors.onSurfaceVariant.withAlpha(166))
-            : null,
+        style: isClosed ? TextStyle(color: closedSubtitleColor) : null,
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,

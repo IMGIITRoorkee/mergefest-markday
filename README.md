@@ -57,7 +57,7 @@ MarkdayEvent(
 )
 ```
 
-Deadlines ignore `end` in layouts, search spans, `.ics` exports, and calendar links (exporting as zero-duration point markers, with `CATEGORIES:DEADLINE` in `.ics`). They appear as diamond markers on the month calendar (prioritised ahead of ordinary dots on busy days), show `Due <time>` with a flag icon in `MarkdayDayEvents`, and display a countdown (`2 days left`, `Due today`) or `Closed` badge with strikethrough styling in `MarkdayAgenda`. Pass `deadlineLabels: MarkdayDeadlineLabels(...)` to translate or customize the deadline strings.
+Deadlines ignore `end` in layouts, search spans, `.ics` exports, and calendar links (exporting as zero-duration point markers, with `CATEGORIES:DEADLINE` in `.ics`). They appear as diamond markers on the month calendar (prioritised ahead of ordinary dots on busy days), show `Due <time>` with a flag icon in `MarkdayDayEvents`, and display a countdown (`2 days left`, `Due today`) or `Closed` badge with strikethrough styling in `MarkdayAgenda`. Pass `deadlineLabels: MarkdayDeadlineLabels(...)` to `MarkdayDayEvents`, `MarkdayAgenda`, or `MarkdayWeekView` to translate or customize the deadline strings.
 
 To start with a day selected, pass `initialSelectedDay`. The calendar opens on that day's month unless you also set `initialMonth`, and `onDaySelected` is not called for it:
 

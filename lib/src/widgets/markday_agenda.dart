@@ -153,6 +153,29 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       _scrollingToDay = false;
       _attach(widget.controller);
     }
+    rescheduleRebuildTimer();
+  }
+
+  @override
+  DateTime? nextRebuildTime(DateTime now) {
+    if (widget.now != null || !widget.events.any((e) => e.isDeadline)) {
+      return null;
+    }
+    final start = dateOnly(widget.startDate ?? now);
+    final end = widget.endDate != null ? dateOnly(widget.endDate!) : null;
+    final grouped = _groupUpcomingEvents(widget.events, start, end);
+    DateTime? next;
+    for (final items in grouped.values) {
+      for (final item in items) {
+        if (!item.event.isDeadline) continue;
+        final due = item.start;
+        if (!due.isAfter(now)) continue;
+        if (next == null || due.isBefore(next)) {
+          next = due;
+        }
+      }
+    }
+    return next;
   }
 
   void _attach(MarkdayController? controller) {

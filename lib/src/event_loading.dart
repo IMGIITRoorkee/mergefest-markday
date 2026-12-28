@@ -96,6 +96,7 @@ Object? _keyOf(MarkdayEvent event) {
     event.description,
     event.url,
     event.color,
+    event.isDeadline,
     rule == null
         ? null
         : (

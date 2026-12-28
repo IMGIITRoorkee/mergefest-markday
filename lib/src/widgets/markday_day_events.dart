@@ -1,5 +1,6 @@
 import '../color_contrast.dart';
 import '../date_utils.dart';
+import '../day_change.dart';
 import '../deadline.dart';
 import '../markday_event.dart';
 import '../material.dart';
@@ -106,7 +107,7 @@ class DayOccurrenceList extends StatelessWidget {
     final sorted = [...occurrences]
       ..sort((a, b) => compareTimeOfDay(a.start, b.start));
     final hasDeadline = sorted.any((item) => item.event.isDeadline);
-    final referenceNow = showDeadlineCountdown ? (now ?? DateTime.now()) : null;
+    final referenceNow = showDeadlineCountdown ? (now ?? currentTime()) : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,16 +256,25 @@ class _EventTile extends StatelessWidget {
       if (event.description != null) event.description!,
     ].join(' · ');
 
+    final closedTitleColor = ensureVisibleColor(
+      colors.onSurface.withAlpha(166),
+      colors.surface,
+      minContrast: 4.5,
+    );
+    final closedSubtitleColor = ensureVisibleColor(
+      colors.onSurfaceVariant.withAlpha(204),
+      colors.surface,
+      minContrast: 4.5,
+    );
     final titleStyle = isClosed
         ? TextStyle(
-            color: colors.onSurface.withAlpha(140),
+            color: closedTitleColor,
             decoration: TextDecoration.lineThrough,
-            decorationColor: colors.onSurface.withAlpha(140),
+            decorationColor: closedTitleColor,
           )
         : const TextStyle(fontWeight: FontWeight.w500);
-    final subtitleStyle = isClosed
-        ? TextStyle(color: colors.onSurfaceVariant.withAlpha(166))
-        : null;
+    final subtitleStyle =
+        isClosed ? TextStyle(color: closedSubtitleColor) : null;
 
     Widget? trailing;
     if (hasLink && countdown != null) {
