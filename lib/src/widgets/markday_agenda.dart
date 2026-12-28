@@ -95,7 +95,8 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   static const _gap = 16.0;
   static const _scrollDuration = Duration(milliseconds: 300);
 
-  final ScrollController _scrollController = ScrollController();
+  /// Replaced when the agenda goes back to a place, so the list is built there.
+  ScrollController _scrollController = ScrollController();
 
   /// The day rows that are built right now, so the agenda can find the one at
   /// the top and scroll to one without guessing heights.
@@ -147,7 +148,8 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   @override
   void didUpdateWidget(covariant MarkdayAgenda oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
+    final newController = oldWidget.controller != widget.controller;
+    if (newController) {
       oldWidget.controller?.removeListener(_handleControllerChanged);
       _anchorDay = null;
       _scrollGeneration++;
@@ -155,7 +157,8 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       _returnTo = null;
       _attach(widget.controller);
     }
-    _updateDays();
+    // The place on screen belongs to the old controller.
+    _updateDays(rememberPlace: !newController);
   }
 
   /// Without a `startDate` the agenda starts at today, so its days can change
@@ -165,7 +168,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
 
   /// Works out the days again. This runs before the build, so when they all go
   /// away the rows of the last build are still there to look at.
-  void _updateDays() {
+  void _updateDays({bool rememberPlace = true}) {
     final start = dateOnly(widget.startDate ?? currentTime());
     final end = widget.endDate != null ? dateOnly(widget.endDate!) : null;
     final daysBefore = _days;
@@ -175,7 +178,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
     if (widget.controller == null) return;
     final returnTo = _returnTo;
     if (_days.isEmpty) {
-      if (daysBefore.isNotEmpty) _rememberPlace(daysBefore);
+      if (rememberPlace && daysBefore.isNotEmpty) _rememberPlace(daysBefore);
     } else if (returnTo != null) {
       _returnToPlace(returnTo);
     }
@@ -308,14 +311,17 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
     _scrollTarget = place;
     _scrollingToDay = true;
     _anchorDay = target == _days.first ? null : target;
+
+    final oldScrollController = _scrollController;
+    _scrollController = ScrollController(
+      initialScrollOffset: target == day && _anchorDay != null ? -y : 0,
+      // An offset saved in a PageStorage would be used instead of this one.
+      keepScrollOffset: false,
+    )..addListener(_handleScroll);
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || generation != _scrollGeneration) return;
-      if (target == day && _anchorDay != null && _scrollController.hasClients) {
-        _scrollController.jumpTo(-y);
-      }
-      SchedulerBinding.instance
-          .addPostFrameCallback((_) => _fillEnd(generation));
-      SchedulerBinding.instance.scheduleFrame();
+      // Only now has a list that was still on screen let go of it.
+      oldScrollController.dispose();
+      _fillEnd(generation);
     });
   }
 
@@ -442,6 +448,8 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
     }
 
     return CustomScrollView(
+      // A new scroll controller only sets the offset of a new list.
+      key: ObjectKey(_scrollController),
       controller: _scrollController,
       center: _centerKey,
       slivers: [

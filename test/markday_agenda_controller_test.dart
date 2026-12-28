@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
 import 'package:markday/src/day_change.dart';
@@ -501,6 +503,118 @@ void main() {
       await pumpAgenda(tester, buildEvents());
       await tester.pumpAndSettle();
       expect(offsetFromTop(tester, eventDays.first), closeTo(0, 0.5));
+    });
+
+    testWidgets('a controller replaced as they are cleared starts at the top',
+        (tester) async {
+      final old = MarkdayController(initialMonth: start);
+      addTearDown(old.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: MarkdayAgenda(
+            events: buildEvents(),
+            startDate: start,
+            controller: old,
+          ),
+        ),
+      ));
+      old.selectDay(may13);
+      await tester.pumpAndSettle();
+      expect(offsetFromTop(tester, may13), closeTo(0, 0.5));
+
+      await pumpAgenda(tester, const []);
+      await tester.pumpAndSettle();
+      await pumpAgenda(tester, buildEvents());
+      await tester.pumpAndSettle();
+      expect(offsetFromTop(tester, eventDays.first), closeTo(0, 0.5));
+      expect(months, isEmpty);
+    });
+
+    testWidgets('the first frame with them back is already at the same place',
+        (tester) async {
+      await pumpAgenda(tester, buildEvents());
+      controller.selectDay(may13);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(MarkdayAgenda), const Offset(0, -40));
+      await tester.pumpAndSettle();
+      final before = offsetFromTop(tester, may13);
+      expect(before, lessThan(-10));
+
+      // Twice, as the second time the scroll position is no longer the first.
+      for (var i = 0; i < 2; i++) {
+        await pumpAgenda(tester, const []);
+        await pumpAgenda(tester, buildEvents());
+        for (var frame = 0; frame < 4; frame++) {
+          expect(offsetFromTop(tester, may13), closeTo(before, 0.5),
+              reason: 'reload $i, frame $frame');
+          await tester.pump();
+        }
+      }
+
+      // Scrolling still moves the calendar.
+      await tester.drag(find.byType(MarkdayAgenda), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      expect(months.last, DateTime(2027, 6));
+    });
+
+    testWidgets('an offset saved for the page does not replace the place',
+        (tester) async {
+      Future<void> pumpKept(List<MarkdayEvent> events) =>
+          tester.pumpWidget(MaterialApp(
+            home: Scaffold(
+              body: MarkdayAgenda(
+                key: const PageStorageKey('agenda'),
+                events: events,
+                startDate: start,
+                controller: controller,
+              ),
+            ),
+          ));
+
+      await pumpKept(buildEvents());
+      await tester.drag(find.byType(MarkdayAgenda), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      final shown = eventDays.firstWhere((day) =>
+          find.text(heading(day)).evaluate().isNotEmpty &&
+          offsetFromTop(tester, day) > 0);
+      final before = offsetFromTop(tester, shown);
+
+      await pumpKept(const []);
+      await pumpKept(buildEvents());
+      expect(offsetFromTop(tester, shown), closeTo(before, 0.5));
+    });
+
+    testWidgets('they can go away and come back between two frames',
+        (tester) async {
+      var now = DateTime(2027, 1, 1, 23, 59, 59, 900);
+      currentTime = () => now;
+      addTearDown(() => currentTime = DateTime.now);
+      var events = [
+        for (var i = 0; i < 30; i++)
+          MarkdayEvent(title: 'Today $i', date: DateTime(2027, 1, 1, 9, i)),
+      ];
+      late StateSetter update;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(builder: (context, setState) {
+            update = setState;
+            return MarkdayAgenda(events: events, controller: controller);
+          }),
+        ),
+      ));
+      controller.selectDay(may13);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+
+      // Midnight takes today's events away, and new ones load before the next
+      // frame, so the list is never taken off the screen.
+      now = DateTime(2027, 1, 2);
+      Timer(const Duration(milliseconds: 10),
+          () => update(() => events = buildEvents()));
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(offsetFromTop(tester, may13), closeTo(0, 0.5));
+      await tester.pumpAndSettle();
+      expect(offsetFromTop(tester, may13), closeTo(0, 0.5));
     });
 
     testWidgets('a jump that midnight interrupts finishes once they are back',
