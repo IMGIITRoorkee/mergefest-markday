@@ -5,17 +5,30 @@ import 'markday_event.dart';
 import 'markday_recurrence.dart';
 import 'recurrence.dart';
 
+const _defaultUidDomain = 'markday.imgiitroorkee.in';
+
 /// Serializes [events] into an RFC 5545 compliant iCalendar (`.ics`) string.
 ///
 /// Local series use floating times. UTC series and one-off events use UTC.
 /// An event with a [MarkdayEvent.end] after its start gets a `DTEND`.
 /// Each moved occurrence shares its series' `UID` and identifies the
 /// original start with `RECURRENCE-ID`.
+///
+/// Events with a non-empty [MarkdayEvent.id] use `<encoded id>@<uidDomain>`
+/// as their `UID`, so edits keep the same `UID`. Apps should pass their own
+/// [uidDomain] to avoid collisions when calendars import feeds from multiple
+/// apps. Events without an `id` keep the legacy hash-based `UID` at
+/// `markday.imgiitroorkee.in`.
 String eventsToIcs(
   List<MarkdayEvent> events, {
   DateTime? now,
   String prodId = '-//IMG IIT Roorkee//markday//EN',
+  String uidDomain = _defaultUidDomain,
 }) {
+  assert(
+    !RegExp(r'\s').hasMatch(uidDomain),
+    'uidDomain must not contain spaces or line breaks.',
+  );
   final stamp = (now ?? DateTime.now()).toUtc();
   final lines = <String>[
     'BEGIN:VCALENDAR',
@@ -28,7 +41,7 @@ String eventsToIcs(
   for (final event in events) {
     final header = [
       'BEGIN:VEVENT',
-      _foldLine('UID:${_buildUid(event)}'),
+      _foldLine('UID:${_buildUid(event, uidDomain)}'),
       'DTSTAMP:${_formatUtc(stamp)}',
     ];
     final description = event.description;
@@ -111,7 +124,12 @@ Iterable<String> _seriesLines(
   }
 }
 
-String _buildUid(MarkdayEvent event) {
+String _buildUid(MarkdayEvent event, String uidDomain) {
+  final id = event.id;
+  if (id != null && id.isNotEmpty) {
+    final domain = uidDomain.isEmpty ? _defaultUidDomain : uidDomain;
+    return '${Uri.encodeComponent(id)}@$domain';
+  }
   final startUtc = event.date.toUtc();
   final start = _formatUtc(startUtc);
   final payload =
@@ -120,7 +138,7 @@ String _buildUid(MarkdayEvent event) {
   final h2 = _fnv1a32(payload, 0x010003);
   final hex =
       '${h1.toRadixString(16).padLeft(8, '0')}${h2.toRadixString(16).padLeft(8, '0')}';
-  return '$start-$hex@markday.imgiitroorkee.in';
+  return '$start-$hex@$_defaultUidDomain';
 }
 
 int _fnv1a32(String input, int offsetBasis) {

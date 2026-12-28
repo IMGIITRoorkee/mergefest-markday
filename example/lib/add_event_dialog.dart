@@ -14,6 +14,8 @@ class AddEventDialog extends StatefulWidget {
 }
 
 class _AddEventDialogState extends State<AddEventDialog> {
+  static var _nextId = 0;
+
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   late DateTime _date = widget.initialDate;
@@ -46,6 +48,7 @@ class _AddEventDialogState extends State<AddEventDialog> {
     Navigator.pop(
       context,
       MarkdayEvent(
+        id: 'user-${DateTime.now().microsecondsSinceEpoch}-${_nextId++}',
         title: _titleController.text.trim(),
         date: DateTime(
           _date.year,
