@@ -12,6 +12,7 @@ typedef MarkdayEventLoader = Future<List<MarkdayEvent>> Function(
 /// What has been loaded for each month, keyed by the first of the month.
 class MonthEventLoads {
   final _months = <DateTime, _MonthLoad>{};
+  final _latestById = <String, ({int request, MarkdayEvent event})>{};
   var _requests = 0;
 
   List<MarkdayEvent> eventsFor(DateTime month) =>
@@ -41,13 +42,65 @@ class MonthEventLoads {
 
   /// Keeps [events] for [month], or returns false when the answer is too late
   /// to use: a newer request for the month was made, or [clear] was called.
+  ///
+  /// For events with a non-empty [MarkdayEvent.id], the version from the
+  /// highest request number wins across all loaded months. An out-of-order
+  /// response from an earlier request keeps the newer version instead of
+  /// overwriting it.
   bool finish(DateTime month, int request, List<MarkdayEvent> events) {
     final load = _months[month];
     if (load == null || load.request != request) return false;
+    final deduped = withoutRepeats(events);
+    final updatedIds = <String>{};
+    final resolved = <MarkdayEvent>[];
+
+    for (final event in deduped) {
+      final id = event.id;
+      if (id == null || id.isEmpty) {
+        resolved.add(event);
+        continue;
+      }
+      final existing = _latestById[id];
+      if (existing == null || request >= existing.request) {
+        _latestById[id] = (request: request, event: event);
+        if (existing != null) updatedIds.add(id);
+        resolved.add(event);
+      } else {
+        resolved.add(existing.event);
+      }
+    }
+
     _months[month] = _MonthLoad(
       request: request,
-      events: List.unmodifiable(withoutRepeats(events)),
+      events: List.unmodifiable(resolved),
     );
+
+    if (updatedIds.isNotEmpty) {
+      for (final entry in _months.entries) {
+        if (entry.key == month) continue;
+        final cached = entry.value;
+        final cachedEvents = cached.events;
+        if (cachedEvents == null) continue;
+        var changed = false;
+        final refreshed = [
+          for (final event in cachedEvents)
+            if (event.id != null && updatedIds.contains(event.id))
+              () {
+                final latest = _latestById[event.id!]!.event;
+                if (!identical(latest, event)) changed = true;
+                return latest;
+              }()
+            else
+              event,
+        ];
+        if (changed) {
+          _months[entry.key] = _MonthLoad(
+            request: cached.request,
+            events: List.unmodifiable(refreshed),
+          );
+        }
+      }
+    }
     return true;
   }
 
@@ -59,8 +112,12 @@ class MonthEventLoads {
     return true;
   }
 
-  /// Forgets every month. Answers to earlier requests are then ignored.
-  void clear() => _months.clear();
+  /// Forgets every month and cached per-id latest versions. Answers to earlier
+  /// requests are then ignored.
+  void clear() {
+    _months.clear();
+    _latestById.clear();
+  }
 }
 
 class _MonthLoad {
@@ -73,17 +130,33 @@ class _MonthLoad {
   bool get loading => events == null && error == null;
 }
 
-/// [events] with each event only once, keeping the first of any repeats.
+/// [events] with each event only once.
 ///
-/// Two events are the same when every field matches, including the rule they
-/// repeat by. A server can send one event in the answers for two months, as
-/// the grid of each shows days of the other.
+/// Events with a non-empty [MarkdayEvent.id] collapse to one entry where the
+/// later entry in [events] wins (keeping the first occurrence's position).
+/// Events without an `id` (`null` or `""`) are the same when every field
+/// matches, including [MarkdayEvent.end] and the rule they repeat by, keeping
+/// the first occurrence. A server can send one event in the answers for two
+/// months, as the grid of each shows days of the other.
 List<MarkdayEvent> withoutRepeats(List<MarkdayEvent> events) {
+  final result = <MarkdayEvent>[];
+  final indexById = <String, int>{};
   final seen = <Object?>{};
-  return [
-    for (final event in events)
-      if (seen.add(_keyOf(event))) event,
-  ];
+  for (final event in events) {
+    final id = event.id;
+    if (id != null && id.isNotEmpty) {
+      final existingIndex = indexById[id];
+      if (existingIndex != null) {
+        result[existingIndex] = event;
+      } else {
+        indexById[id] = result.length;
+        result.add(event);
+      }
+    } else if (seen.add(_keyOf(event))) {
+      result.add(event);
+    }
+  }
+  return result;
 }
 
 Object? _keyOf(MarkdayEvent event) {
@@ -93,6 +166,7 @@ Object? _keyOf(MarkdayEvent event) {
   return (
     event.title,
     event.date,
+    event.end,
     event.description,
     event.url,
     event.color,

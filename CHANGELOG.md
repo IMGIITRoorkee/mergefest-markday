@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.1.0 (unreleased)
+- Add optional `id` to `MarkdayEvent` for stable `.ics` UIDs and deduplicating loaded events across months, optional `uidDomain` to `eventsToIcs`, and include `end` when matching loaded events without an `id`.
 - `MarkdayDayEvents` and `MarkdayAgenda` now show event end times (and end dates for multi-day events, or the date for full-day midnight-to-midnight events).
 - Add optional `url` to `MarkdayEvent` and `onUrlTap` callbacks to `MarkdayDayEvents` and `MarkdayAgenda` to open event links.
 

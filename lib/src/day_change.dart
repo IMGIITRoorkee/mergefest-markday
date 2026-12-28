@@ -19,7 +19,7 @@ mixin RebuildOnNewDay<T extends StatefulWidget> on State<T> {
   late DateTime _day;
   DateTime? _scheduledTarget;
   DateTime? _lastChecked;
-  late Timer _dayTimer;
+  Timer? _dayTimer;
 
   @override
   void initState() {
@@ -44,11 +44,11 @@ mixin RebuildOnNewDay<T extends StatefulWidget> on State<T> {
     if (!mounted) return;
     final target = nextRebuildTime(currentTime());
     if (target == _scheduledTarget) return;
-    _dayTimer.cancel();
     _waitForNewDay();
   }
 
   void _waitForNewDay() {
+    _dayTimer?.cancel();
     final now = currentTime();
     _lastChecked = now;
     final untilMidnight =
@@ -84,7 +84,7 @@ mixin RebuildOnNewDay<T extends StatefulWidget> on State<T> {
 
   @override
   void dispose() {
-    _dayTimer.cancel();
+    _dayTimer?.cancel();
     super.dispose();
   }
 }
