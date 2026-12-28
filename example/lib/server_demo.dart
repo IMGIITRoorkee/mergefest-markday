@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:markday/markday.dart';
 
+import 'event_count_label.dart';
 import 'sample_events.dart';
 
 /// Pretends to be a server: it answers after a short, random delay, so
@@ -82,6 +83,7 @@ class _ServerDemoPageState extends State<ServerDemoPage> {
       padding: const EdgeInsets.all(16),
       children: [
         MarkdayCalendar(
+          eventCountLabel: eventCountLabelOf(context),
           controller: _controller,
           eventLoader: _server.getEvents,
         ),
