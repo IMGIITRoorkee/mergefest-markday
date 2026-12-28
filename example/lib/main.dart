@@ -5,6 +5,7 @@ import 'package:markday/markday.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'add_event_dialog.dart';
+import 'event_count_label.dart';
 import 'event_search_delegate.dart';
 import 'ics_download.dart';
 import 'reschedule_demo.dart';
@@ -25,6 +26,7 @@ class ExampleApp extends StatelessWidget {
       // English comes first so that other languages fall back to it.
       supportedLocales: const [
         Locale('en'),
+        Locale('hi'),
         Locale('ar'),
         Locale('fa'),
         Locale('he'),
@@ -315,6 +317,7 @@ class _ExamplePageState extends State<ExamplePage>
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
                 child: MarkdayContinuousCalendar(
+                  eventCountLabel: eventCountLabelOf(context),
                   controller: _continuous,
                   firstMonth: DateTime(DateTime.now().year - 1),
                   lastMonth: DateTime(DateTime.now().year + 1, 12),
@@ -462,6 +465,7 @@ class _ExamplePageState extends State<ExamplePage>
                         ),
                         const SizedBox(height: 12),
                         MarkdayCalendar(
+                          eventCountLabel: eventCountLabelOf(context),
                           format: _view == _CalendarView.week
                               ? MarkdayFormat.week
                               : MarkdayFormat.month,

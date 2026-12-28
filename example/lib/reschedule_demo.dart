@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:markday/markday.dart';
 
+import 'event_count_label.dart';
+
 class RescheduleDemo extends StatefulWidget {
   const RescheduleDemo({super.key});
 
@@ -53,7 +55,11 @@ class _RescheduleDemoState extends State<RescheduleDemo> {
                       ? 'Restore Dec 28, 9 AM'
                       : 'Move Dec 28 to Jan 2, 2 PM'),
                 ),
-                MarkdayCalendar(events: [interview], controller: controller),
+                MarkdayCalendar(
+                  events: [interview],
+                  controller: controller,
+                  eventCountLabel: eventCountLabelOf(context),
+                ),
                 const Divider(),
                 SizedBox(
                   height: 240,
