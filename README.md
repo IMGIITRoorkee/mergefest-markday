@@ -398,3 +398,7 @@ markday is part of MergeFest by IMG, IIT Roorkee. See [CONTRIBUTING.md](CONTRIBU
 ## License
 
 MIT
+
+## All-day events
+
+Pass `isAllDay: true` on `MarkdayEvent` for whole-day events. They appear first in `MarkdayDayEvents` and `MarkdayAgenda` with `'All day'` (customizable via `allDayLabel`), appear in the `MarkdayWeekView` all-day strip, export with `VALUE=DATE` in `eventsToIcs`, and build date-only links in `googleCalendarLink` and `outlookCalendarLink`.

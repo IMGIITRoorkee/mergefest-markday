@@ -44,9 +44,16 @@ String eventsToIcs(
     final rule = event.recurrence;
     final end = event.end;
     if (rule == null) {
-      lines.add('DTSTART:${_formatUtc(event.date)}');
-      if (end != null && end.isAfter(event.date)) {
-        lines.add('DTEND:${_formatUtc(end)}');
+      if (event.isAllDay) {
+        lines.add('DTSTART;VALUE=DATE:${_formatDateOnly(event.date)}');
+        final endExclusive =
+            dayFromNumber(lastCoveredDayNumber(event.date, end) + 1);
+        lines.add('DTEND;VALUE=DATE:${_formatDateOnly(endExclusive)}');
+      } else {
+        lines.add('DTSTART:${_formatUtc(event.date)}');
+        if (end != null && end.isAfter(event.date)) {
+          lines.add('DTEND:${_formatUtc(end)}');
+        }
       }
     } else {
       lines.addAll(_seriesLines(event, rule));
@@ -59,13 +66,25 @@ String eventsToIcs(
       final start = move.value;
       if (original == start || !isScheduledStart(event, original)) continue;
       final movedEnd = occurrenceEnd(event, start);
-      lines.addAll([
-        ...header,
-        'RECURRENCE-ID:${_formatDateTime(original, original)}',
-        'DTSTART:${_formatDateTime(start, start)}',
-        if (movedEnd != null) 'DTEND:${_formatEnd(movedEnd, start)}',
-        ...footer,
-      ]);
+      if (event.isAllDay) {
+        final endExclusive =
+            dayFromNumber(lastCoveredDayNumber(start, movedEnd) + 1);
+        lines.addAll([
+          ...header,
+          'RECURRENCE-ID;VALUE=DATE:${_formatDateOnly(original)}',
+          'DTSTART;VALUE=DATE:${_formatDateOnly(start)}',
+          'DTEND;VALUE=DATE:${_formatDateOnly(endExclusive)}',
+          ...footer,
+        ]);
+      } else {
+        lines.addAll([
+          ...header,
+          'RECURRENCE-ID:${_formatDateTime(original, original)}',
+          'DTSTART:${_formatDateTime(start, start)}',
+          if (movedEnd != null) 'DTEND:${_formatEnd(movedEnd, start)}',
+          ...footer,
+        ]);
+      }
     }
   }
 
@@ -79,9 +98,17 @@ Iterable<String> _seriesLines(
 ) sync* {
   final start = event.date;
   final first = firstRuleDate(start, rule);
-  yield 'DTSTART:${_formatDateTime(first ?? start, start)}';
-  final end = scheduledEnd(event, first ?? start);
-  if (end != null) yield 'DTEND:${_formatEnd(end, start)}';
+  final firstStart = first ?? start;
+  final end = scheduledEnd(event, firstStart);
+  if (event.isAllDay) {
+    yield 'DTSTART;VALUE=DATE:${_formatDateOnly(firstStart)}';
+    final endExclusive =
+        dayFromNumber(lastCoveredDayNumber(firstStart, end) + 1);
+    yield 'DTEND;VALUE=DATE:${_formatDateOnly(endExclusive)}';
+  } else {
+    yield 'DTSTART:${_formatDateTime(firstStart, start)}';
+    if (end != null) yield 'DTEND:${_formatEnd(end, start)}';
+  }
   if (first != null) {
     final extraStart = !isSameDay(first, start);
     const names = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -96,26 +123,34 @@ Iterable<String> _seriesLines(
       if (rule.count case final count?)
         'COUNT=${extraStart ? count - 1 : count}',
       if (rule.until case final until?)
-        'UNTIL=${_formatDateTime(until, start)}',
+        'UNTIL=${event.isAllDay ? _formatDateOnly(until) : _formatDateTime(until, start)}',
     ];
     yield _foldLine('RRULE:${parts.join(';')}');
     // The original date consumes one occurrence even when it is skipped.
-    if (extraStart) yield 'RDATE:${_formatDateTime(start, start)}';
+    if (extraStart) {
+      yield event.isAllDay
+          ? 'RDATE;VALUE=DATE:${_formatDateOnly(start)}'
+          : 'RDATE:${_formatDateTime(start, start)}';
+    }
   }
   if (rule.skipDates.isNotEmpty) {
     final dates = {
-      for (final day in rule.skipDates) _formatDateTime(day, start),
+      for (final day in rule.skipDates)
+        event.isAllDay ? _formatDateOnly(day) : _formatDateTime(day, start),
     }.toList()
       ..sort();
-    yield _foldLine('EXDATE:${dates.join(',')}');
+    yield _foldLine(
+        '${event.isAllDay ? 'EXDATE;VALUE=DATE' : 'EXDATE'}:${dates.join(',')}');
   }
 }
 
 String _buildUid(MarkdayEvent event) {
   final startUtc = event.date.toUtc();
-  final start = _formatUtc(startUtc);
-  final payload =
-      '${event.title}\x00${startUtc.millisecondsSinceEpoch}\x00${event.description ?? ''}';
+  final start =
+      event.isAllDay ? _formatDateOnly(event.date) : _formatUtc(startUtc);
+  final keyStamp =
+      event.isAllDay ? start : '${startUtc.millisecondsSinceEpoch}';
+  final payload = '${event.title}\x00$keyStamp\x00${event.description ?? ''}';
   final h1 = _fnv1a32(payload, 0x811c9dc5);
   final h2 = _fnv1a32(payload, 0x010003);
   final hex =
@@ -136,6 +171,9 @@ String _formatEnd(DateTime end, DateTime start) {
   final date = start.isUtc ? end.toUtc() : end.toLocal();
   return _formatDateTime(date, date);
 }
+
+String _formatDateOnly(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}';
 
 String _formatUtc(DateTime date) {
   final utc = date.toUtc();

@@ -12,6 +12,7 @@ class MarkdayEvent {
     this.url,
     this.recurrence,
     this.group,
+    this.isAllDay = false,
   });
 
   final String title;
@@ -44,4 +45,7 @@ class MarkdayEvent {
   ///
   /// Events without a group share a single row at the bottom.
   final String? group;
+
+  /// Whether this event spans the whole day rather than a specific time.
+  final bool isAllDay;
 }

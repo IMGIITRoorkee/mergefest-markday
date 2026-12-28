@@ -42,6 +42,7 @@ class MarkdayAgenda extends StatefulWidget {
     this.emptyState = const Text('No upcoming events.'),
     this.padding,
     this.controller,
+    this.allDayLabel = 'All day',
   }) : assert(eventBuilder == null || occurrenceBuilder == null);
 
   final List<MarkdayEvent> events;
@@ -86,6 +87,9 @@ class MarkdayAgenda extends StatefulWidget {
   /// [MarkdayCalendar.onDaySelected]. It doesn't show the controller's
   /// `loadedEvents`, only [events], and it does not dispose the controller.
   final MarkdayController? controller;
+
+  /// Label shown for all-day events instead of a clock time.
+  final String allDayLabel;
 
   @override
   State<MarkdayAgenda> createState() => _MarkdayAgendaState();
@@ -324,6 +328,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
           ? widget.occurrenceBuilder
           : (context, item) => eventBuilder(context, item.event, day),
       onUrlTap: widget.onUrlTap,
+      allDayLabel: widget.allDayLabel,
     );
   }
 

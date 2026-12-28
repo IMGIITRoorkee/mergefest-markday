@@ -1,3 +1,4 @@
+import 'date_utils.dart';
 import 'markday_event.dart';
 
 /// How long an event lasts in calendar links when it has no [MarkdayEvent.end].
@@ -15,14 +16,23 @@ Uri googleCalendarLink(
   MarkdayEvent event, {
   Duration? duration,
 }) {
-  final start = event.date.toUtc();
-  final end = _endFor(event, duration);
   final details = _eventDetails(event);
+  final String dates;
+  if (event.isAllDay) {
+    final endExclusive =
+        dayFromNumber(lastCoveredDayNumber(event.date, event.end) + 1);
+    dates =
+        '${_formatGoogleDate(event.date)}/${_formatGoogleDate(endExclusive)}';
+  } else {
+    final start = event.date.toUtc();
+    final end = _endFor(event, duration);
+    dates = '${_formatGoogleUtc(start)}/${_formatGoogleUtc(end)}';
+  }
 
   return _buildHttpsUri('calendar.google.com', '/calendar/render', {
     'action': 'TEMPLATE',
     'text': event.title,
-    'dates': '${_formatGoogleUtc(start)}/${_formatGoogleUtc(end)}',
+    'dates': dates,
     if (details != null) 'details': details,
   });
 }
@@ -39,9 +49,22 @@ Uri outlookCalendarLink(
   MarkdayEvent event, {
   Duration? duration,
 }) {
+  final details = _eventDetails(event);
+  if (event.isAllDay) {
+    final endExclusive =
+        dayFromNumber(lastCoveredDayNumber(event.date, event.end) + 1);
+    return _buildHttpsUri('outlook.live.com', '/calendar/0/deeplink/compose', {
+      'path': '/calendar/action/compose',
+      'rru': 'addevent',
+      'allday': 'true',
+      'subject': event.title,
+      'startdt': _formatIsoDate(event.date),
+      'enddt': _formatIsoDate(endExclusive),
+      if (details != null) 'body': details,
+    });
+  }
   final start = event.date.toUtc();
   final end = _endFor(event, duration);
-  final details = _eventDetails(event);
 
   return _buildHttpsUri('outlook.live.com', '/calendar/0/deeplink/compose', {
     'path': '/calendar/action/compose',
@@ -128,6 +151,12 @@ Uri _buildHttpsUri(
 
 String _twoDigits(int n) => n.toString().padLeft(2, '0');
 String _fourDigits(int n) => n.toString().padLeft(4, '0');
+
+String _formatGoogleDate(DateTime d) =>
+    '${_fourDigits(d.year)}${_twoDigits(d.month)}${_twoDigits(d.day)}';
+
+String _formatIsoDate(DateTime d) =>
+    '${_fourDigits(d.year)}-${_twoDigits(d.month)}-${_twoDigits(d.day)}';
 
 String _formatGoogleUtc(DateTime utc) =>
     '${_fourDigits(utc.year)}${_twoDigits(utc.month)}${_twoDigits(utc.day)}'

@@ -40,6 +40,13 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
       group: 'Acme Corp',
     ),
     MarkdayEvent(
+      title: 'Campus placement holiday',
+      date: day(3, 0),
+      isAllDay: true,
+      color: SampleEventType.deadline.color,
+      description: 'No classes scheduled',
+    ),
+    MarkdayEvent(
       title: 'Globex aptitude test',
       date: day(3, 11),
       color: SampleEventType.test.color,

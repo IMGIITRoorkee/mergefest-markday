@@ -13,6 +13,7 @@ class MarkdayDayEvents extends StatelessWidget {
     this.eventBuilder,
     this.onUrlTap,
     this.emptyState = const Text('Nothing on this day.'),
+    this.allDayLabel = 'All day',
   });
 
   final DateTime day;
@@ -31,6 +32,9 @@ class MarkdayDayEvents extends StatelessWidget {
 
   /// Shown when [events] is empty.
   final Widget emptyState;
+
+  /// Label shown for all-day events instead of a clock time.
+  final String allDayLabel;
 
   // A selection can contain the same series more than once. Match each row
   // to a distinct start, preferring the newest when repeats overlap.
@@ -52,6 +56,7 @@ class MarkdayDayEvents extends StatelessWidget {
         occurrences: _occurrences(),
         onUrlTap: onUrlTap,
         emptyState: emptyState,
+        allDayLabel: allDayLabel,
         itemBuilder: eventBuilder == null
             ? null
             : (context, item) => eventBuilder!(context, item.event),
@@ -67,6 +72,7 @@ class DayOccurrenceList extends StatelessWidget {
     required this.itemBuilder,
     this.onUrlTap,
     this.emptyState = const SizedBox.shrink(),
+    this.allDayLabel = 'All day',
   });
 
   final DateTime day;
@@ -74,12 +80,17 @@ class DayOccurrenceList extends StatelessWidget {
   final Widget Function(BuildContext, MarkdayOccurrence)? itemBuilder;
   final void Function(Uri url)? onUrlTap;
   final Widget emptyState;
+  final String allDayLabel;
 
   @override
   Widget build(BuildContext context) {
     final localizations = MaterialLocalizations.of(context);
-    final sorted = [...occurrences]
-      ..sort((a, b) => compareTimeOfDay(a.start, b.start));
+    final sorted = [...occurrences]..sort((a, b) {
+        if (a.event.isAllDay != b.event.isAllDay) {
+          return a.event.isAllDay ? -1 : 1;
+        }
+        return compareTimeOfDay(a.start, b.start);
+      });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -92,18 +103,27 @@ class DayOccurrenceList extends StatelessWidget {
           Padding(padding: const EdgeInsets.only(top: 8), child: emptyState),
         for (final item in sorted)
           itemBuilder?.call(context, item) ??
-              _EventTile(item: item, day: day, onUrlTap: onUrlTap),
+              _EventTile(
+                  item: item,
+                  day: day,
+                  onUrlTap: onUrlTap,
+                  allDayLabel: allDayLabel),
       ],
     );
   }
 }
 
 class _EventTile extends StatelessWidget {
-  const _EventTile({required this.item, required this.day, this.onUrlTap});
+  const _EventTile(
+      {required this.item,
+      required this.day,
+      this.onUrlTap,
+      this.allDayLabel = 'All day'});
 
   final MarkdayOccurrence item;
   final DateTime day;
   final void Function(Uri url)? onUrlTap;
+  final String allDayLabel;
 
   /// The event's dates, like "Dec 21 – Dec 23", if it started before [day]
   /// and is still on; otherwise null.
@@ -119,6 +139,13 @@ class _EventTile extends StatelessWidget {
   }
 
   String _timeLabel(MaterialLocalizations localizations) {
+    if (item.event.isAllDay) {
+      final start = item.start;
+      final lastDay = lastCoveredDayNumber(start, item.end);
+      if (lastDay == dayNumber(start)) return allDayLabel;
+      final last = dayFromNumber(lastDay);
+      return '$allDayLabel · ${localizations.formatShortMonthDay(start)} – ${localizations.formatShortMonthDay(last)}';
+    }
     final ongoing = _dates(localizations);
     if (ongoing != null) return ongoing;
 
