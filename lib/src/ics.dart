@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+export 'ics_import.dart';
+
 import 'date_utils.dart';
 import 'markday_event.dart';
 import 'markday_recurrence.dart';

@@ -19,10 +19,14 @@ class MarkdayRecurrence {
     this.count,
     Set<DateTime> skipDates = const {},
     Map<DateTime, DateTime> rescheduled = const {},
+    Map<DateTime, DateTime> additionalDates = const {},
+    this.calendarStart,
+    this.toLocalDateTime,
   })  : weekdays = Set.unmodifiable(weekdays),
         monthDays = Set.unmodifiable(monthDays),
         skipDates = Set.unmodifiable(skipDates),
-        rescheduled = Map.unmodifiable(rescheduled) {
+        rescheduled = Map.unmodifiable(rescheduled),
+        additionalDates = Map.unmodifiable(additionalDates) {
     if (interval < 1) {
       throw ArgumentError.value(interval, 'interval', 'must be at least 1');
     }
@@ -76,6 +80,12 @@ class MarkdayRecurrence {
   /// The last day of the series, inclusive whatever the event's time.
   final DateTime? until;
 
+  /// Original DTSTART before conversion to the device timezone.
+  final DateTime? calendarStart;
+
+  /// Converts an original calendar occurrence into device-local time.
+  final DateTime Function(DateTime)? toLocalDateTime;
+
   /// How many times the event happens, counting any [skipDates].
   final int? count;
 
@@ -91,6 +101,12 @@ class MarkdayRecurrence {
   /// Remove the original key to restore that occurrence.
   final Map<DateTime, DateTime> rescheduled;
 
+  /// Additional occurrences supplied by RDATE.
+  ///
+  /// Keys are dates in the original calendar timezone; values are their
+  /// corresponding device-local dates.
+  final Map<DateTime, DateTime> additionalDates;
+
   /// Giving [until] drops the current [count], and the other way round.
   MarkdayRecurrence copyWith({
     MarkdayFrequency? frequency,
@@ -101,6 +117,9 @@ class MarkdayRecurrence {
     int? count,
     Set<DateTime>? skipDates,
     Map<DateTime, DateTime>? rescheduled,
+    Map<DateTime, DateTime>? additionalDates,
+    DateTime? calendarStart,
+    DateTime Function(DateTime)? toLocalDateTime,
   }) {
     return MarkdayRecurrence(
       frequency: frequency ?? this.frequency,
@@ -111,6 +130,9 @@ class MarkdayRecurrence {
       count: count ?? (until == null ? this.count : null),
       skipDates: skipDates ?? this.skipDates,
       rescheduled: rescheduled ?? this.rescheduled,
+      additionalDates: additionalDates ?? this.additionalDates,
+      calendarStart: calendarStart ?? this.calendarStart,
+      toLocalDateTime: toLocalDateTime ?? this.toLocalDateTime,
     );
   }
 }
