@@ -94,4 +94,13 @@ void main() {
     expect(isSameDay(DateTime(2026, 12, 7), DateTime(2026, 12, 8)), isFalse);
     expect(isSameDay(null, DateTime(2026, 12, 7)), isFalse);
   });
+
+  test('viewerTime converts a time in UTC and leaves a local time alone', () {
+    final utc = DateTime.utc(2026, 12, 15, 20);
+    final local = DateTime(2026, 12, 15, 20);
+
+    expect(viewerTime(utc), utc.toLocal());
+    expect(viewerTime(utc).isUtc, isFalse);
+    expect(viewerTime(local), same(local));
+  });
 }

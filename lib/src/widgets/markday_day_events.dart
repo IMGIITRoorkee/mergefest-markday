@@ -1,5 +1,6 @@
 import '../color_contrast.dart';
 import '../date_utils.dart';
+import '../event_clock.dart';
 import '../markday_event.dart';
 import '../material.dart';
 import '../recurrence.dart';
@@ -42,7 +43,8 @@ class MarkdayDayEvents extends StatelessWidget {
             event, () => overlappingOccurrences(event, day, day).toList());
         if (matches.isNotEmpty) return matches.removeLast();
       }
-      return MarkdayOccurrence(event, event.date, event.date);
+      final shown = event.shownDate;
+      return MarkdayOccurrence(event, shown, shown);
     }).toList();
   }
 

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'date_utils.dart';
+import 'event_clock.dart';
 import 'markday_event.dart';
 import 'markday_recurrence.dart';
 
@@ -21,7 +22,9 @@ class MarkdayOccurrence {
 
 /// When [event] happens from [firstDay] to [lastDay], earliest first.
 ///
-/// Both days are included in full; their times are ignored.
+/// Both days are included in full; their times are ignored. The days and times
+/// returned are on the clock of the device's time zone, so an event in UTC is
+/// returned at its local time, as [MarkdayEvent.date] explains.
 Iterable<DateTime> occurrencesBetween(
   MarkdayEvent event,
   DateTime firstDay,
@@ -69,7 +72,13 @@ Iterable<MarkdayOccurrence> occurrenceDetailsBetween(
   // Only the moved starts need sorting, even for a long running series.
   var next = 0;
   for (final start in scheduled) {
-    if (moves.containsKey(start)) continue;
+    final isMoved = moves.keys.any(
+      (original) => event.date.isUtc
+          ? original.isAtSameMomentAs(start)
+          : original == start,
+    );
+    if (isMoved) continue;
+
     while (next < incoming.length && !incoming[next].start.isAfter(start)) {
       yield incoming[next++];
     }
@@ -97,6 +106,14 @@ Iterable<MarkdayOccurrence> overlappingOccurrences(
 
 /// The end of a regular session on [day], in the original end's time zone.
 DateTime? scheduledEnd(MarkdayEvent event, DateTime day) {
+  if (event.recurrence == null) {
+    final start = event.shownDate;
+    final end = event.shownEnd;
+    if (end == null || !end.isAfter(start)) return null;
+    final days = dayNumber(end) - dayNumber(start);
+    return atTimeOf(end, dayFromNumber(dayNumber(day) + days));
+  }
+
   final end = event.end;
   if (end == null || !end.isAfter(event.date)) return null;
   final days = dayNumber(end) - dayNumber(event.date);
@@ -127,24 +144,65 @@ DateTime? occurrenceEnd(MarkdayEvent event, DateTime start) {
 }
 
 /// Whether [start] exists before moves, after applying limits and skips.
-bool isScheduledStart(MarkdayEvent event, DateTime start) =>
-    _scheduledStarts(event, start, start).contains(start);
+bool isScheduledStart(MarkdayEvent event, DateTime start) {
+  final rule = event.recurrence;
+  if (rule == null) {
+    return event.shownDate == start;
+  }
+
+  if (event.date.isUtc) {
+    final day = dayNumber(start.toUtc());
+    return _seriesOccurrences(event, rule, day - 1, day + 1)
+        .any((occurrence) => occurrence.isAtSameMomentAs(start));
+  }
+
+  return _scheduledStarts(event, start, start).contains(start);
+}
 
 Iterable<DateTime> _scheduledStarts(
   MarkdayEvent event,
   DateTime firstDay,
   DateTime lastDay,
 ) sync* {
-  final start = event.date;
-  final startDay = dayNumber(start);
   final first = dayNumber(firstDay);
   final last = dayNumber(lastDay);
 
   final rule = event.recurrence;
   if (rule == null) {
-    if (startDay >= first && startDay <= last) yield start;
+    final shown = event.shownDate;
+    final day = dayNumber(shown);
+    if (day >= first && day <= last) yield shown;
     return;
   }
+
+  if (!event.date.isUtc) {
+    yield* _seriesOccurrences(event, rule, first, last);
+    return;
+  }
+
+  // A series in UTC is worked out on UTC's clock, where its rule is written,
+  // and each occurrence is then moved to the local clock. That keeps a weekly
+  // event on the right weekday, and at the right time on both sides of daylight
+  // saving. An occurrence can land a day either side of its UTC day, so the
+  // days around the range are worked out too.
+  for (final occurrence
+      in _seriesOccurrences(event, rule, first - 1, last + 1)) {
+    final shown = viewerTime(occurrence);
+    final day = dayNumber(shown);
+    if (day >= first && day <= last) yield shown;
+  }
+}
+
+/// The occurrences of a repeating [event] from day number [first] to [last],
+/// on the clock of [MarkdayEvent.date].
+Iterable<DateTime> _seriesOccurrences(
+  MarkdayEvent event,
+  MarkdayRecurrence rule,
+  int first,
+  int last,
+) sync* {
+  final start = event.date;
+  final startDay = dayNumber(start);
 
   final until = rule.until;
   assert(

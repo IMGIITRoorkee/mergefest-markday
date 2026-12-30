@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'date_utils.dart';
+import 'event_clock.dart';
 import 'event_layout.dart';
 import 'markday_event.dart';
 import 'recurrence.dart';
@@ -33,11 +34,12 @@ const double moreBlockWidth = 18;
 /// This is the one place that decides. All-day events can join the strip by
 /// returning true here as well.
 bool showsInAllDayStrip(MarkdayEvent event) {
-  final end = event.end;
-  if (end == null || !end.isAfter(event.date)) return false;
-  final length = Duration(days: dayNumber(end) - dayNumber(event.date)) +
+  final date = event.shownDate;
+  final end = event.shownEnd;
+  if (end == null || !end.isAfter(date)) return false;
+  final length = Duration(days: dayNumber(end) - dayNumber(date)) +
       timeOfDay(end) -
-      timeOfDay(event.date);
+      timeOfDay(date);
   return length >= _day;
 }
 

@@ -60,8 +60,9 @@ class MarkdayWeekView extends StatefulWidget {
   /// the occurrence that was tapped, for a block in the hours or a bar in the
   /// strip above them.
   ///
-  /// For an event that doesn't repeat, that's [MarkdayEvent.date]. An event
-  /// that goes over midnight has the same start on all its days.
+  /// For an event that doesn't repeat, that's [MarkdayEvent.date], on the
+  /// device's clock if it is in UTC. An event that goes over midnight has the
+  /// same start on all its days.
   final void Function(MarkdayEvent event, DateTime start)? onEventTap;
 
   /// Called when a "+N" is tapped, in the hours or in the strip, which stands
