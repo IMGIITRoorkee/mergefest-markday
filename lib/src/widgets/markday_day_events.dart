@@ -165,13 +165,20 @@ class _EventTile extends StatelessWidget {
         '${localizations.formatShortMonthDay(last)}';
   }
 
-  String _timeLabel(MaterialLocalizations localizations) {
+  String _timeLabel(
+    MaterialLocalizations localizations, {
+    required bool alwaysUse24HourFormat,
+  }) {
     final ongoing = _dates(localizations);
     if (ongoing != null) return ongoing;
 
+    String formatTime(DateTime time) => localizations.formatTimeOfDay(
+          TimeOfDay.fromDateTime(time),
+          alwaysUse24HourFormat: alwaysUse24HourFormat,
+        );
+
     final start = item.start;
-    final startTime =
-        localizations.formatTimeOfDay(TimeOfDay.fromDateTime(start));
+    final startTime = formatTime(start);
     final end = item.end;
     if (end == null || !end.isAfter(start)) return startTime;
 
@@ -180,9 +187,7 @@ class _EventTile extends StatelessWidget {
       if (isMidnight(start) && isMidnight(end)) {
         return localizations.formatShortMonthDay(start);
       }
-      final endTime =
-          localizations.formatTimeOfDay(TimeOfDay.fromDateTime(end));
-      return '$startTime – $endTime';
+      return '$startTime – ${formatTime(end)}';
     }
 
     final last = dayFromNumber(lastDay);
@@ -194,8 +199,8 @@ class _EventTile extends StatelessWidget {
       return '$startTime – ${localizations.formatShortMonthDay(last)}';
     }
 
-    final endTime = localizations.formatTimeOfDay(TimeOfDay.fromDateTime(end));
-    return '$startTime – ${localizations.formatShortMonthDay(end)}, $endTime';
+    return '$startTime – ${localizations.formatShortMonthDay(end)}, '
+        '${formatTime(end)}';
   }
 
   @override
@@ -204,10 +209,14 @@ class _EventTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final localizations = MaterialLocalizations.of(context);
+    final use24HourFormat = MediaQuery.alwaysUse24HourFormatOf(context);
     final hasLink = event.url != null && onUrlTap != null;
 
     if (!event.isDeadline) {
-      final time = _timeLabel(localizations);
+      final time = _timeLabel(
+        localizations,
+        alwaysUse24HourFormat: use24HourFormat,
+      );
       final dot = CircleAvatar(
         radius: 6,
         backgroundColor: ensureVisibleColor(
@@ -248,7 +257,7 @@ class _EventTile extends StatelessWidget {
     final markerColor = isClosed ? colors.onSurfaceVariant : accent;
     final formattedTime = localizations.formatTimeOfDay(
       TimeOfDay.fromDateTime(due),
-      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+      alwaysUse24HourFormat: use24HourFormat,
     );
     final dueText = deadlineLabels.dueLabel(formattedTime);
     final subtitleText = [

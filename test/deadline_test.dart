@@ -381,6 +381,16 @@ void main() {
           date: DateTime(2026, 12, 22, 16, 0),
         ),
         MarkdayEvent(
+          title: 'Coding round',
+          date: DateTime(2026, 12, 22, 17, 0),
+          end: DateTime(2026, 12, 22, 18, 30),
+        ),
+        MarkdayEvent(
+          title: 'Overnight sprint',
+          date: DateTime(2026, 12, 22, 19, 0),
+          end: DateTime(2026, 12, 23, 9, 30),
+        ),
+        MarkdayEvent(
           title: 'Resume deadline',
           date: DateTime(2026, 12, 22, 23, 59),
           color: Colors.red,
@@ -394,8 +404,10 @@ void main() {
       );
       expect(find.text('Due 11:59 PM · Upload PDF'), findsOneWidget);
       expect(find.text('4:00 PM'), findsOneWidget);
+      expect(find.text('5:00 PM – 6:30 PM'), findsOneWidget);
+      expect(find.text('7:00 PM – Dec 23, 9:30 AM'), findsOneWidget);
       expect(find.byIcon(Icons.flag_rounded), findsOneWidget);
-      expect(find.byType(CircleAvatar), findsOneWidget);
+      expect(find.byType(CircleAvatar), findsNWidgets(3));
 
       // Leading slots align titles on the same vertical axis.
       expect(
@@ -403,7 +415,7 @@ void main() {
         tester.getTopLeft(find.text('Resume deadline')).dx,
       );
 
-      // Respects 24-hour clock format.
+      // Respects 24-hour clock format on both event and deadline rows.
       await tester.pumpWidget(
         _wrap(
           MarkdayDayEvents(day: day, events: events),
@@ -411,6 +423,9 @@ void main() {
         ),
       );
       expect(find.text('Due 23:59 · Upload PDF'), findsOneWidget);
+      expect(find.text('16:00'), findsOneWidget);
+      expect(find.text('17:00 – 18:30'), findsOneWidget);
+      expect(find.text('19:00 – Dec 23, 09:30'), findsOneWidget);
     });
 
     testWidgets(

@@ -551,11 +551,12 @@ class _ExamplePageState extends State<ExamplePage>
         event.recurrence == null ? event : _occurrenceOn(event, day);
     final start = linkEvent.date;
     final end = linkEvent.isDeadline ? null : linkEvent.end;
-    final startTime = localizations.formatTimeOfDay(
-      TimeOfDay.fromDateTime(start),
-      alwaysUse24HourFormat:
-          linkEvent.isDeadline && MediaQuery.alwaysUse24HourFormatOf(context),
-    );
+    final use24HourFormat = MediaQuery.alwaysUse24HourFormatOf(context);
+    String formatTime(DateTime time) => localizations.formatTimeOfDay(
+          TimeOfDay.fromDateTime(time),
+          alwaysUse24HourFormat: use24HourFormat,
+        );
+    final startTime = formatTime(start);
     bool isAtMidnight(DateTime d) =>
         d.hour == 0 &&
         d.minute == 0 &&
@@ -572,9 +573,7 @@ class _ExamplePageState extends State<ExamplePage>
         if (isAtMidnight(start) && isAtMidnight(end)) {
           time = localizations.formatShortMonthDay(start);
         } else {
-          final endTime =
-              localizations.formatTimeOfDay(TimeOfDay.fromDateTime(end));
-          time = '$startTime – $endTime';
+          time = '$startTime – ${formatTime(end)}';
         }
       } else if (isAtMidnight(end)) {
         if (isAtMidnight(start)) {
@@ -584,10 +583,8 @@ class _ExamplePageState extends State<ExamplePage>
           time = '$startTime – ${localizations.formatShortMonthDay(lastDay)}';
         }
       } else {
-        final endTime =
-            localizations.formatTimeOfDay(TimeOfDay.fromDateTime(end));
         time = '$startTime – ${localizations.formatShortMonthDay(end)}, '
-            '$endTime';
+            '${formatTime(end)}';
       }
     } else {
       time = startTime;
