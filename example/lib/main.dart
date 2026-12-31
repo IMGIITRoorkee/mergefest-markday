@@ -21,7 +21,7 @@ class ExampleApp extends StatefulWidget {
 }
 
 class _ExampleAppState extends State<ExampleApp> {
-  Locale _locale = const Locale('en');
+  Locale? _locale;
 
   void _changeLocale(Locale locale) {
     setState(() => _locale = locale);
@@ -66,7 +66,7 @@ class ExamplePage extends StatefulWidget {
     required this.onLocaleChanged,
   });
 
-  final Locale locale;
+  final Locale? locale;
   final ValueChanged<Locale> onLocaleChanged;
 
   @override
