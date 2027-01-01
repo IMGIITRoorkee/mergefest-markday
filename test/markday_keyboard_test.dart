@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
+import 'package:markday/src/day_change.dart';
 import 'package:markday/src/material.dart';
 
 Widget wrap(Widget child, {TextDirection direction = TextDirection.ltr}) =>
@@ -11,6 +12,9 @@ Widget wrap(Widget child, {TextDirection direction = TextDirection.ltr}) =>
     );
 
 void main() {
+  setUp(() => currentTime = () => DateTime(2026, 12, 15, 12));
+  tearDown(() => currentTime = DateTime.now);
+
   testWidgets('Tab enters grid once and exits past all day cells on next Tab', (
     tester,
   ) async {
@@ -60,7 +64,7 @@ void main() {
     tester,
   ) async {
     DateTime? selected;
-    final now = DateTime.now();
+    final now = currentTime();
 
     await tester.pumpWidget(
       wrap(
@@ -240,7 +244,7 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
-    final now = DateTime.now();
+    final now = currentTime();
     expect(selected, DateTime(now.year, now.month, now.day));
   });
 
@@ -446,7 +450,7 @@ void main() {
     },
   );
   testWidgets('Home behaves the same as the Today button', (tester) async {
-    final now = DateTime.now();
+    final now = currentTime();
     final today = DateTime(now.year, now.month, now.day);
     final controller = MarkdayController(
       initialMonth: DateTime(now.year, now.month + 3),
