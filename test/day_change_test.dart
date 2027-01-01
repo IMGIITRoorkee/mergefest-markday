@@ -28,7 +28,8 @@ void main() {
       ];
 
   testWidgets("moves today's ring at midnight", (tester) async {
-    await tester.pumpWidget(wrap(const MarkdayCalendar()));
+    await tester
+        .pumpWidget(wrap(MarkdayCalendar(initialMonth: DateTime(2026, 12))));
     expect(ringedDays(tester), [DateTime(2026, 12, 15)]);
 
     await wait(tester, const Duration(seconds: 60));
@@ -63,7 +64,8 @@ void main() {
 
   testWidgets('catches up within a minute after the device slept',
       (tester) async {
-    await tester.pumpWidget(wrap(const MarkdayCalendar()));
+    await tester
+        .pumpWidget(wrap(MarkdayCalendar(initialMonth: DateTime(2026, 12))));
 
     // The clock moved on by a night, but the timers didn't run.
     now = DateTime(2026, 12, 16, 8);
