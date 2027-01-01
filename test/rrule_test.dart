@@ -257,13 +257,51 @@ void main() {
     });
   });
 
+  test('ignores empty segments and surrounding whitespace', () {
+    final start = DateTime(2026, 1, 1, 9);
+    final to = DateTime(2026, 1, 10);
+    final expected = inMonth(2026, 1, [1, 2, 3]);
+    for (final rule in [
+      'FREQ=DAILY;COUNT=3;',
+      ' FREQ=DAILY;COUNT=3 ',
+      'FREQ=DAILY; COUNT=3',
+      '  FREQ=DAILY ; COUNT=3 ;  ',
+      'FREQ=DAILY;COUNT=3;;',
+      'FREQ=DAILY;COUNT=3; ;',
+      'FREQ=DAILY; ;COUNT=3',
+      ';FREQ=DAILY;COUNT=3',
+      '\tFREQ=DAILY;\nCOUNT=3\r\n',
+      ' freq=daily; count=3; ',
+    ]) {
+      expect(days(rule, start, to: to), expected, reason: rule);
+    }
+    expect(
+      days('FREQ=DAILY;', start, to: DateTime(2026, 1, 3)),
+      expected,
+    );
+    expect(
+      days(' FREQ=DAILY ', start, to: DateTime(2026, 1, 3)),
+      expected,
+    );
+  });
+
   test('rejects malformed rules', () {
     for (final rule in [
       '',
+      '   ',
+      ';',
+      ';;;',
+      ' ; ; ',
       'COUNT=10',
+      'FREQ=',
+      'FREQ= ',
+      'FREQ = DAILY',
+      '=DAILY',
       'FREQ=SOMETIMES',
-      'FREQ=DAILY;',
+      'FREQ=DAILY;COUNT=',
+      'FREQ=DAILY;=FOO',
       'FREQ=DAILY;FREQ=WEEKLY',
+      'FREQ=DAILY;FREQ=WEEKLY;',
       'FREQ=DAILY;COLOR=RED',
       'FREQ=DAILY;INTERVAL=0',
       'FREQ=DAILY;COUNT=ten',
@@ -275,6 +313,7 @@ void main() {
       'FREQ=DAILY;UNTIL=20270320;COUNT=10',
       // Before the start.
       'FREQ=DAILY;UNTIL=20261231',
+      'FREQ=DAILY;UNTIL=20261231;',
     ]) {
       expect(
         () => MarkdayRecurrence.fromRRule(rule, start: DateTime(2027, 1, 1, 9)),
@@ -287,7 +326,9 @@ void main() {
   test('rejects rules it does not support', () {
     for (final rule in [
       'FREQ=YEARLY',
+      ' FREQ=YEARLY; ',
       'FREQ=DAILY;BYMONTH=1',
+      'FREQ=DAILY; BYMONTH=1;',
       'FREQ=DAILY;BYDAY=MO',
       'FREQ=MONTHLY;BYDAY=1FR',
       'FREQ=WEEKLY;BYDAY=1FR',

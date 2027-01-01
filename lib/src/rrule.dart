@@ -104,9 +104,11 @@ MarkdayRecurrence parseRRule(String rule, DateTime start) {
 
 Map<String, String> _splitParts(String rule) {
   final parts = <String, String>{};
-  for (final part in rule.toUpperCase().split(';')) {
+  for (final raw in rule.toUpperCase().split(';')) {
+    final part = raw.trim();
+    if (part.isEmpty) continue;
     final pair = part.split('=');
-    if (pair.length != 2 || pair[1].isEmpty) {
+    if (pair.length != 2 || pair[0].isEmpty || pair[1].isEmpty) {
       throw FormatException('Expected NAME=VALUE, got "$part"', rule);
     }
     final [name, value] = pair;

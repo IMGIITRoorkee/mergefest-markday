@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markday/markday.dart';
+import 'package:markday/src/day_change.dart';
 import 'package:markday/src/material.dart';
 
 Widget wrap(Widget child, {TextDirection direction = TextDirection.ltr}) =>
@@ -17,12 +18,14 @@ void main() {
     final beforeFocus = FocusNode();
     final afterFocus = FocusNode();
 
+    final now = DateTime.now();
+
     await tester.pumpWidget(
       wrap(
         Column(
           children: [
             Focus(focusNode: beforeFocus, child: const SizedBox(height: 10)),
-            MarkdayCalendar(initialMonth: DateTime(2026, 12)),
+            MarkdayCalendar(initialMonth: DateTime(now.year, now.month)),
             Focus(focusNode: afterFocus, child: const SizedBox(height: 10)),
           ],
         ),
@@ -165,6 +168,9 @@ void main() {
     tester,
   ) async {
     DateTime? selected;
+    final fixedToday = DateTime(2026, 12, 15);
+    currentTime = () => fixedToday;
+    addTearDown(() => currentTime = DateTime.now);
 
     // Non-leap year: Jan 31, 2027 -> PageDown clamps to Feb 28, 2027
     await tester.pumpWidget(
@@ -240,8 +246,7 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
-    final now = DateTime.now();
-    expect(selected, DateTime(now.year, now.month, now.day));
+    expect(selected, fixedToday);
   });
 
   testWidgets(
