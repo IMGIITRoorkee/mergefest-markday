@@ -26,10 +26,10 @@ void showEventDetails(
       : localizations.formatTimeOfDay(TimeOfDay.fromDateTime(event.end!));
 
   final isMultiDay = event.end != null &&
-    event.end!.difference(event.date) >= const Duration(days: 1) &&
-    (event.date.year != event.end!.year ||
-        event.date.month != event.end!.month ||
-        event.date.day != event.end!.day);
+      event.end!.difference(event.date) >= const Duration(days: 1) &&
+      (event.date.year != event.end!.year ||
+          event.date.month != event.end!.month ||
+          event.date.day != event.end!.day);
 
   final dateTime = isMultiDay
       ? '${localizations.formatFullDate(event.date)}, $startTime – '
