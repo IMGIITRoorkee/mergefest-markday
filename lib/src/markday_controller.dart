@@ -1,3 +1,4 @@
+import 'day_change.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -10,7 +11,7 @@ import 'markday_event.dart';
 class MarkdayController extends ChangeNotifier {
   MarkdayController({DateTime? initialMonth, DateTime? initialSelectedDay})
       : _focus = firstOfMonth(
-          initialMonth ?? initialSelectedDay ?? DateTime.now(),
+          initialMonth ?? initialSelectedDay ?? currentTime(),
         ),
         _selectedDay =
             initialSelectedDay != null ? dateOnly(initialSelectedDay) : null;
@@ -46,7 +47,7 @@ class MarkdayController extends ChangeNotifier {
   DateTime _collapseDay(DateTime month) {
     final selected = _selectedDay;
     if (selected != null && firstOfMonth(selected) == month) return selected;
-    final today = dateOnly(DateTime.now());
+    final today = dateOnly(currentTime());
     return firstOfMonth(today) == month ? today : month;
   }
 
