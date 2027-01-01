@@ -234,4 +234,110 @@ void main() {
       expect(eventCoversDay(recurring, DateTime(2026, 12, 22)), isFalse);
     });
   });
+
+  group('WeekBarSegment pastColumnCount and splitAt', () {
+    final week = [
+      for (var i = 0; i < 7; i++) DateTime(2026, 12, 7 + i),
+    ];
+    final event = MarkdayEvent(
+      title: 'Hiring drive',
+      date: DateTime(2026, 12, 8, 9),
+      end: DateTime(2026, 12, 12, 18),
+    );
+
+    WeekBarSegment segment({
+      int startCol = 1,
+      int endCol = 5,
+      bool continuesFromPrevious = false,
+      bool continuesToNext = false,
+    }) =>
+        WeekBarSegment(
+          event: event,
+          occurrenceStart: event.date,
+          startCol: startCol,
+          endCol: endCol,
+          line: 1,
+          continuesFromPrevious: continuesFromPrevious,
+          continuesToNext: continuesToNext,
+        );
+
+    test('counts past columns for past, crossing, and future segments', () {
+      final seg = segment();
+
+      // Today before segment start -> 0 past columns.
+      expect(seg.pastColumnCount(week, DateTime(2026, 12, 7)), 0);
+      // Today on segment start -> 0 past columns.
+      expect(seg.pastColumnCount(week, DateTime(2026, 12, 8)), 0);
+      // Today inside segment (10 Dec = col 3) -> cols 1 and 2 are past.
+      expect(seg.pastColumnCount(week, DateTime(2026, 12, 10, 23, 59)), 2);
+      // Today on segment end (12 Dec = col 5) -> cols 1..4 are past.
+      expect(seg.pastColumnCount(week, DateTime(2026, 12, 12)), 4);
+      // Today after segment end -> all 5 columns are past.
+      expect(seg.pastColumnCount(week, DateTime(2026, 12, 13)), 5);
+    });
+
+    test('ignores time of day and UTC vs local date zones', () {
+      final seg = segment();
+      expect(seg.pastColumnCount(week, DateTime.utc(2026, 12, 10, 0, 1)), 2);
+      final utcWeek = [
+        for (var i = 0; i < 7; i++) DateTime.utc(2026, 12, 7 + i, 15),
+      ];
+      expect(seg.pastColumnCount(utcWeek, DateTime(2026, 12, 10, 2)), 2);
+    });
+
+    test('works when week starts on a non-Monday day', () {
+      // Wednesday 9 Dec .. Tuesday 15 Dec
+      final wedWeek = [
+        for (var i = 0; i < 7; i++) DateTime(2026, 12, 9 + i),
+      ];
+      final seg = segment(startCol: 0, endCol: 4);
+      // Today is Friday 11 Dec (col 2) -> cols 0 and 1 are past.
+      expect(seg.pastColumnCount(wedWeek, DateTime(2026, 12, 11)), 2);
+    });
+
+    test('returns 0 for empty or out-of-range inputs', () {
+      final seg = segment();
+      expect(seg.pastColumnCount(const [], DateTime(2026, 12, 20)), 0);
+      expect(
+        segment(startCol: -1).pastColumnCount(week, DateTime(2026, 12, 20)),
+        0,
+      );
+      expect(
+        segment(endCol: 7).pastColumnCount(week, DateTime(2026, 12, 20)),
+        0,
+      );
+    });
+
+    test('splitAt joins both halves seamlessly and keeps outer flags', () {
+      final original = segment(
+        startCol: 0,
+        endCol: 5,
+        continuesFromPrevious: true,
+        continuesToNext: false,
+      );
+      final (past, active) = original.splitAt(3);
+
+      expect(past.event, same(event));
+      expect(past.occurrenceStart, event.date);
+      expect(past.line, 1);
+      expect(past.startCol, 0);
+      expect(past.endCol, 2);
+      expect(past.continuesFromPrevious, isTrue);
+      expect(past.continuesToNext, isTrue);
+
+      expect(active.event, same(event));
+      expect(active.occurrenceStart, event.date);
+      expect(active.line, 1);
+      expect(active.startCol, 3);
+      expect(active.endCol, 5);
+      expect(active.continuesFromPrevious, isTrue);
+      expect(active.continuesToNext, isFalse);
+    });
+
+    test('splitAt asserts on invalid split column', () {
+      final seg = segment(startCol: 1, endCol: 4);
+      expect(() => seg.splitAt(1), throwsAssertionError);
+      expect(() => seg.splitAt(5), throwsAssertionError);
+    });
+  });
 }

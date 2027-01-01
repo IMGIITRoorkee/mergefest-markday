@@ -6,7 +6,10 @@ import 'package:url_launcher/url_launcher.dart';
 import 'event_details_sheet.dart';
 
 import 'add_event_dialog.dart';
+import 'event_count_label.dart';
+import 'event_search_delegate.dart';
 import 'ics_download.dart';
+import 'reschedule_demo.dart';
 import 'sample_events.dart';
 import 'server_demo.dart';
 
@@ -24,6 +27,7 @@ class ExampleApp extends StatelessWidget {
       // English comes first so that other languages fall back to it.
       supportedLocales: const [
         Locale('en'),
+        Locale('hi'),
         Locale('ar'),
         Locale('fa'),
         Locale('he'),
@@ -51,15 +55,20 @@ class ExamplePage extends StatefulWidget {
   State<ExamplePage> createState() => _ExamplePageState();
 }
 
-class _ExamplePageState extends State<ExamplePage> {
+enum _CalendarView { month, week, hourly }
+
+class _ExamplePageState extends State<ExamplePage>
+    with SingleTickerProviderStateMixin {
   final _sampleEvents = sampleEvents(DateTime.now());
   var _addedEvents = <MarkdayEvent>[];
   MarkdayEvent? _lastAdded;
   late final MarkdayController _controller;
+  final _continuous = MarkdayController(initialSelectedDay: DateTime.now());
+  late final TabController _tabController;
 
   bool _disableSundays = false;
   bool _showEvents = true;
-  bool _showWeek = false;
+  _CalendarView _view = _CalendarView.month;
   bool _pickRange = false;
 
   /// The sample events, or none when they're hidden in the settings drawer.
@@ -72,10 +81,13 @@ class _ExamplePageState extends State<ExamplePage> {
     // Start with today selected, so its events show on the first frame.
     _controller = MarkdayController(initialSelectedDay: DateTime.now())
       ..addListener(_onControllerChanged);
+    _tabController = TabController(length: 5, vsync: this);
   }
 
   @override
   void dispose() {
+    _tabController.dispose();
+    _continuous.dispose();
     _controller
       ..removeListener(_onControllerChanged)
       ..dispose();
@@ -83,15 +95,6 @@ class _ExamplePageState extends State<ExamplePage> {
   }
 
   void _onControllerChanged() => setState(() {});
-
-  List<MarkdayEvent> _eventsFor(DateTime day) {
-    final target = DateTime(day.year, day.month, day.day);
-    return _visibleEvents
-        .where((e) =>
-            eventCoversDay(e, target) ||
-            occurrencesBetween(e, target, target).isNotEmpty)
-        .toList();
-  }
 
   void _jumpToNextUpcomingEvent() {
     final now = DateTime.now();
@@ -138,125 +141,233 @@ class _ExamplePageState extends State<ExamplePage> {
     }
   }
 
+  /// Opens the search, and shows the day of the event the user picks.
+  Future<void> _search(BuildContext context) async {
+    final match = await showSearch(
+      context: context,
+      delegate: EventSearchDelegate(_visibleEvents),
+    );
+    if (match == null || !mounted) return;
+    _tabController.animateTo(0);
+    // Both calendar formats show the selection. The hourly schedule doesn't.
+    if (_view == _CalendarView.hourly) {
+      setState(() => _view = _CalendarView.month);
+    }
+    _controller.selectDay(match.date);
+  }
+
   void _exportIcs() {
     final ics = eventsToIcs(_visibleEvents);
     downloadIcsFile('placement-events.ics', ics);
   }
 
+  Map<String, Uri> _feedLinks() {
+    final feedUrl = Uri.base.scheme == 'https'
+        ? Uri.base.resolve('sample-feed.ics')
+        : Uri.parse(
+            'https://imgiitroorkee.github.io/mergefest-markday/sample-feed.ics',
+          );
+    final links = calendarFeedLinks(feedUrl, name: 'markday sample placements');
+    return {
+      'Apple Calendar / Phone (webcal)': links.webcal,
+      'Google Calendar': links.google,
+      'Outlook': links.outlook,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        floatingActionButton: FloatingActionButton(
-          onPressed: _addEvent,
-          tooltip: 'Add event',
-          child: const Icon(Icons.add),
-        ),
-        appBar: AppBar(
-          title: const Text('markday example'),
-          actions: [
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: FilledButton.tonalIcon(
-                onPressed: _exportIcs,
-                icon: const Icon(Icons.download),
-                label: const Text('Export .ics'),
-              ),
+    return Scaffold(
+      floatingActionButton: FloatingActionButton(
+        onPressed: _addEvent,
+        tooltip: 'Add event',
+        child: const Icon(Icons.add),
+      ),
+      appBar: AppBar(
+        title: const Text('markday example'),
+        actions: [
+          Builder(
+            builder: (context) => IconButton(
+              icon: const Icon(Icons.search),
+              tooltip: 'Search events',
+              onPressed: () => _search(context),
             ),
-            Builder(
-              builder: (context) => IconButton(
-                icon: const Icon(Icons.settings),
-                tooltip: 'Settings',
-                onPressed: () => Scaffold.of(context).openEndDrawer(),
-              ),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: FilledButton.tonalIcon(
+              onPressed: _exportIcs,
+              icon: const Icon(Icons.download),
+              label: const Text('Export .ics'),
             ),
+          ),
+          Builder(
+            builder: (context) => IconButton(
+              icon: const Icon(Icons.settings),
+              tooltip: 'Settings',
+              onPressed: () => Scaffold.of(context).openEndDrawer(),
+            ),
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: const [
+            Tab(text: 'Calendar'),
+            Tab(text: 'Continuous'),
+            Tab(text: 'Year'),
+            Tab(text: 'From a server'),
+            Tab(text: 'Timeline'),
           ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Calendar'),
-              Tab(text: 'Agenda'),
-              Tab(text: 'From a server'),
+        ),
+      ),
+      endDrawer: Drawer(
+        child: SafeArea(
+          child: ListView(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text(
+                  'Settings',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              SwitchListTile(
+                title: const Text('Show sample events'),
+                value: _showEvents,
+                onChanged: (value) => setState(() => _showEvents = value),
+              ),
+              SwitchListTile(
+                title: const Text('Disable Sundays'),
+                value: _disableSundays,
+                onChanged: (value) => setState(() {
+                  _disableSundays = value;
+                }),
+              ),
+              SwitchListTile(
+                title: const Text('Pick a range'),
+                value: _pickRange,
+                onChanged: (value) => setState(() {
+                  _pickRange = value;
+                  _controller.clearSelection();
+                }),
+              ),
+              const Divider(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Text(
+                  'Subscribe to feed',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              for (final entry in _feedLinks().entries)
+                ListTile(
+                  leading: const Icon(Icons.rss_feed),
+                  title: Text(entry.key),
+                  onTap: () => launchUrl(
+                    entry.value,
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
             ],
           ),
         ),
-        endDrawer: Drawer(
-          child: SafeArea(
-            child: ListView(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text(
-                    'Settings',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        physics: const NeverScrollableScrollPhysics(),
+        children: [
+          Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: SegmentedButton<_CalendarView>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: _CalendarView.month,
+                      label: Text('Month'),
+                    ),
+                    ButtonSegment(
+                      value: _CalendarView.week,
+                      label: Text('Week'),
+                    ),
+                    ButtonSegment(
+                      value: _CalendarView.hourly,
+                      label: Text('Hourly'),
+                    ),
+                  ],
+                  selected: {_view},
+                  onSelectionChanged: (selected) =>
+                      setState(() => _view = selected.single),
                 ),
-                SwitchListTile(
-                  title: const Text('Show sample events'),
-                  value: _showEvents,
-                  onChanged: (value) => setState(() => _showEvents = value),
+              ),
+              // The hourly schedule has its own scroll view.
+              Expanded(
+                child: _view == _CalendarView.hourly
+                    ? _buildWeek()
+                    : _buildCalendar(),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+                child: MarkdayContinuousCalendar(
+                  eventCountLabel: eventCountLabelOf(context),
+                  controller: _continuous,
+                  firstMonth: DateTime(DateTime.now().year - 1),
+                  lastMonth: DateTime(DateTime.now().year + 1, 12),
+                  events: _visibleEvents,
+                  isDayEnabled: (day) =>
+                      !_disableSundays || day.weekday != DateTime.sunday,
+                  onDaySelected: _showDay,
                 ),
-                SwitchListTile(
-                  title: const Text('Disable Sundays'),
-                  value: _disableSundays,
-                  onChanged: (value) => setState(() {
-                    _disableSundays = value;
-                  }),
-                ),
-                SwitchListTile(
-                  title: const Text('Pick a range'),
-                  value: _pickRange,
-                  onChanged: (value) => setState(() {
-                    _pickRange = value;
-                    _controller.clearSelection();
-                  }),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-        body: TabBarView(
-          children: [
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: SegmentedButton(
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('Month')),
-                      ButtonSegment(value: true, label: Text('Week')),
-                    ],
-                    selected: {_showWeek},
-                    onSelectionChanged: (selected) =>
-                        setState(() => _showWeek = selected.single),
-                  ),
-                ),
-                // The week view scrolls by itself, so it's not in the list
-                // that the month is in.
-                Expanded(child: _showWeek ? _buildWeek() : _buildMonth()),
-              ],
-            ),
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: MarkdayAgenda(
-                  events: _visibleEvents,
-                  padding: const EdgeInsets.all(16),
-                  eventBuilder: (context, event, day) =>
-                      _buildEventTile(context, event, day: day),
-                ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1040),
+              child: MarkdayYear(
+                events: _visibleEvents,
+                padding: const EdgeInsets.all(16),
+                onMonthSelected: (month) {
+                  setState(() => _view = _CalendarView.month);
+                  _controller.showMonth(month);
+                  _tabController.animateTo(0);
+                },
               ),
             ),
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: const ServerDemoPage(),
-              ),
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: const ServerDemoPage(),
             ),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: MarkdayTimeline(
+              events: _visibleEvents,
+              onEventTap: (event, day) {
+                final formatted =
+                    MaterialLocalizations.of(context).formatMediumDate(day);
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(content: Text('${event.title} · $formatted')),
+                  );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -300,56 +411,102 @@ class _ExamplePageState extends State<ExamplePage> {
     );
   }
 
-  Widget _buildMonth() {
-    final selectedDay = _controller.selectedDay;
-    final hasSelection = selectedDay != null || _controller.rangeStart != null;
+  void _showMonthName(DateTime month) {
+    final name = MaterialLocalizations.of(context).formatMonthYear(month);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Showing $name'),
+        duration: const Duration(seconds: 1),
+      ));
+  }
+
+  Widget _buildCalendar() {
+    final hasSelection =
+        _controller.selectedDay != null || _controller.rangeStart != null;
 
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Wrap(
-              spacing: 8,
-              children: [
-                FilledButton.tonal(
-                  onPressed: _jumpToNextUpcomingEvent,
-                  child: const Text('Next upcoming event'),
-                ),
-                if (hasSelection)
-                  OutlinedButton(
-                    onPressed: _controller.clearSelection,
-                    child: const Text('Clear selection'),
+        // The calendar scrolls away to give the agenda more room,
+        // which it needs on short screens.
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            FilledButton.tonal(
+                              onPressed: _jumpToNextUpcomingEvent,
+                              child: const Text('Next upcoming event'),
+                            ),
+                            OutlinedButton(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const RescheduleDemo(),
+                                ),
+                              ),
+                              child: const Text('Reschedule demo'),
+                            ),
+                            if (hasSelection)
+                              OutlinedButton(
+                                onPressed: _controller.clearSelection,
+                                child: const Text('Clear selection'),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        MarkdayCalendar(
+                          eventCountLabel: eventCountLabelOf(context),
+                          format: _view == _CalendarView.week
+                              ? MarkdayFormat.week
+                              : MarkdayFormat.month,
+                          autofocus: true,
+                          events: _visibleEvents,
+                          controller: _controller,
+                          onMonthChanged: _showMonthName,
+                          isDayEnabled: (day) =>
+                              !_disableSundays ||
+                              day.weekday != DateTime.sunday,
+                          selectionMode: _pickRange
+                              ? MarkdaySelectionMode.range
+                              : MarkdaySelectionMode.single,
+                        ),
+                        const SizedBox(height: 12),
+                        const _EventLegend(),
+                        if (_pickRange) ...[
+                          const SizedBox(height: 12),
+                          _buildRangeSummary(context),
+                        ],
+                        const SizedBox(height: 12),
+                      ],
+                    ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            MarkdayCalendar(
-              autofocus: true,
-              events: _visibleEvents,
-              controller: _controller,
-              isDayEnabled: (day) =>
-                  !_disableSundays || day.weekday != DateTime.sunday,
-              selectionMode: _pickRange
-                  ? MarkdaySelectionMode.range
-                  : MarkdaySelectionMode.single,
-            ),
-            const SizedBox(height: 12),
-            const _EventLegend(),
-            const Divider(height: 32),
-            if (_pickRange)
-              _buildRangeSummary(context)
-            else if (selectedDay == null)
-              const Text('Tap a day or jump to the next event.')
-            else
-              MarkdayDayEvents(
-                day: selectedDay,
-                events: _eventsFor(selectedDay),
-                eventBuilder: (context, event) =>
-                    _buildEventTile(context, event, day: selectedDay),
+                  const Divider(height: 1),
+                ],
               ),
+            ),
+            // Tapping a day scrolls the agenda to it, and scrolling
+            // the agenda brings the day at the top into view.
+            SliverFillRemaining(
+              child: MarkdayAgenda(
+                events: _visibleEvents,
+                controller: _controller,
+                // Leaves room for the add button under the last day.
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+                eventBuilder: (context, event, day) =>
+                    _buildEventTile(context, event, day: day),
+              ),
+            ),
           ],
         ),
       ),
@@ -382,53 +539,125 @@ class _ExamplePageState extends State<ExamplePage> {
   Widget _buildEventTile(
     BuildContext context,
     MarkdayEvent event, {
-    DateTime? day,
+    required DateTime day,
   }) {
-    final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(event.date));
-    final linkEvent = day == null || event.recurrence == null
-        ? event
-        : MarkdayEvent(
-            title: event.title,
-            date: (event.date.isUtc ? DateTime.utc : DateTime.new)(
-              day.year,
-              day.month,
-              day.day,
-              event.date.hour,
-              event.date.minute,
-              event.date.second,
-            ),
-            color: event.color,
-            description: event.description,
-          );
+    final localizations = MaterialLocalizations.of(context);
+    final linkEvent =
+        event.recurrence == null ? event : _occurrenceOn(event, day);
+    final start = linkEvent.date;
+    final end = linkEvent.end;
+    final startTime =
+        localizations.formatTimeOfDay(TimeOfDay.fromDateTime(start));
+    bool isAtMidnight(DateTime d) =>
+        d.hour == 0 &&
+        d.minute == 0 &&
+        d.second == 0 &&
+        d.millisecond == 0 &&
+        d.microsecond == 0;
+    final String time;
+    if (end != null && !DateUtils.isSameDay(day, start)) {
+      time = '${localizations.formatShortMonthDay(start)} – '
+          '${localizations.formatShortMonthDay(end.subtract(const Duration(microseconds: 1)))}';
+    } else if (end != null && end.isAfter(start)) {
+      final lastDay = end.subtract(const Duration(microseconds: 1));
+      if (DateUtils.isSameDay(start, lastDay)) {
+        if (isAtMidnight(start) && isAtMidnight(end)) {
+          time = localizations.formatShortMonthDay(start);
+        } else {
+          final endTime =
+              localizations.formatTimeOfDay(TimeOfDay.fromDateTime(end));
+          time = '$startTime – $endTime';
+        }
+      } else if (isAtMidnight(end)) {
+        if (isAtMidnight(start)) {
+          time = '${localizations.formatShortMonthDay(start)} – '
+              '${localizations.formatShortMonthDay(lastDay)}';
+        } else {
+          time = '$startTime – ${localizations.formatShortMonthDay(lastDay)}';
+        }
+      } else {
+        final endTime =
+            localizations.formatTimeOfDay(TimeOfDay.fromDateTime(end));
+        time = '$startTime – ${localizations.formatShortMonthDay(end)}, '
+            '$endTime';
+      }
+    } else {
+      time = startTime;
+    }
 
     return ListTile(
       onTap: () => showEventDetails(context, event, day: day),
       contentPadding: EdgeInsets.zero,
+      onTap: linkEvent.url == null
+          ? null
+          : () => launchUrl(
+                linkEvent.url!,
+                mode: LaunchMode.externalApplication,
+              ),
       leading: CircleAvatar(
         radius: 6,
-        backgroundColor: event.color ?? Theme.of(context).colorScheme.primary,
+        backgroundColor: ensureVisibleColor(
+          event.color ?? Theme.of(context).colorScheme.primary,
+          Theme.of(context).colorScheme.surface,
+        ),
       ),
       title: Text(event.title),
       subtitle: Text(
         [time, if (event.description != null) event.description!].join(' · '),
       ),
-      trailing: PopupMenuButton<Uri>(
-        tooltip: 'Add to calendar',
-        icon: const Icon(Icons.event_available),
-        onSelected: (uri) =>
-            launchUrl(uri, mode: LaunchMode.externalApplication),
-        itemBuilder: (context) => [
-          PopupMenuItem(
-            value: googleCalendarLink(linkEvent),
-            child: const Text('Add to Google Calendar'),
-          ),
-          PopupMenuItem(
-            value: outlookCalendarLink(linkEvent),
-            child: const Text('Add to Outlook'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (event.url != null)
+            const Padding(
+              padding: EdgeInsets.only(right: 8),
+              child: Tooltip(
+                message: 'Event link',
+                child: Icon(Icons.link),
+              ),
+            ),
+          PopupMenuButton<Uri>(
+            tooltip: 'Add to calendar',
+            icon: const Icon(Icons.event_available),
+            onSelected: (uri) =>
+                launchUrl(uri, mode: LaunchMode.externalApplication),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: googleCalendarLink(linkEvent),
+                child: const Text('Add to Google Calendar'),
+              ),
+              PopupMenuItem(
+                value: outlookCalendarLink(linkEvent),
+                child: const Text('Add to Outlook'),
+              ),
+            ],
           ),
         ],
       ),
+    );
+  }
+
+  /// [event] as it happens on [day], with the same time and length.
+  MarkdayEvent _occurrenceOn(MarkdayEvent event, DateTime day) {
+    final end = event.end;
+    // Resolve an ongoing occurrence before building its calendar links.
+    final span = end == null
+        ? 0
+        : DateTime.utc(end.year, end.month, end.day)
+            .difference(
+                DateTime.utc(event.date.year, event.date.month, event.date.day))
+            .inDays;
+    final first = DateTime(day.year, day.month, day.day - span);
+    final start =
+        occurrencesBetween(event, first, day).lastOrNull ?? event.date;
+    return MarkdayEvent(
+      title: event.title,
+      date: start,
+      end: end?.copyWith(
+          year: start.year, month: start.month, day: start.day + span),
+      color: event.color,
+      description: event.description,
+      url: event.url,
     );
   }
 }

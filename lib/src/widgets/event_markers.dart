@@ -1,5 +1,6 @@
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 
+import '../color_contrast.dart';
 import '../markday_event.dart';
 import '../material.dart';
 
@@ -12,6 +13,7 @@ class EventMarkers extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final surface = theme.colorScheme.surface;
     final fallback = theme.colorScheme.primary;
     final extra = events.length - maxDots;
 
@@ -31,9 +33,13 @@ class EventMarkers extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 1),
                 child: MarkerDot(
-                  color: isFaded
-                      ? (event.color ?? fallback).withAlpha(97)
-                      : event.color ?? fallback,
+                  color: (() {
+                    final visible = ensureVisibleColor(
+                      event.color ?? fallback,
+                      surface,
+                    );
+                    return isFaded ? visible.withAlpha(97) : visible;
+                  })(),
                 ),
               ),
             if (extra > 0)
@@ -48,14 +54,16 @@ class EventMarkers extends StatelessWidget {
                     fit: OverflowBoxFit.deferToChild,
                     child: Text(
                       '+$extra',
-                      // The dots are not read, so say the total, not "more".
-                      semanticsLabel: '${events.length} events',
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontSize: 9,
                         height: 1,
-                        color: isFaded
-                            ? theme.colorScheme.onSurfaceVariant.withAlpha(97)
-                            : theme.colorScheme.onSurfaceVariant,
+                        color: (() {
+                          final visible = ensureVisibleColor(
+                            theme.colorScheme.onSurfaceVariant,
+                            surface,
+                          );
+                          return isFaded ? visible.withAlpha(97) : visible;
+                        })(),
                       ),
                     ),
                   ),

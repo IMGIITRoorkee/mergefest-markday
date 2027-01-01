@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../color_contrast.dart';
 import '../event_layout.dart';
 import '../material.dart';
 import '../week_layout.dart';
@@ -47,7 +48,9 @@ class AllDayStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fallbackColor = Theme.of(context).colorScheme.primary;
+    final colors = Theme.of(context).colorScheme;
+    final fallbackColor = colors.primary;
+    final surface = colors.surface;
     final barHeight = AllDayStrip.barHeight(context);
     final overflows = layout.lineCount > maxLines;
     final barLines = overflows ? maxLines - 1 : layout.lineCount;
@@ -62,7 +65,7 @@ class AllDayStrip extends StatelessWidget {
             for (final segment in layout.segments)
               if (segment.line < barLines)
                 _bar(context, segment, dayWidth, top(segment.line), barHeight,
-                    fallbackColor),
+                    fallbackColor, surface),
             if (overflows)
               for (var day = 0; day < 7; day++)
                 if (_hiddenOn(day, barLines) case final hidden
@@ -99,6 +102,7 @@ class AllDayStrip extends StatelessWidget {
     double top,
     double height,
     Color fallbackColor,
+    Color surface,
   ) {
     // A gap at each end, unless it goes on into the week before or after.
     final startInset = segment.continuesFromPrevious ? 0.0 : 2.0;
@@ -125,7 +129,10 @@ class AllDayStrip extends StatelessWidget {
           children: [
             EventBar(
               segment: segment,
-              color: segment.event.color ?? fallbackColor,
+              color: ensureVisibleColor(
+                segment.event.color ?? fallbackColor,
+                surface,
+              ),
             ),
             Material(
               type: MaterialType.transparency,

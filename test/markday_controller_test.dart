@@ -42,6 +42,28 @@ void main() {
     },
   );
 
+  test('selectVisibleDay keeps the month and respects its limits', () {
+    final december = DateTime(2026, 12);
+    final january = DateTime(2027, 1);
+    final controller = MarkdayController(initialMonth: december);
+    addTearDown(controller.dispose);
+    controller.setMonthLimits(december, january);
+    controller.selectRange(december, january);
+    var notifications = 0;
+    controller.addListener(() => notifications++);
+
+    controller.selectVisibleDay(january);
+    expect(controller.month, december);
+    expect(controller.selectedDay, january);
+    expect(controller.rangeStart, isNull);
+    expect(controller.rangeEnd, isNull);
+
+    controller.selectVisibleDay(january);
+    controller.selectVisibleDay(DateTime(2027, 2));
+    expect(controller.selectedDay, january);
+    expect(notifications, 1);
+  });
+
   testWidgets('taps and controller stay in sync without feedback loops', (
     tester,
   ) async {

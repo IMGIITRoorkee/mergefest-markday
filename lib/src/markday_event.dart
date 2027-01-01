@@ -9,8 +9,24 @@ class MarkdayEvent {
     this.end,
     this.color,
     this.description,
+    this.url,
     this.recurrence,
+    this.group,
+    this.id,
   });
+
+  /// Optional stable identifier for this event, such as the ID from your server.
+  ///
+  /// A `null` or empty string (`""`) is treated as no ID. When set,
+  /// `eventsToIcs` derives the event's `UID` from it so edits keep the same
+  /// `UID`.
+  ///
+  /// With `eventLoader`, events with the same ID are treated as the same event:
+  /// the copy from the newer load wins across cached months, and within the
+  /// month it was loaded for, a loaded copy replaces one in
+  /// [MarkdayCalendar.events] with the same ID (including any unsaved local
+  /// edit).
+  final String? id;
 
   final String title;
 
@@ -30,6 +46,16 @@ class MarkdayEvent {
 
   final String? description;
 
+  /// Optional link associated with this event, such as an assessment or call.
+  ///
+  /// Apps decide how to open it when the user taps the event row.
+  final Uri? url;
+
   /// How the event repeats, or null if it happens once.
   final MarkdayRecurrence? recurrence;
+
+  /// Optional row label in [MarkdayTimeline], such as a company or room name.
+  ///
+  /// Events without a group share a single row at the bottom.
+  final String? group;
 }
