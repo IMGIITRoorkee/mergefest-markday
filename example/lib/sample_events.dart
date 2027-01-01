@@ -31,6 +31,23 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
       date: day(-3, 23, 59),
       color: SampleEventType.deadline.color,
       group: 'Acme Corp',
+      isDeadline: true,
+    ),
+    MarkdayEvent(
+      title: 'Soylent registration deadline',
+      date: day(0, 0, 1),
+      color: SampleEventType.deadline.color,
+      description: 'Form closed after midnight',
+      group: 'Soylent',
+      isDeadline: true,
+    ),
+    MarkdayEvent(
+      title: 'Wayne Enterprises form deadline',
+      date: day(0, 23, 59),
+      color: SampleEventType.deadline.color,
+      description: 'Upload PDF resume on portal',
+      group: 'Wayne Enterprises',
+      isDeadline: true,
     ),
     MarkdayEvent(
       id: 'acme-online-assessment',
@@ -62,6 +79,7 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
       date: day(3, 23, 59),
       color: SampleEventType.deadline.color,
       group: 'Globex',
+      isDeadline: true,
     ),
     MarkdayEvent(
       id: 'initech-ppt',
@@ -84,6 +102,7 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
       date: day(8, 23, 59),
       color: SampleEventType.deadline.color,
       group: 'Umbrella Labs',
+      isDeadline: true,
     ),
     MarkdayEvent(
       id: 'umbrella-online-assessment',
@@ -106,6 +125,7 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
       date: day(10, 8),
       color: SampleEventType.deadline.color,
       group: 'Stark Industries',
+      isDeadline: true,
     ),
     MarkdayEvent(
       id: 'stark-aptitude-test',
@@ -330,12 +350,14 @@ List<MarkdayEvent> sampleEvents(DateTime today) {
       title: 'Initech resume deadline',
       date: thisWeek(5, 12),
       color: SampleEventType.deadline.color,
+      isDeadline: true,
     ),
     MarkdayEvent(
       id: 'hooli-resume-deadline',
       title: 'Hooli resume deadline',
       date: thisWeek(6, 23, 59),
       color: SampleEventType.deadline.color,
+      isDeadline: true,
     ),
   ];
 }

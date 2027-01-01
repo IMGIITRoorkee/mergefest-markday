@@ -1,14 +1,21 @@
 // ignore_for_file: deprecated_member_use
 import '../color_contrast.dart';
+import '../deadline.dart';
 import '../material.dart';
 import '../week_layout.dart';
 
 /// The block for one event on one day of the week view.
 class WeekEventBlock extends StatelessWidget {
-  const WeekEventBlock({super.key, required this.segment, this.onTap});
+  const WeekEventBlock({
+    super.key,
+    required this.segment,
+    this.onTap,
+    this.deadlineLabels = const MarkdayDeadlineLabels(),
+  });
 
   final WeekSegment segment;
   final VoidCallback? onTap;
+  final MarkdayDeadlineLabels deadlineLabels;
 
   static const double _padding = 2;
 
@@ -45,7 +52,7 @@ class WeekEventBlock extends StatelessWidget {
     return Semantics(
       container: true,
       button: onTap != null,
-      label: segmentLabel(context, segment),
+      label: segmentLabel(context, segment, deadlineLabels: deadlineLabels),
       onTap: onTap,
       excludeSemantics: true,
       child: Material(
@@ -68,18 +75,44 @@ class WeekEventBlock extends StatelessWidget {
                       ? _padding
                       : 0,
                 ),
-                child: Text(
-                  segment.event.title,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: _fontSize,
-                    height: _lineHeight,
-                    fontWeight: FontWeight.w500,
-                    color: textColor,
-                  ),
-                ),
+                child: segment.event.isDeadline &&
+                        constraints.maxWidth >= _minTitleWidth + 12
+                    ? Row(
+                        children: [
+                          Icon(
+                            Icons.flag_rounded,
+                            size: _fontSize,
+                            color: textColor,
+                          ),
+                          const SizedBox(width: 2),
+                          Expanded(
+                            child: Text(
+                              segment.event.title,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: _fontSize,
+                                height: _lineHeight,
+                                fontWeight: FontWeight.w500,
+                                color: textColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Text(
+                        segment.event.title,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: _fontSize,
+                          height: _lineHeight,
+                          fontWeight: FontWeight.w500,
+                          color: textColor,
+                        ),
+                      ),
               );
             },
           ),
@@ -91,10 +124,16 @@ class WeekEventBlock extends StatelessWidget {
 
 /// The "+N" for events there was no room for.
 class WeekMoreBlock extends StatelessWidget {
-  const WeekMoreBlock({super.key, required this.more, this.onTap});
+  const WeekMoreBlock({
+    super.key,
+    required this.more,
+    this.onTap,
+    this.deadlineLabels = const MarkdayDeadlineLabels(),
+  });
 
   final MoreBlock more;
   final VoidCallback? onTap;
+  final MarkdayDeadlineLabels deadlineLabels;
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +147,8 @@ class WeekMoreBlock extends StatelessWidget {
       button: onTap != null,
       label: [
         '+$count',
-        for (final segment in more.hidden) segmentLabel(context, segment),
+        for (final segment in more.hidden)
+          segmentLabel(context, segment, deadlineLabels: deadlineLabels),
       ].join('\n'),
       onTap: onTap,
       excludeSemantics: true,
@@ -165,12 +205,19 @@ class NowLine extends StatelessWidget {
 
 /// What a screen reader says for [segment]: the title and when it happens,
 /// with the dates too if it's on more than one day.
-String segmentLabel(BuildContext context, WeekSegment segment) => eventLabel(
+String segmentLabel(
+  BuildContext context,
+  WeekSegment segment, {
+  MarkdayDeadlineLabels deadlineLabels = const MarkdayDeadlineLabels(),
+}) =>
+    eventLabel(
       context,
       segment.event.title,
       segment.occurrenceStart,
       segment.occurrenceEnd,
       withDates: segment.continuesFromPrevious || segment.continuesToNext,
+      isDeadline: segment.event.isDeadline,
+      deadlineLabels: deadlineLabels,
     );
 
 /// What a screen reader says for an event called [title] from [start] to
@@ -181,6 +228,8 @@ String eventLabel(
   DateTime start,
   DateTime? end, {
   required bool withDates,
+  bool isDeadline = false,
+  MarkdayDeadlineLabels deadlineLabels = const MarkdayDeadlineLabels(),
 }) {
   final localizations = MaterialLocalizations.of(context);
   String time(DateTime date) => localizations.formatTimeOfDay(
@@ -189,7 +238,9 @@ String eventLabel(
       );
 
   final String when;
-  if (end == null) {
+  if (isDeadline) {
+    when = deadlineLabels.dueLabel(time(start));
+  } else if (end == null) {
     when = time(start);
   } else if (withDates) {
     when = '${localizations.formatMediumDate(start)} ${time(start)} – '
