@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../date_utils.dart';
 import '../day_change.dart';
+import '../deadline.dart';
 import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
@@ -42,6 +43,8 @@ class MarkdayAgenda extends StatefulWidget {
     this.emptyState = const Text('No upcoming events.'),
     this.padding,
     this.controller,
+    this.deadlineLabels = const MarkdayDeadlineLabels(),
+    this.now,
   }) : assert(eventBuilder == null || occurrenceBuilder == null);
 
   final List<MarkdayEvent> events;
@@ -87,6 +90,13 @@ class MarkdayAgenda extends StatefulWidget {
   /// `loadedEvents`, only [events], and it does not dispose the controller.
   final MarkdayController? controller;
 
+  /// Text used for deadline rows and countdown badges.
+  final MarkdayDeadlineLabels deadlineLabels;
+
+  /// Reference instant for deadline countdowns and closed state. Defaults to
+  /// `DateTime.now()`.
+  final DateTime? now;
+
   @override
   State<MarkdayAgenda> createState() => _MarkdayAgendaState();
 }
@@ -95,7 +105,8 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   static const _gap = 16.0;
   static const _scrollDuration = Duration(milliseconds: 300);
 
-  final ScrollController _scrollController = ScrollController();
+  /// Replaced when the agenda goes back to a place, so the list is built there.
+  ScrollController _scrollController = ScrollController();
 
   /// The day rows that are built right now, so the agenda can find the one at
   /// the top and scroll to one without guessing heights.
@@ -108,6 +119,8 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   /// between are. Null means the first day, as in a plain list.
   DateTime? _anchorDay;
 
+  /// What the agenda lists, and its days in order. See [_updateDays].
+  Map<DateTime, List<MarkdayOccurrence>> _grouped = const {};
   List<DateTime> _days = const [];
   EdgeInsets _padding = EdgeInsets.zero;
 
@@ -123,6 +136,14 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   /// range, the last time it looked.
   DateTime? _followedDay;
 
+  /// The day a scroll in progress puts at the top, and how far its top is
+  /// from the top of the agenda.
+  (DateTime, double)? _scrollTarget;
+
+  /// The same for the place to go back to once there are days again. Set when
+  /// the days go away, or when a day is selected while there are none.
+  (DateTime, double)? _returnTo;
+
   static DateTime? _dayToFollow(MarkdayController? controller) =>
       controller?.selectedDay ?? controller?.rangeStart;
 
@@ -130,18 +151,66 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   void initState() {
     super.initState();
     _scrollController.addListener(_handleScroll);
+    _updateDays();
     _attach(widget.controller);
   }
 
   @override
   void didUpdateWidget(covariant MarkdayAgenda oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
+    final newController = oldWidget.controller != widget.controller;
+    if (newController) {
       oldWidget.controller?.removeListener(_handleControllerChanged);
       _anchorDay = null;
       _scrollGeneration++;
       _scrollingToDay = false;
+      _returnTo = null;
       _attach(widget.controller);
+    }
+    // The place on screen belongs to the old controller.
+    _updateDays(rememberPlace: !newController);
+  }
+
+  /// Without a `startDate` the agenda starts at today, so its days can change
+  /// at midnight too, with no new widget.
+  @override
+  void onNewDay() => _updateDays(rescheduleTimer: false);
+
+  @override
+  DateTime? nextRebuildTime(DateTime now) {
+    if (widget.now != null || !widget.events.any((e) => e.isDeadline)) {
+      return null;
+    }
+    DateTime? next;
+    for (final items in _grouped.values) {
+      for (final item in items) {
+        if (!item.event.isDeadline) continue;
+        final due = item.start;
+        if (!due.isAfter(now)) continue;
+        if (next == null || due.isBefore(next)) {
+          next = due;
+        }
+      }
+    }
+    return next;
+  }
+
+  /// Works out the days again. This runs before the build, so when they all go
+  /// away the rows of the last build are still there to look at.
+  void _updateDays({bool rememberPlace = true, bool rescheduleTimer = true}) {
+    final start = dateOnly(widget.startDate ?? widget.now ?? currentTime());
+    final end = widget.endDate != null ? dateOnly(widget.endDate!) : null;
+    final daysBefore = _days;
+    _grouped = _groupUpcomingEvents(widget.events, start, end);
+    _days = _grouped.keys.toList()..sort();
+    if (rescheduleTimer) rescheduleRebuildTimer();
+
+    if (widget.controller == null) return;
+    final returnTo = _returnTo;
+    if (_days.isEmpty) {
+      if (rememberPlace && daysBefore.isNotEmpty) _rememberPlace(daysBefore);
+    } else if (returnTo != null) {
+      _returnToPlace(returnTo);
     }
   }
 
@@ -174,18 +243,24 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       return;
     }
     _followedDay = followed;
+    _returnTo = null;
     if (followed != null) _scrollToFollowedDay();
   }
 
   void _scrollToFollowedDay() {
     final selected = _dayToFollow(widget.controller);
-    if (selected == null || _days.isEmpty || !mounted) return;
+    if (selected == null || !mounted) return;
+    if (_days.isEmpty) {
+      _returnTo = (dateOnly(selected), 0);
+      return;
+    }
 
     final index = _lowerBound(_days, dateOnly(selected));
     final afterLast = index >= _days.length;
     final target = _days[math.min(index, _days.length - 1)];
     final generation = ++_scrollGeneration;
     _scrollingToDay = true;
+    _scrollTarget = (dateOnly(selected), 0);
 
     final row = _rowBox(target);
     if (row != null && _scrollController.hasClients) {
@@ -240,6 +315,43 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       _anchorAtTopRow();
       SchedulerBinding.instance
           .addPostFrameCallback((_) => _finishScroll(generation));
+    });
+  }
+
+  /// Called when the days go away, before the build that removes their rows.
+  void _rememberPlace(List<DateTime> daysBefore) {
+    if (_scrollingToDay) {
+      _returnTo = _scrollTarget;
+    } else {
+      final top = _topRow();
+      _returnTo = top == null || top.$1 == daysBefore.first ? null : top;
+    }
+    _anchorDay = null;
+    // The steps a scroll left for later frames need the days that went away.
+    _scrollGeneration++;
+    _scrollingToDay = false;
+  }
+
+  /// Called when there are days again, before the build that uses the anchor.
+  void _returnToPlace((DateTime, double) place) {
+    final (day, y) = place;
+    final target = _days[math.min(_lowerBound(_days, day), _days.length - 1)];
+    final generation = ++_scrollGeneration;
+    _returnTo = null;
+    _scrollTarget = place;
+    _scrollingToDay = true;
+    _anchorDay = target == _days.first ? null : target;
+
+    final oldScrollController = _scrollController;
+    _scrollController = ScrollController(
+      initialScrollOffset: target == day && _anchorDay != null ? -y : 0,
+      // An offset saved in a PageStorage would be used instead of this one.
+      keepScrollOffset: false,
+    )..addListener(_handleScroll);
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      // Only now has a list that was still on screen let go of it.
+      oldScrollController.dispose();
+      _fillEnd(generation);
     });
   }
 
@@ -304,6 +416,9 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
       final box = _rowBox(day);
       if (box == null) continue;
       final y = _topOf(box, viewport);
+      // Days before the anchor stay just above the top, however far the agenda
+      // is scrolled past them. The gap under a day still belongs to it.
+      if (y + box.size.height + _gap <= 0.5) continue;
       if (y <= 0.5 && (covering == null || y > covering.$2)) {
         covering = (day, y);
       }
@@ -315,11 +430,15 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   Widget _dayEvents(
     DateTime day,
     Map<DateTime, List<MarkdayOccurrence>> grouped,
+    DateTime referenceNow,
   ) {
     final eventBuilder = widget.eventBuilder;
     return DayOccurrenceList(
       day: day,
       occurrences: grouped[day]!,
+      deadlineLabels: widget.deadlineLabels,
+      showDeadlineCountdown: true,
+      now: referenceNow,
       itemBuilder: eventBuilder == null
           ? widget.occurrenceBuilder
           : (context, item) => eventBuilder(context, item.event, day),
@@ -329,21 +448,17 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
 
   @override
   Widget build(BuildContext context) {
-    final start = dateOnly(widget.startDate ?? currentTime());
-    final end = widget.endDate != null ? dateOnly(widget.endDate!) : null;
-    final grouped = _groupUpcomingEvents(widget.events, start, end);
-    _days = grouped.keys.toList()..sort();
-
-    if (grouped.isEmpty) {
-      return Center(child: widget.emptyState);
-    }
+    final referenceNow = widget.now ?? currentTime();
+    final grouped = _grouped;
+    if (grouped.isEmpty) return Center(child: widget.emptyState);
 
     if (widget.controller == null) {
       return ListView.separated(
         padding: widget.padding,
         itemCount: _days.length,
         separatorBuilder: (_, __) => const SizedBox(height: _gap),
-        itemBuilder: (context, index) => _dayEvents(_days[index], grouped),
+        itemBuilder: (context, index) =>
+            _dayEvents(_days[index], grouped, referenceNow),
       );
     }
 
@@ -363,12 +478,14 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
         child: _DayRow(
           day: day,
           rows: _rows,
-          child: _dayEvents(day, grouped),
+          child: _dayEvents(day, grouped, referenceNow),
         ),
       );
     }
 
     return CustomScrollView(
+      // A new scroll controller only sets the offset of a new list.
+      key: ObjectKey(_scrollController),
       controller: _scrollController,
       center: _centerKey,
       slivers: [

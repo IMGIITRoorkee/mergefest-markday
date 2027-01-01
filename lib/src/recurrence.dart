@@ -85,9 +85,12 @@ Iterable<MarkdayOccurrence> overlappingOccurrences(
   DateTime lastDay,
 ) {
   final first = dayNumber(firstDay);
-  var lookback = eventSpanDays(event.date, event.end) - 1;
+  var lookback =
+      event.isDeadline ? 0 : eventSpanDays(event.date, event.end) - 1;
   // Moving a session later in the day can push its end past midnight.
-  if (event.end != null && event.recurrence?.rescheduled.isNotEmpty == true) {
+  if (!event.isDeadline &&
+      event.end != null &&
+      event.recurrence?.rescheduled.isNotEmpty == true) {
     lookback++;
   }
   final from = dayFromNumber(first - lookback);
@@ -97,6 +100,7 @@ Iterable<MarkdayOccurrence> overlappingOccurrences(
 
 /// The end of a regular session on [day], in the original end's time zone.
 DateTime? scheduledEnd(MarkdayEvent event, DateTime day) {
+  if (event.isDeadline) return null;
   final end = event.end;
   if (end == null || !end.isAfter(event.date)) return null;
   final days = dayNumber(end) - dayNumber(event.date);

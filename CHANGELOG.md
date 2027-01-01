@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.1.0 (unreleased)
+- Add optional `id` to `MarkdayEvent` for stable `.ics` UIDs and deduplicating loaded events across months, optional `uidDomain` to `eventsToIcs`, and include `end` when matching loaded events without an `id`.
+- `MarkdayDayEvents` and `MarkdayAgenda` now show event end times (and end dates for multi-day events, or the date for full-day midnight-to-midnight events).
 - Add optional `url` to `MarkdayEvent` and `onUrlTap` callbacks to `MarkdayDayEvents` and `MarkdayAgenda` to open event links.
 
 - Move or restore individual sessions with `MarkdayRecurrence.rescheduled` and identify them by their original start.
@@ -30,8 +32,10 @@
 - `initialSelectedDay` starts the calendar with a day selected, without calling `onDaySelected`.
 - `eventsToIcs`, `googleCalendarLink` and `outlookCalendarLink` use an event's `end`. The links' `duration` is now optional, and wins over `end` when given.
 - `MarkdayFormat.week` shows one week and lets the arrows and swipes move by a week.
+- Screen readers read each calendar day as its full date, with today, the number of events and the selected state. `eventCountLabel` translates the event count.
 - `eventsToIcs` preserves recurring events, their duration and skipped dates. Each moved session is exported as an override with the series UID and original start.
 - `ensureVisibleColor` and `colorContrastRatio` keep event colours visible on any background.
 - `dimPastDays` fades the past part of multi-day event bars (and their `+N` overflow counts on past days), splitting bars that cross today so the title appears once on the unfaded part.
 - `MarkdayCalendar`, `MarkdayAgenda` and `MarkdayTimeline` move on to the new day at midnight, without the app rebuilding them.
 - `MarkdayYear` shows all twelve months as compact grids with event dots, year navigation, and `onMonthSelected` to open a month.
+- Add `isDeadline` to `MarkdayEvent`, `MarkdayDeadlineLabels`, `deadlineCountdown`, diamond calendar markers, `"Due <time>"` row formatting, agenda countdown and closed styling, and zero-duration `.ics` (`CATEGORIES:DEADLINE`), Google Calendar, and Outlook exports.

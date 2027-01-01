@@ -12,7 +12,22 @@ class MarkdayEvent {
     this.url,
     this.recurrence,
     this.group,
+    this.isDeadline = false,
+    this.id,
   });
+
+  /// Optional stable identifier for this event, such as the ID from your server.
+  ///
+  /// A `null` or empty string (`""`) is treated as no ID. When set,
+  /// `eventsToIcs` derives the event's `UID` from it so edits keep the same
+  /// `UID`.
+  ///
+  /// With `eventLoader`, events with the same ID are treated as the same event:
+  /// the copy from the newer load wins across cached months, and within the
+  /// month it was loaded for, a loaded copy replaces one in
+  /// [MarkdayCalendar.events] with the same ID (including any unsaved local
+  /// edit).
+  final String? id;
 
   final String title;
 
@@ -25,6 +40,9 @@ class MarkdayEvent {
   ///
   /// An end at midnight (`00:00`) finishes at the close of the previous day;
   /// an end before [date] is treated as ending at [date].
+  ///
+  /// Ignored when [isDeadline] is `true`, since a deadline is due at [date]
+  /// rather than spanning a range of time.
   final DateTime? end;
 
   /// Falls back to the theme's primary colour.
@@ -44,4 +62,12 @@ class MarkdayEvent {
   ///
   /// Events without a group share a single row at the bottom.
   final String? group;
+
+  /// Whether this represents a deadline due at [date] instead of an event.
+  ///
+  /// Deadlines are point-in-time markers, so [end] is ignored in layouts,
+  /// search spans, `.ics` exports, and calendar links. They appear as diamond
+  /// markers on the calendar, show "Due <time>" in event rows, and show a
+  /// countdown or "Closed" badge in [MarkdayAgenda].
+  final bool isDeadline;
 }

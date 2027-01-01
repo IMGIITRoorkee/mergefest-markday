@@ -157,8 +157,8 @@ void main() {
     ]) {
       await tester.pumpWidget(wrap(list));
       expect(find.text('Interview'), findsNWidgets(2));
-      expect(tester.getTopLeft(find.text('11:00 AM')).dy,
-          lessThan(tester.getTopLeft(find.text('2:00 PM')).dy));
+      expect(tester.getTopLeft(find.text('11:00 AM – 12:00 PM')).dy,
+          lessThan(tester.getTopLeft(find.text('2:00 PM – 3:00 PM')).dy));
     }
   });
 
@@ -201,8 +201,8 @@ void main() {
     )));
     expect(tester.getTopLeft(find.text('Lunch')).dy,
         lessThan(tester.getTopLeft(find.text('Interview')).dy));
-    expect(find.text('2:00 PM'), findsOneWidget);
-    expect(find.text('9:00 AM'), findsNothing);
+    expect(find.text('2:00 PM – 3:00 PM'), findsOneWidget);
+    expect(find.text('9:00 AM – 10:00 AM'), findsNothing);
 
     await tester.pumpWidget(wrap(MarkdayAgenda(
       events: [event],
