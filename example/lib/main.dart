@@ -564,7 +564,15 @@ class _ExamplePageState extends State<ExamplePage>
         d.millisecond == 0 &&
         d.microsecond == 0;
     final String time;
-    if (end != null && !DateUtils.isSameDay(day, start)) {
+    if (linkEvent.isAllDay) {
+      final effectiveEnd = end != null && end.isAfter(start) ? end : start;
+      final lastDay = isAtMidnight(effectiveEnd) && effectiveEnd.isAfter(start)
+          ? effectiveEnd.subtract(const Duration(days: 1))
+          : effectiveEnd;
+      time = DateUtils.isSameDay(start, lastDay)
+          ? 'All day'
+          : 'All day · ${localizations.formatShortMonthDay(start)} – ${localizations.formatShortMonthDay(lastDay)}';
+    } else if (end != null && !DateUtils.isSameDay(day, start)) {
       time = '${localizations.formatShortMonthDay(start)} – '
           '${localizations.formatShortMonthDay(end.subtract(const Duration(microseconds: 1)))}';
     } else if (end != null && end.isAfter(start)) {

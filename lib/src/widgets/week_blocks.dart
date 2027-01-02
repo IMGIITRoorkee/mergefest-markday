@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 import '../color_contrast.dart';
+import '../date_utils.dart';
 import '../deadline.dart';
 import '../material.dart';
 import '../week_layout.dart';
@@ -229,6 +230,8 @@ String eventLabel(
   DateTime? end, {
   required bool withDates,
   bool isDeadline = false,
+  bool isAllDay = false,
+  String allDayLabel = 'All day',
   MarkdayDeadlineLabels deadlineLabels = const MarkdayDeadlineLabels(),
 }) {
   final localizations = MaterialLocalizations.of(context);
@@ -240,6 +243,15 @@ String eventLabel(
   final String when;
   if (isDeadline) {
     when = deadlineLabels.dueLabel(time(start));
+  } else if (isAllDay) {
+    final lastDay = lastCoveredDayNumber(start, end);
+    if (lastDay == dayNumber(start)) {
+      when = allDayLabel;
+    } else {
+      final last = dayFromNumber(lastDay);
+      when =
+          '$allDayLabel, ${localizations.formatMediumDate(start)} – ${localizations.formatMediumDate(last)}';
+    }
   } else if (end == null) {
     when = time(start);
   } else if (withDates) {

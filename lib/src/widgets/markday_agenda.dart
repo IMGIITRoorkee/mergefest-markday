@@ -43,6 +43,7 @@ class MarkdayAgenda extends StatefulWidget {
     this.emptyState = const Text('No upcoming events.'),
     this.padding,
     this.controller,
+    this.allDayLabel = 'All day',
     this.deadlineLabels = const MarkdayDeadlineLabels(),
     this.now,
   }) : assert(eventBuilder == null || occurrenceBuilder == null);
@@ -90,11 +91,8 @@ class MarkdayAgenda extends StatefulWidget {
   /// `loadedEvents`, only [events], and it does not dispose the controller.
   final MarkdayController? controller;
 
-  /// Text used for deadline rows and countdown badges.
+  final String allDayLabel;
   final MarkdayDeadlineLabels deadlineLabels;
-
-  /// Reference instant for deadline countdowns and closed state. Defaults to
-  /// `DateTime.now()`.
   final DateTime? now;
 
   @override
@@ -443,6 +441,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
           ? widget.occurrenceBuilder
           : (context, item) => eventBuilder(context, item.event, day),
       onUrlTap: widget.onUrlTap,
+      allDayLabel: widget.allDayLabel,
     );
   }
 

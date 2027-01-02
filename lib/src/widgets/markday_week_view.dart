@@ -40,6 +40,7 @@ class MarkdayWeekView extends StatefulWidget {
     this.onMoreTap,
     this.firstDayOfWeek = DateTime.monday,
     this.deadlineLabels = const MarkdayDeadlineLabels(),
+    this.allDayLabel = 'All day',
   })  : assert(hourHeight > 0, 'hourHeight must be more than 0'),
         assert(
           firstDayOfWeek >= DateTime.monday &&
@@ -78,6 +79,7 @@ class MarkdayWeekView extends StatefulWidget {
 
   /// Text used for deadline screen-reader labels.
   final MarkdayDeadlineLabels deadlineLabels;
+  final String allDayLabel;
 
   @override
   State<MarkdayWeekView> createState() => _MarkdayWeekViewState();
@@ -239,6 +241,7 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
                   child: AllDayStrip(
                     layout: strip,
                     maxLines: lines,
+                    allDayLabel: widget.allDayLabel,
                     onBarTap: onEventTap == null
                         ? null
                         : (segment) => onEventTap(

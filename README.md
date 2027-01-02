@@ -406,6 +406,20 @@ MarkdayYear(
 
 Requires Flutter 3.24 or newer.
 
+To mark a whole-day event instead of a timed one, pass `isAllDay: true`:
+
+```dart
+MarkdayEvent(
+  title: 'Campus placement holiday',
+  date: DateTime(2026, 12, 18),
+  isAllDay: true,
+)
+```
+
+- All-day events appear ahead of timed events in `MarkdayDayEvents` and `MarkdayAgenda` with `'All day'` (pass `allDayLabel` to `MarkdayDayEvents`, `MarkdayAgenda`, or `MarkdayWeekView` to translate or customize it), and appear in the strip above `MarkdayWeekView`.
+- All-day dates keep their calendar year, month, and day without shifting between local time and UTC. Just like timed events, an `end` at exact midnight (`00:00`) finishes at the close of the previous day (so `DateTime(2026, 12, 24)` to `DateTime(2026, 12, 26)` covers Dec 24–25, whereas `DateTime(2026, 12, 26, 23, 59)` or `DateTime(2026, 12, 27)` covers through Dec 26). Ignored when `isDeadline` is `true`.
+- `eventsToIcs` exports single-day, multi-day, and recurring all-day events with `VALUE=DATE` (and exclusive `DTEND`), and `googleCalendarLink` / `outlookCalendarLink` build date-only links.
+
 ## Contributing
 
 markday is part of MergeFest by IMG, IIT Roorkee. See [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -413,3 +427,4 @@ markday is part of MergeFest by IMG, IIT Roorkee. See [CONTRIBUTING.md](CONTRIBU
 ## License
 
 MIT
+

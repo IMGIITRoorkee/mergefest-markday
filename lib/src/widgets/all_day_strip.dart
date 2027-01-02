@@ -20,6 +20,7 @@ class AllDayStrip extends StatelessWidget {
     required this.maxLines,
     this.onBarTap,
     this.onMoreTap,
+    this.allDayLabel = 'All day',
   }) : assert(maxLines > 0, 'maxLines must be more than 0');
 
   final WeekBarLayout layout;
@@ -28,6 +29,7 @@ class AllDayStrip extends StatelessWidget {
 
   /// Gets the day of the "+N" that was tapped, 0 for the first day shown.
   final void Function(int day)? onMoreTap;
+  final String allDayLabel;
 
   static const double _gap = 2;
   static const double _fontSize = 10;
@@ -77,6 +79,7 @@ class AllDayStrip extends StatelessWidget {
                     height: barHeight,
                     child: _StripMore(
                       hidden: hidden,
+                      allDayLabel: allDayLabel,
                       onTap: onMoreTap == null ? null : () => onMoreTap!(day),
                     ),
                   ),
@@ -118,7 +121,7 @@ class AllDayStrip extends StatelessWidget {
       child: Semantics(
         container: true,
         button: onTap != null,
-        label: _label(context, segment),
+        label: _label(context, segment, allDayLabel: allDayLabel),
         onTap: onTap,
         excludeSemantics: true,
         // An InkWell rather than a GestureDetector, so that Tab gets to it and
@@ -158,19 +161,25 @@ class AllDayStrip extends StatelessWidget {
   }
 }
 
-String _label(BuildContext context, WeekBarSegment segment) => eventLabel(
+String _label(BuildContext context, WeekBarSegment segment,
+        {String allDayLabel = 'All day'}) =>
+    eventLabel(
       context,
       segment.event.title,
       segment.occurrenceStart,
       occurrenceEnd(segment.event, segment.occurrenceStart),
       withDates: true,
+      isAllDay: segment.event.isAllDay,
+      allDayLabel: allDayLabel,
     );
 
 class _StripMore extends StatelessWidget {
-  const _StripMore({required this.hidden, this.onTap});
+  const _StripMore(
+      {required this.hidden, this.onTap, this.allDayLabel = 'All day'});
 
   final List<WeekBarSegment> hidden;
   final VoidCallback? onTap;
+  final String allDayLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -184,7 +193,8 @@ class _StripMore extends StatelessWidget {
       button: onTap != null,
       label: [
         '+$count',
-        for (final segment in hidden) _label(context, segment),
+        for (final segment in hidden)
+          _label(context, segment, allDayLabel: allDayLabel),
       ].join('\n'),
       onTap: onTap,
       excludeSemantics: true,

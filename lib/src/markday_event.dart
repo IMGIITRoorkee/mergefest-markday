@@ -14,6 +14,7 @@ class MarkdayEvent {
     this.group,
     this.isDeadline = false,
     this.id,
+    this.isAllDay = false,
   });
 
   /// Optional stable identifier for this event, such as the ID from your server.
@@ -70,4 +71,14 @@ class MarkdayEvent {
   /// markers on the calendar, show "Due <time>" in event rows, and show a
   /// countdown or "Closed" badge in [MarkdayAgenda].
   final bool isDeadline;
+
+  /// Whether this event spans the whole day rather than a specific time.
+  ///
+  /// Uses the calendar year, month, and day of [date] (and [end] when set)
+  /// without converting between local time and UTC. Just like timed events, an
+  /// [end] at exact midnight (`00:00`) finishes at the close of the previous
+  /// day (so `DateTime(2026, 12, 24)` to `DateTime(2026, 12, 26)` covers Dec
+  /// 24–25, while `DateTime(2026, 12, 26, 23, 59)` or `DateTime(2026, 12, 27)`
+  /// covers through Dec 26). Ignored when [isDeadline] is `true`.
+  final bool isAllDay;
 }
