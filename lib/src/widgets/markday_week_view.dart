@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import '../date_utils.dart';
+import '../deadline.dart';
 import '../markday_event.dart';
 import '../material.dart';
 import '../week_layout.dart';
@@ -38,6 +39,8 @@ class MarkdayWeekView extends StatefulWidget {
     this.onEventTap,
     this.onMoreTap,
     this.firstDayOfWeek = DateTime.monday,
+    this.deadlineLabels = const MarkdayDeadlineLabels(),
+    this.allDayLabel = 'All day',
   })  : assert(hourHeight > 0, 'hourHeight must be more than 0'),
         assert(
           firstDayOfWeek >= DateTime.monday &&
@@ -73,6 +76,10 @@ class MarkdayWeekView extends StatefulWidget {
   /// The day each week starts on, from [DateTime.monday] to
   /// [DateTime.sunday]. Defaults to Monday.
   final int firstDayOfWeek;
+
+  /// Text used for deadline screen-reader labels.
+  final MarkdayDeadlineLabels deadlineLabels;
+  final String allDayLabel;
 
   @override
   State<MarkdayWeekView> createState() => _MarkdayWeekViewState();
@@ -234,6 +241,7 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
                   child: AllDayStrip(
                     layout: strip,
                     maxLines: lines,
+                    allDayLabel: widget.allDayLabel,
                     onBarTap: onEventTap == null
                         ? null
                         : (segment) => onEventTap(
@@ -371,6 +379,7 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
           segment.end,
           WeekEventBlock(
             segment: segment,
+            deadlineLabels: widget.deadlineLabels,
             onTap: onEventTap == null
                 ? null
                 : () => onEventTap(segment.event, segment.occurrenceStart),
@@ -384,6 +393,7 @@ class _MarkdayWeekViewState extends State<MarkdayWeekView> {
           more.end,
           WeekMoreBlock(
             more: more,
+            deadlineLabels: widget.deadlineLabels,
             onTap: onMoreTap == null
                 ? null
                 // A set, as a repeating event can be on one day twice.

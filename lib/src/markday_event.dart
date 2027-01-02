@@ -12,6 +12,7 @@ class MarkdayEvent {
     this.url,
     this.recurrence,
     this.group,
+    this.isDeadline = false,
     this.id,
     this.isAllDay = false,
   });
@@ -40,6 +41,9 @@ class MarkdayEvent {
   ///
   /// An end at midnight (`00:00`) finishes at the close of the previous day;
   /// an end before [date] is treated as ending at [date].
+  ///
+  /// Ignored when [isDeadline] is `true`, since a deadline is due at [date]
+  /// rather than spanning a range of time.
   final DateTime? end;
 
   /// Falls back to the theme's primary colour.
@@ -60,6 +64,6 @@ class MarkdayEvent {
   /// Events without a group share a single row at the bottom.
   final String? group;
 
-  /// Whether this event spans the whole day rather than a specific time.
+  final bool isDeadline;
   final bool isAllDay;
 }

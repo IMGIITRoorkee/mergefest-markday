@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.1.0 (unreleased)
+- Add `isAllDay` to `MarkdayEvent` and `allDayLabel` to `MarkdayDayEvents`, `MarkdayAgenda`, and `MarkdayWeekView` for whole-day events (listed first as `'All day'`, placed in the week strip, exported with `VALUE=DATE` in `.ics`, and built as date-only calendar links).
 - Add optional `id` to `MarkdayEvent` for stable `.ics` UIDs and deduplicating loaded events across months, optional `uidDomain` to `eventsToIcs`, and include `end` when matching loaded events without an `id`.
 - `MarkdayDayEvents` and `MarkdayAgenda` now show event end times (and end dates for multi-day events, or the date for full-day midnight-to-midnight events).
 - Add optional `url` to `MarkdayEvent` and `onUrlTap` callbacks to `MarkdayDayEvents` and `MarkdayAgenda` to open event links.
@@ -38,3 +39,4 @@
 - `dimPastDays` fades the past part of multi-day event bars (and their `+N` overflow counts on past days), splitting bars that cross today so the title appears once on the unfaded part.
 - `MarkdayCalendar`, `MarkdayAgenda` and `MarkdayTimeline` move on to the new day at midnight, without the app rebuilding them.
 - `MarkdayYear` shows all twelve months as compact grids with event dots, year navigation, and `onMonthSelected` to open a month.
+- Add `isDeadline` to `MarkdayEvent`, `MarkdayDeadlineLabels`, `deadlineCountdown`, diamond calendar markers, `"Due <time>"` row formatting, agenda countdown and closed styling, and zero-duration `.ics` (`CATEGORIES:DEADLINE`), Google Calendar, and Outlook exports.

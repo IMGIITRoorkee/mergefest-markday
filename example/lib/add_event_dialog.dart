@@ -58,6 +58,7 @@ class _AddEventDialogState extends State<AddEventDialog> {
           _time.minute,
         ),
         color: _type.color,
+        isDeadline: _type == SampleEventType.deadline,
       ),
     );
   }

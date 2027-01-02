@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../date_utils.dart';
 import '../day_change.dart';
+import '../deadline.dart';
 import '../markday_controller.dart';
 import '../markday_event.dart';
 import '../material.dart';
@@ -43,6 +44,8 @@ class MarkdayAgenda extends StatefulWidget {
     this.padding,
     this.controller,
     this.allDayLabel = 'All day',
+    this.deadlineLabels = const MarkdayDeadlineLabels(),
+    this.now,
   }) : assert(eventBuilder == null || occurrenceBuilder == null);
 
   final List<MarkdayEvent> events;
@@ -88,8 +91,9 @@ class MarkdayAgenda extends StatefulWidget {
   /// `loadedEvents`, only [events], and it does not dispose the controller.
   final MarkdayController? controller;
 
-  /// Label shown for all-day events instead of a clock time.
   final String allDayLabel;
+  final MarkdayDeadlineLabels deadlineLabels;
+  final DateTime? now;
 
   @override
   State<MarkdayAgenda> createState() => _MarkdayAgendaState();
@@ -168,16 +172,36 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   /// Without a `startDate` the agenda starts at today, so its days can change
   /// at midnight too, with no new widget.
   @override
-  void onNewDay() => _updateDays();
+  void onNewDay() => _updateDays(rescheduleTimer: false);
+
+  @override
+  DateTime? nextRebuildTime(DateTime now) {
+    if (widget.now != null || !widget.events.any((e) => e.isDeadline)) {
+      return null;
+    }
+    DateTime? next;
+    for (final items in _grouped.values) {
+      for (final item in items) {
+        if (!item.event.isDeadline) continue;
+        final due = item.start;
+        if (!due.isAfter(now)) continue;
+        if (next == null || due.isBefore(next)) {
+          next = due;
+        }
+      }
+    }
+    return next;
+  }
 
   /// Works out the days again. This runs before the build, so when they all go
   /// away the rows of the last build are still there to look at.
-  void _updateDays({bool rememberPlace = true}) {
-    final start = dateOnly(widget.startDate ?? currentTime());
+  void _updateDays({bool rememberPlace = true, bool rescheduleTimer = true}) {
+    final start = dateOnly(widget.startDate ?? widget.now ?? currentTime());
     final end = widget.endDate != null ? dateOnly(widget.endDate!) : null;
     final daysBefore = _days;
     _grouped = _groupUpcomingEvents(widget.events, start, end);
     _days = _grouped.keys.toList()..sort();
+    if (rescheduleTimer) rescheduleRebuildTimer();
 
     if (widget.controller == null) return;
     final returnTo = _returnTo;
@@ -404,11 +428,15 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
   Widget _dayEvents(
     DateTime day,
     Map<DateTime, List<MarkdayOccurrence>> grouped,
+    DateTime referenceNow,
   ) {
     final eventBuilder = widget.eventBuilder;
     return DayOccurrenceList(
       day: day,
       occurrences: grouped[day]!,
+      deadlineLabels: widget.deadlineLabels,
+      showDeadlineCountdown: true,
+      now: referenceNow,
       itemBuilder: eventBuilder == null
           ? widget.occurrenceBuilder
           : (context, item) => eventBuilder(context, item.event, day),
@@ -419,6 +447,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
 
   @override
   Widget build(BuildContext context) {
+    final referenceNow = widget.now ?? currentTime();
     final grouped = _grouped;
     if (grouped.isEmpty) return Center(child: widget.emptyState);
 
@@ -427,7 +456,8 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
         padding: widget.padding,
         itemCount: _days.length,
         separatorBuilder: (_, __) => const SizedBox(height: _gap),
-        itemBuilder: (context, index) => _dayEvents(_days[index], grouped),
+        itemBuilder: (context, index) =>
+            _dayEvents(_days[index], grouped, referenceNow),
       );
     }
 
@@ -447,7 +477,7 @@ class _MarkdayAgendaState extends State<MarkdayAgenda> with RebuildOnNewDay {
         child: _DayRow(
           day: day,
           rows: _rows,
-          child: _dayEvents(day, grouped),
+          child: _dayEvents(day, grouped, referenceNow),
         ),
       );
     }

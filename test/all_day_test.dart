@@ -133,4 +133,110 @@ void main() {
       expect(find.text('Holiday'), findsOneWidget);
     });
   });
+
+  testWidgets('announces all-day events cleanly to screen readers in week view',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              height: 500,
+              child: MarkdayWeekView(
+                initialWeek: DateTime(2026, 12, 21),
+                allDayLabel: 'Full day',
+                events: [
+                  MarkdayEvent(
+                    title: 'Holiday',
+                    date: DateTime(2026, 12, 22),
+                    isAllDay: true,
+                  ),
+                  MarkdayEvent(
+                    title: 'Winter break',
+                    date: DateTime(2026, 12, 24),
+                    end: DateTime(2026, 12, 26, 23, 59),
+                    isAllDay: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(RegExp('^Holiday,'))).label,
+        'Holiday, Full day',
+      );
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel(RegExp('^Winter break,')))
+            .label,
+        'Winter break, Full day, Thu, Dec 24 – Sat, Dec 26',
+      );
+    } finally {
+      handle.dispose();
+    }
+  });
+
+  testWidgets(
+      'eventLoader keeps an all-day event and a midnight event with the same title and date separate when id is null',
+      (tester) async {
+    final day = DateTime(2026, 12, 18);
+    final controller = MarkdayController(
+      initialMonth: day,
+      initialSelectedDay: day,
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MarkdayCalendar(
+            controller: controller,
+            eventLoader: (_, __) async => [
+              MarkdayEvent(title: 'Convocation', date: day, isAllDay: true),
+              MarkdayEvent(title: 'Convocation', date: day, isAllDay: false),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.loadedEvents, hasLength(2));
+    expect(controller.loadedEvents.where((e) => e.isAllDay), hasLength(1));
+    expect(controller.loadedEvents.where((e) => !e.isAllDay), hasLength(1));
+  });
+
+  testWidgets('all-day event ending at midnight stops at the previous day',
+      (tester) async {
+    final event = MarkdayEvent(
+      title: 'Camp',
+      date: DateTime(2026, 12, 24),
+      end: DateTime(2026, 12, 26),
+      isAllDay: true,
+    );
+
+    final ics = eventsToIcs([event]);
+    expect(ics, contains('DTSTART;VALUE=DATE:20261224'));
+    expect(ics, contains('DTEND;VALUE=DATE:20261226'));
+    expect(
+      googleCalendarLink(event).queryParameters['dates'],
+      '20261224/20261226',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MarkdayDayEvents(
+            day: DateTime(2026, 12, 24),
+            events: [event],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('All day · Dec 24 – Dec 25'), findsOneWidget);
+  });
 }

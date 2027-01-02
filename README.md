@@ -46,6 +46,19 @@ MarkdayEvent(
 
 Multi-day events render as horizontal bars across the days they cover (wrapping onto the next week row when needed), while single-day events keep their dots. An `end` at exact midnight (`00:00:00.000`) ends at the close of the previous day and does not mark the midnight date. If `end` is before `date`, it is clamped to `date` and treated as a single-day event. `onDaySelected` includes the event on every day it covers.
 
+To mark a submission or registration deadline instead of a timed event, pass `isDeadline: true`:
+
+```dart
+MarkdayEvent(
+  title: 'Resume deadline',
+  date: DateTime(2026, 12, 18, 23, 59),
+  color: Colors.red,
+  isDeadline: true,
+)
+```
+
+Deadlines ignore `end` in layouts, search spans, `.ics` exports, and calendar links (exporting as zero-duration point markers, with `CATEGORIES:DEADLINE` in `.ics`). They appear as diamond markers on the month calendar (prioritised ahead of ordinary dots on busy days), show `Due <time>` with a flag icon in `MarkdayDayEvents`, and display a countdown (`2 days left`, `Due today`) or `Closed` badge with strikethrough styling in `MarkdayAgenda`. Pass `deadlineLabels: MarkdayDeadlineLabels(...)` to `MarkdayDayEvents`, `MarkdayAgenda`, or `MarkdayWeekView` to translate or customize the deadline strings.
+
 To start with a day selected, pass `initialSelectedDay`. The calendar opens on that day's month unless you also set `initialMonth`, and `onDaySelected` is not called for it:
 
 ```dart
@@ -393,6 +406,20 @@ MarkdayYear(
 
 Requires Flutter 3.24 or newer.
 
+To mark a whole-day event instead of a timed one, pass `isAllDay: true`:
+
+```dart
+MarkdayEvent(
+  title: 'Campus placement holiday',
+  date: DateTime(2026, 12, 18),
+  isAllDay: true,
+)
+```
+
+- All-day events appear ahead of timed events in `MarkdayDayEvents` and `MarkdayAgenda` with `'All day'` (pass `allDayLabel` to `MarkdayDayEvents`, `MarkdayAgenda`, or `MarkdayWeekView` to translate or customize it), and appear in the strip above `MarkdayWeekView`.
+- All-day dates keep their calendar year, month, and day without shifting between local time and UTC. Just like timed events, an `end` at exact midnight (`00:00`) finishes at the close of the previous day (so `DateTime(2026, 12, 24)` to `DateTime(2026, 12, 26)` covers Dec 24–25, whereas `DateTime(2026, 12, 26, 23, 59)` or `DateTime(2026, 12, 27)` covers through Dec 26). Ignored when `isDeadline` is `true`.
+- `eventsToIcs` exports single-day, multi-day, and recurring all-day events with `VALUE=DATE` (and exclusive `DTEND`), and `googleCalendarLink` / `outlookCalendarLink` build date-only links.
+
 ## Contributing
 
 markday is part of MergeFest by IMG, IIT Roorkee. See [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -401,6 +428,3 @@ markday is part of MergeFest by IMG, IIT Roorkee. See [CONTRIBUTING.md](CONTRIBU
 
 MIT
 
-## All-day events
-
-Pass `isAllDay: true` on `MarkdayEvent` for whole-day events. They appear first in `MarkdayDayEvents` and `MarkdayAgenda` with `'All day'` (customizable via `allDayLabel`), appear in the `MarkdayWeekView` all-day strip, export with `VALUE=DATE` in `eventsToIcs`, and build date-only links in `googleCalendarLink` and `outlookCalendarLink`.
